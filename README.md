@@ -1,36 +1,29 @@
-# CED Teaching Assessment
+# ระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน
 
-เว็บต้นแบบสำหรับนักศึกษาคอมพิวเตอร์ศึกษา ใช้อัปโหลดแผนการสอนเป็นเอกสารอ้างอิง และเตรียมรองรับการเปรียบเทียบคลิปฝึกสอนกับแผน ส่วนอาจารย์สำหรับให้คะแนนและ Feedback จะพัฒนาในระยะถัดไป
+ปริญญานิพนธ์ ภาควิชาคอมพิวเตอร์ศึกษา คณะครุศาสตร์อุตสาหกรรม มจพ.
+ผู้จัดทำ: นายณบวร ลิ้มวัฒนะ, นางสาวจิดาภา สุขาภิรมย์ · อาจารย์ที่ปรึกษา: ดร. สมคิด แซ่หลี
 
-## เริ่มใช้งานใน Command Prompt
+แผนงานและขอบเขต: [docs/PLAN.md](docs/PLAN.md)
 
-```bat
-cd C:\Users\USER\Documents\AI-Teaching-Assessment
-npm install
-npm start
+## โครงสร้าง
+
+```
+backend/            FastAPI + SQLAlchemy + Alembic (PostgreSQL)
+frontend/           Next.js + Tailwind (หน้าจอจากต้นแบบ ยังไม่เชื่อม API)
+docker-compose.yml  db (PostgreSQL) + redis + api
+docs/               แผนงานและเอกสารออกแบบ
 ```
 
-เปิด `http://localhost:3000` หลังระบบเริ่มทำงาน หากต้องการหยุดให้กด `Ctrl+C`
+## รัน backend
 
-คำสั่งที่ใช้บ่อย:
-
-```bat
-npm start
-npm run build
-npm run preview
-npm run lint
-npm test
+```
+docker compose up --build
+docker compose exec api pytest -q
 ```
 
-## บัญชีตัวอย่าง
+API docs: http://localhost:8000/docs
 
-- นักศึกษา: `student@email.kmutnb.ac.th`
-- อาจารย์: `instructor@email.kmutnb.ac.th`
-- รหัสผ่าน: `demo1234`
+## สถานะ frontend
 
-## เอกสารสำหรับพัฒนา
-
-- [โครงสร้างโครงการ](docs/PROJECT_STRUCTURE.md)
-- [นโยบายการเก็บไฟล์](docs/r2-storage-policy.md)
-
-เทคโนโลยีหลัก: React, TypeScript, vinext, Cloudflare D1/R2 และ Drizzle ORM
+หน้าจอย้ายมาจากต้นแบบแล้ว แต่ยังอ้าง `@/lib/server/*` ของหลังบ้านปลอมเดิมที่ถูกลบ
+จะเชื่อมกับ FastAPI ในรอบ 50% จึงยัง build ไม่ผ่าน
