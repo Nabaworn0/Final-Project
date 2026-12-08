@@ -1,0 +1,114 @@
+import io
+
+from fastapi.testclient import TestClient
+from openpyxl import Workbook
+
+from app.main import app
+from app.services.roster_import import normalize_student_number, parse_roster
+from tests.conftest import ADMIN, INSTRUCTOR, PASSWORD, STUDENT, as_user
+
+# Fake people only; the real roster file must never be committed.
+CED = [("67-020416-1001-1", "สมชาย", "ทดลอง"), ("67-020416-10029", "สมหญิง", "ตัวอย่าง"),
+       ("6702041610037", "มานะ", "ใจดี"), ("67-020416-1004-5", "มานี", "รักเรียน")]
+
+
+def make_workbook() -> bytes:
+    wb = Workbook()
+    roster = wb.active
+    roster.title = "CED-9TEST"
+    roster.append(["ลำดับที่", "รหัสนักศึกษา", "ชื่อ", "สกุล", "ครั้งที่ 1", "ครั้งที่ 2"])
+    for i, (num, first, last) in enumerate(CED, 1):
+        roster.append([i, num, first, last, 1, 0])
+    groups = wb.create_sheet("แบ่งกลุ่ม CED-9TEST")
+    groups.append(["กลุ่มที่ 1 :", "อาจารย์ - ห้อง", "WWS-52-701", None, None, "กลุ่มที่ 2 :", "อาจารย์ - ห้อง", "TNP-52-511"])
+    groups.append(["ลำดับที่", "รหัสนักศึกษา", "ชื่อ", "สกุล", None] * 2)
+    groups.append([1, CED[0][0], "สมชาย", "ทดลอง", None, 1, CED[2][0], "มานะ", "ใจดี"])
+    groups.append([2, CED[1][0], "สมหญิง", "ตัวอย่าง", None, None, None, None, None])
+    other = wb.create_sheet("TCT-9TEST")
+    other.append(["ลำดับที่", "รหัสนักศึกษา", "ชื่อ - สกุล", None, "ครั้งที่ 1"])
+    other.append([1, "67-020416-2001-0", "ปิติ", "ยินดี", 1])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_normalize_student_number():
+    assert normalize_student_number("67-020416-1001-1") == "6702041610011"
+    assert normalize_student_number("67-020416-10142") == "6702041610142"
+    assert normalize_student_number("abc") is None
+
+
+def test_parse_roster():
+    cohorts = {c.name: c for c in parse_roster(make_workbook())}
+    ced = cohorts["CED-9TEST"]
+    assert [s.full_name for s in ced.students][:2] == ["สมชาย ทดลอง", "สมหญิง ตัวอย่าง"]
+    assert [(g.number, g.room, len(g.student_numbers)) for g in ced.groups] == [(1, "WWS-52-701", 2), (2, "TNP-52-511", 1)]
+    assert cohorts["TCT-9TEST"].students[0].full_name == "ปิติ ยินดี"
+
+
+def test_login_logout_and_me():
+    client = TestClient(app)
+    bad = client.post("/api/v1/auth/login", json={"username": INSTRUCTOR, "password": "wrong"})
+    assert bad.status_code == 401
+    ok = client.post("/api/v1/auth/login", json={"username": INSTRUCTOR, "password": PASSWORD})
+    assert ok.status_code == 200 and "ced_session" in ok.cookies
+    assert client.get("/api/v1/auth/me").json()["email"] == INSTRUCTOR
+    client.post("/api/v1/auth/logout")
+    assert client.get("/api/v1/auth/me").status_code == 401
+
+
+def test_admin_only_routes(client):
+    body = {"code": "X", "name": "X", "academic_year": 2568, "semester": 2}
+    assert client.post("/api/v1/courses", json=body, headers=as_user(INSTRUCTOR)).status_code == 403
+    inst = {"email": "new.teacher@kmutnb.ac.th", "full_name": "อาจารย์ ใหม่", "initial_password": "temp-pass-1"}
+    assert client.post("/api/v1/users/instructors", json=inst, headers=as_user(STUDENT)).status_code == 403
+    created = client.post("/api/v1/users/instructors", json=inst, headers=as_user(ADMIN))
+    assert created.status_code == 201 and created.json()["must_change_password"] is True
+    assert client.post("/api/v1/users/instructors", json=inst, headers=as_user(ADMIN)).status_code == 409
+
+
+def test_import_roster_and_student_first_login(client):
+    course = client.post("/api/v1/courses", headers=as_user(ADMIN), json={
+        "code": "02-041-301", "name": "ฝึกปฏิบัติการสอน 1", "academic_year": 2568, "semester": 2,
+    }).json()
+    files = {"file": ("roster.xlsx", make_workbook())}
+    url = f"/api/v1/courses/{course['id']}/import"
+
+    preview = client.post(url + "?dry_run=true", files=files, headers=as_user(INSTRUCTOR)).json()
+    assert preview["new_accounts"] == 5
+    assert client.get(f"/api/v1/courses/{course['id']}", headers=as_user(INSTRUCTOR)).json()["student_count"] == 0
+
+    assert client.post(url, files=files, headers=as_user(INSTRUCTOR)).status_code == 200
+    again = client.post(url, files=files, headers=as_user(INSTRUCTOR)).json()  # re-import is safe
+    assert again["new_accounts"] == 0 and again["existing_accounts"] == 5
+
+    detail = client.get(f"/api/v1/courses/{course['id']}", headers=as_user(INSTRUCTOR)).json()
+    assert detail["student_count"] == 5
+    ced = next(c for c in detail["cohorts"] if c["name"] == "CED-9TEST")
+    assert [g["student_count"] for g in ced["groups"]] == [2, 1]
+    assert ced["students"][3]["group_number"] is None
+
+    # assign the instructor to group 1
+    instructors = client.get("/api/v1/users?role=instructor", headers=as_user(ADMIN)).json()
+    teacher = next(u for u in instructors if u["email"] == INSTRUCTOR)
+    patched = client.patch(f"/api/v1/groups/{ced['groups'][0]['id']}", headers=as_user(INSTRUCTOR),
+                           json={"instructor_id": teacher["id"], "room": "WWS-52-702"})
+    assert patched.json()["instructor"]["email"] == INSTRUCTOR and patched.json()["room"] == "WWS-52-702"
+
+    # student logs in with the student number, must change password
+    s = TestClient(app)
+    login = s.post("/api/v1/auth/login", json={"username": "67-020416-1001-1", "password": "6702041610011"})
+    assert login.status_code == 200 and login.json()["must_change_password"] is True
+    assert login.json()["email"] == "s6702041610011@email.kmutnb.ac.th"
+    weak = s.post("/api/v1/auth/change-password", json={"current_password": "6702041610011", "new_password": "6702041610011"})
+    assert weak.status_code == 400
+    assert s.post("/api/v1/auth/change-password", json={"current_password": "6702041610011", "new_password": "my-new-pass"}).status_code == 204
+    assert s.get("/api/v1/auth/me").json()["must_change_password"] is False
+    assert [c["code"] for c in s.get("/api/v1/courses").json()] == ["02-041-301"]
+
+
+def test_import_rejects_bad_file(client):
+    course = client.post("/api/v1/courses", headers=as_user(ADMIN), json={
+        "code": "BAD", "name": "x", "academic_year": 2568, "semester": 1}).json()
+    r = client.post(f"/api/v1/courses/{course['id']}/import", files={"file": ("a.xlsx", b"nope")}, headers=as_user(INSTRUCTOR))
+    assert r.status_code == 422

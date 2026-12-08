@@ -14,10 +14,13 @@ from app.config import settings  # noqa: E402
 from app.db import SessionLocal  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User, UserRole  # noqa: E402
+from app.security import hash_password  # noqa: E402
 
 STUDENT = "student@email.kmutnb.ac.th"
 OTHER_STUDENT = "student2@email.kmutnb.ac.th"
 INSTRUCTOR = "instructor@email.kmutnb.ac.th"
+ADMIN = "admin@email.kmutnb.ac.th"
+PASSWORD = "password1234"
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -31,7 +34,9 @@ def database():
         session.add_all([
             User(email=STUDENT, full_name="นักศึกษา หนึ่ง", role=UserRole.student, student_number="6800000000001"),
             User(email=OTHER_STUDENT, full_name="นักศึกษา สอง", role=UserRole.student, student_number="6800000000002"),
-            User(email=INSTRUCTOR, full_name="อาจารย์ ทดสอบ", role=UserRole.instructor),
+            User(email=INSTRUCTOR, full_name="อาจารย์ ทดสอบ", role=UserRole.instructor,
+                 password_hash=hash_password(PASSWORD)),
+            User(email=ADMIN, full_name="ผู้ดูแล ระบบ", role=UserRole.admin, password_hash=hash_password(PASSWORD)),
         ])
         session.commit()
     yield

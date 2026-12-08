@@ -1,33 +1,39 @@
 """Who is calling the API.
 
-Milestone 25% has no login yet: in auth_mode "dev" the caller names themself with the
-X-Dev-User header (an e-mail of a seeded user). Milestone 50% replaces this with
-local login + sessions, then KMUTNB SSO, behind the same `current_user` dependency.
+Normal path: the `ced_session` cookie set by POST /auth/login (KMUTNB SSO later fills the
+same session). In auth_mode "dev" the X-Dev-User header (an e-mail) is also accepted, for
+tests and API tools.
 """
 
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Cookie, Depends, Header, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .config import settings
 from .db import get_session
-from .models import User, UserRole
+from .models import AuthSession, User, UserRole
+from .security import hash_token
+
+SESSION_COOKIE = "ced_session"
 
 
 def current_user(
     session: Annotated[Session, Depends(get_session)],
+    ced_session: Annotated[str | None, Cookie()] = None,
     x_dev_user: Annotated[str | None, Header()] = None,
 ) -> User:
-    if settings.auth_mode != "dev":
-        raise HTTPException(status.HTTP_501_NOT_IMPLEMENTED, "ยังไม่ได้เปิดระบบเข้าสู่ระบบจริง")
-    if not x_dev_user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "ต้องระบุผู้ใช้")
-    user = session.scalar(select(User).where(User.email == x_dev_user.strip().lower(), User.is_active))
-    if user is None:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "ไม่พบผู้ใช้")
-    return user
+    if ced_session:
+        row = session.scalar(select(AuthSession).where(AuthSession.token_hash == hash_token(ced_session)))
+        if row and row.expires_at > datetime.now(UTC) and row.user.is_active:
+            return row.user
+    if settings.auth_mode == "dev" and x_dev_user:
+        user = session.scalar(select(User).where(User.email == x_dev_user.strip().lower(), User.is_active))
+        if user is not None:
+            return user
+    raise HTTPException(status.HTTP_401_UNAUTHORIZED, "กรุณาเข้าสู่ระบบ")
 
 
 def require_role(*roles: UserRole):

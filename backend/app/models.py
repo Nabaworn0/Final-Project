@@ -28,6 +28,8 @@ class User(Base):
     # Subject id from KMUTNB SSO, filled once SSO is connected.
     sso_subject: Mapped[str | None] = mapped_column(String(255), unique=True)
     is_active: Mapped[bool] = mapped_column(default=True)
+    # True until the user replaces the initial password (the student number).
+    must_change_password: Mapped[bool] = mapped_column(default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
@@ -69,3 +71,88 @@ class LessonPlanVersion(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     plan: Mapped[LessonPlan] = relationship(back_populates="versions")
+
+
+class AuthSession(Base):
+    """A login session. The cookie holds a random token; only its SHA-256 is stored."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    user: Mapped[User] = relationship()
+
+
+class Course(Base):
+    """A section of the teaching practice course in one semester, created by an admin."""
+
+    __tablename__ = "courses"
+    __table_args__ = (UniqueConstraint("code", "academic_year", "semester"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    code: Mapped[str] = mapped_column(String(40))
+    name: Mapped[str] = mapped_column(String(200))
+    academic_year: Mapped[int] = mapped_column(Integer)
+    semester: Mapped[int] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    cohorts: Mapped[list["Cohort"]] = relationship(
+        back_populates="course", order_by="Cohort.name", cascade="all, delete-orphan"
+    )
+
+
+class Cohort(Base):
+    """One class of students in a course, e.g. CED-2DERA (one sheet of the roster file)."""
+
+    __tablename__ = "cohorts"
+    __table_args__ = (UniqueConstraint("course_id", "name"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    course_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("courses.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(80))
+
+    course: Mapped[Course] = relationship(back_populates="cohorts")
+    groups: Mapped[list["StudentGroup"]] = relationship(
+        back_populates="cohort", order_by="StudentGroup.number", cascade="all, delete-orphan"
+    )
+    enrollments: Mapped[list["Enrollment"]] = relationship(
+        back_populates="cohort", order_by="Enrollment.seq", cascade="all, delete-orphan"
+    )
+
+
+class StudentGroup(Base):
+    """A practice room: a group of students, its room code and the instructor in charge."""
+
+    __tablename__ = "student_groups"
+    __table_args__ = (UniqueConstraint("cohort_id", "number"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cohort_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cohorts.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    room: Mapped[str | None] = mapped_column(String(80))
+    instructor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+
+    cohort: Mapped[Cohort] = relationship(back_populates="groups")
+    instructor: Mapped[User | None] = relationship()
+
+
+class Enrollment(Base):
+    """A student in a cohort, and the group (room) they practise in."""
+
+    __tablename__ = "enrollments"
+    __table_args__ = (UniqueConstraint("cohort_id", "student_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    cohort_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cohorts.id", ondelete="CASCADE"), index=True)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("student_groups.id", ondelete="SET NULL"))
+    seq: Mapped[int] = mapped_column(Integer)
+
+    cohort: Mapped[Cohort] = relationship(back_populates="enrollments")
+    student: Mapped[User] = relationship()
+    group: Mapped[StudentGroup | None] = relationship()

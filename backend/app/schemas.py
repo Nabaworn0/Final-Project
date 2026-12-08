@@ -77,3 +77,77 @@ class LessonPlanOut(BaseModel):
 class LessonPlanTextOut(BaseModel):
     version_no: int
     extracted_text: str
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    email: str
+    full_name: str
+    role: Literal["student", "instructor", "admin"]
+    student_number: str | None
+    must_change_password: bool
+
+
+class CourseIn(BaseModel):
+    code: str = Field(min_length=1, max_length=40)
+    name: str = Field(min_length=1, max_length=200)
+    academic_year: int = Field(ge=2500, le=2700, description="ปีการศึกษา (พ.ศ.)")
+    semester: int = Field(ge=1, le=3)
+
+
+class CourseSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    name: str
+    academic_year: int
+    semester: int
+    student_count: int = 0
+
+
+class GroupOut(BaseModel):
+    id: uuid.UUID
+    number: int
+    room: str | None
+    instructor: UserOut | None
+    student_count: int
+
+
+class EnrollmentOut(BaseModel):
+    seq: int
+    group_number: int | None
+    student: UserOut
+
+
+class CohortOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    groups: list[GroupOut]
+    students: list[EnrollmentOut]
+
+
+class CourseDetail(CourseSummary):
+    cohorts: list[CohortOut]
+
+
+class GroupPatch(BaseModel):
+    room: str | None = Field(None, max_length=80)
+    instructor_id: uuid.UUID | None = None
+
+
+class ImportCohortReport(BaseModel):
+    name: str
+    students: int
+    groups: int
+    ungrouped: int
+
+
+class ImportReport(BaseModel):
+    dry_run: bool
+    cohorts: list[ImportCohortReport]
+    new_accounts: int
+    existing_accounts: int
+    warnings: list[str]
