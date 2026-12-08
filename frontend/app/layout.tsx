@@ -1,18 +1,28 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
+import { IBM_Plex_Sans_Thai, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-const title = "CED Teaching Assessment | FTE KMUTNB";
-const description = "ระบบสาธิตสำหรับอัปโหลดแผนและเปรียบเทียบคลิปฝึกสอนกับแผนการสอน สำหรับสาขาคอมพิวเตอร์ศึกษา คณะครุศาสตร์อุตสาหกรรม มจพ.";
+const plexThai = IBM_Plex_Sans_Thai({
+  variable: "--font-plex-thai",
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+});
 
-export async function generateMetadata(): Promise<Metadata> {
-  const requestHeaders = await headers();
-  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "localhost:3000";
-  const protocol = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  const imageUrl = `${protocol}://${host}/og.png`;
-  return { title, description, icons: { icon: "/favicon.svg" }, openGraph: { title, description, type: "website", images: [{ url: imageUrl, width: 1747, height: 909, alt: "CED Teaching Assessment" }] }, twitter: { card: "summary_large_image", title, description, images: [imageUrl] } };
-}
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "CED Teaching Assessment | FTE KMUTNB",
+  description: "ระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน ภาควิชาคอมพิวเตอร์ศึกษา มจพ.",
+  icons: { icon: "/favicon.svg" },
+};
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="th"><body>{children}</body></html>;
+  return (
+    <html lang="th" className={`${plexThai.variable} ${geistMono.variable} h-full antialiased`}>
+      <body className="min-h-full flex flex-col font-sans">{children}</body>
+    </html>
+  );
 }

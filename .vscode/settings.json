@@ -2,16 +2,14 @@
   "editor.formatOnSave": true,
   "files.exclude": {
     "**/.next": true,
-    "**/.wrangler": true,
-    "**/dist": true,
-    "**/drizzle/meta": true,
-    "**/node_modules": true
+    "**/node_modules": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true
   },
   "search.exclude": {
     "**/.next": true,
-    "**/.wrangler": true,
-    "**/dist": true,
-    "**/node_modules": true
+    "**/node_modules": true,
+    "experiments/whisperx/cache": true
   },
   "typescript.preferences.importModuleSpecifier": "non-relative"
 }

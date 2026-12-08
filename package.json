@@ -1,0 +1,13 @@
+{
+  "name": "ced-teaching-assessment",
+  "private": true,
+  "scripts": {
+    "postinstall": "npm --prefix frontend install",
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix frontend run build && npm --prefix frontend run start",
+    "lint": "npm --prefix frontend run lint",
+    "backend": "docker compose up -d --build",
+    "backend:test": "docker compose exec api pytest -q"
+  }
+}

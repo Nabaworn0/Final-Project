@@ -3,27 +3,36 @@
 ปริญญานิพนธ์ ภาควิชาคอมพิวเตอร์ศึกษา คณะครุศาสตร์อุตสาหกรรม มจพ.
 ผู้จัดทำ: นายณบวร ลิ้มวัฒนะ, นางสาวจิดาภา สุขาภิรมย์ · อาจารย์ที่ปรึกษา: ดร. สมคิด แซ่หลี
 
-แผนงานและขอบเขต: [docs/PLAN.md](docs/PLAN.md)
+**แผนงาน ขอบเขต สถาปัตยกรรม และสถานะ:** [docs/PLAN.md](docs/PLAN.md)
 
 ## โครงสร้าง
 
 ```
-backend/            FastAPI + SQLAlchemy + Alembic (PostgreSQL)
-frontend/           Next.js + Tailwind (หน้าจอจากต้นแบบ ยังไม่เชื่อม API)
-docker-compose.yml  db (PostgreSQL) + redis + api
-docs/               แผนงานและเอกสารออกแบบ
+backend/                FastAPI + SQLAlchemy + Alembic (PostgreSQL)
+frontend/               Next.js + Tailwind + shadcn/ui (กำลังเขียนใหม่ รอบ 50%)
+docker-compose.yml      db (PostgreSQL) + redis + api
+docs/                   แผนงาน และผลการทดลอง (docs/results/)
+experiments/whisperx/   ชุดทดลองถอดเสียงภาษาไทย
+reference/prototype-ui/ หน้าจอต้นแบบเดิม (อ้างอิงหน้าตาเท่านั้น ไม่ได้ build)
+```
+
+## รันเว็บ (frontend)
+
+ที่โฟลเดอร์โปรเจกต์:
+
+```
+npm install      # ครั้งแรก
+npm run dev      # http://localhost:3000
 ```
 
 ## รัน backend
 
+ต้องมี Docker Desktop
+
 ```
-docker compose up --build
+docker compose up -d --build
 docker compose exec api pytest -q
 ```
 
-API docs: http://localhost:8000/docs
-
-## สถานะ frontend
-
-หน้าจอย้ายมาจากต้นแบบแล้ว แต่ยังอ้าง `@/lib/server/*` ของหลังบ้านปลอมเดิมที่ถูกลบ
-จะเชื่อมกับ FastAPI ในรอบ 50% จึงยัง build ไม่ผ่าน
+- API docs (Swagger): http://localhost:8000/docs
+- ตรวจสถานะ: http://localhost:8000/api/v1/health
