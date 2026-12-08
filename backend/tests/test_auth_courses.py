@@ -112,3 +112,30 @@ def test_import_rejects_bad_file(client):
         "code": "BAD", "name": "x", "academic_year": 2568, "semester": 1}).json()
     r = client.post(f"/api/v1/courses/{course['id']}/import", files={"file": ("a.xlsx", b"nope")}, headers=as_user(INSTRUCTOR))
     assert r.status_code == 422
+
+
+def test_four_groups_and_moving_students(client):
+    course = client.post("/api/v1/courses", headers=as_user(ADMIN), json={
+        "code": "GRP", "name": "x", "academic_year": 2568, "semester": 2}).json()
+    client.post(f"/api/v1/courses/{course['id']}/import", files={"file": ("r.xlsx", make_workbook())}, headers=as_user(INSTRUCTOR))
+    cohort = next(c for c in client.get(f"/api/v1/courses/{course['id']}", headers=as_user(INSTRUCTOR)).json()["cohorts"]
+                  if c["name"] == "CED-9TEST")
+    h = as_user(INSTRUCTOR)
+    g3 = client.post(f"/api/v1/cohorts/{cohort['id']}/groups", json={"room": "WWS-52-703", "schedule": "พุธ 13:00-16:00"}, headers=h).json()
+    g4 = client.post(f"/api/v1/cohorts/{cohort['id']}/groups", json={}, headers=h).json()
+    assert (g3["number"], g3["schedule"], g4["number"]) == (3, "พุธ 13:00-16:00", 4)
+
+    student = cohort["students"][0]["student"]["id"]
+    assert client.patch(f"/api/v1/cohorts/{cohort['id']}/students/{student}", json={"group_id": g3["id"]}, headers=h).status_code == 204
+    assert client.delete(f"/api/v1/groups/{g3['id']}", headers=h).status_code == 409
+    assert client.delete(f"/api/v1/groups/{g4['id']}", headers=h).status_code == 204
+    detail = client.get(f"/api/v1/courses/{course['id']}", headers=h).json()
+    ced = next(c for c in detail["cohorts"] if c["name"] == "CED-9TEST")
+    assert [g["student_count"] for g in ced["groups"]] == [1, 1, 1]
+    assert ced["students"][0]["group_number"] == 3
+
+    other = next(c for c in detail["cohorts"] if c["name"] == "TCT-9TEST")
+    wrong = client.patch(f"/api/v1/cohorts/{other['id']}/students/{other['students'][0]['student']['id']}",
+                         json={"group_id": g3["id"]}, headers=h)
+    assert wrong.status_code == 422
+    assert client.post(f"/api/v1/cohorts/{cohort['id']}/groups", json={}, headers=as_user(STUDENT)).status_code == 403

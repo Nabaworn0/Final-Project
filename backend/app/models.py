@@ -135,6 +135,8 @@ class StudentGroup(Base):
     cohort_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cohorts.id", ondelete="CASCADE"), index=True)
     number: Mapped[int] = mapped_column(Integer)
     room: Mapped[str | None] = mapped_column(String(80))
+    # practice day and time, e.g. "จันทร์ 09:00-12:00"
+    schedule: Mapped[str | None] = mapped_column(String(80))
     instructor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
 
     cohort: Mapped[Cohort] = relationship(back_populates="groups")

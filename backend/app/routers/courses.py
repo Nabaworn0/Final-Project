@@ -11,7 +11,7 @@ from ..config import settings
 from ..db import get_session
 from ..models import Cohort, Course, Enrollment, StudentGroup, User, UserRole
 from ..schemas import (
-    CohortOut, CourseDetail, CourseIn, CourseSummary, EnrollmentOut, GroupOut, GroupPatch,
+    CohortOut, CourseDetail, CourseIn, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
     ImportCohortReport, ImportReport, UserOut,
 )
 from ..security import hash_password
@@ -89,7 +89,7 @@ def get_course(course_id: uuid.UUID, _: Staff, session: DB):
             id=cohort.id, name=cohort.name,
             groups=[
                 GroupOut(
-                    id=g.id, number=g.number, room=g.room,
+                    id=g.id, number=g.number, room=g.room, schedule=g.schedule,
                     instructor=UserOut.model_validate(g.instructor) if g.instructor else None,
                     student_count=per_group.get(g.id, 0),
                 ) for g in cohort.groups
@@ -201,9 +201,50 @@ def update_group(group_id: uuid.UUID, body: GroupPatch, _: Staff, session: DB):
     for key, value in fields.items():
         setattr(group, key, value.strip() if isinstance(value, str) else value)
     session.commit()
+    return _group_out(session, group)
+
+
+def _group_out(session: Session, group: StudentGroup) -> GroupOut:
     count = session.scalar(select(func.count(Enrollment.id)).where(Enrollment.group_id == group.id))
     return GroupOut(
-        id=group.id, number=group.number, room=group.room,
+        id=group.id, number=group.number, room=group.room, schedule=group.schedule,
         instructor=UserOut.model_validate(group.instructor) if group.instructor else None,
         student_count=count,
     )
+
+
+@router.post("/cohorts/{cohort_id}/groups", response_model=GroupOut, status_code=status.HTTP_201_CREATED)
+def add_group(cohort_id: uuid.UUID, body: GroupIn, _: Staff, session: DB):
+    """Add the next group to a cohort (the roster file may have fewer groups than the term uses)."""
+    if session.get(Cohort, cohort_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบชั้นเรียน")
+    last = session.scalar(select(func.max(StudentGroup.number)).where(StudentGroup.cohort_id == cohort_id)) or 0
+    group = StudentGroup(cohort_id=cohort_id, number=last + 1, room=body.room, schedule=body.schedule)
+    session.add(group)
+    session.commit()
+    return _group_out(session, group)
+
+
+@router.delete("/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_group(group_id: uuid.UUID, _: Staff, session: DB):
+    group = session.get(StudentGroup, group_id)
+    if group is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบกลุ่ม")
+    if session.scalar(select(func.count(Enrollment.id)).where(Enrollment.group_id == group.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT, "ย้ายนักศึกษาออกจากกลุ่มก่อนลบ")
+    session.delete(group)
+    session.commit()
+
+
+@router.patch("/cohorts/{cohort_id}/students/{student_id}", status_code=status.HTTP_204_NO_CONTENT)
+def move_student(cohort_id: uuid.UUID, student_id: uuid.UUID, body: EnrollmentPatch, _: Staff, session: DB):
+    enrollment = session.scalar(select(Enrollment).where(
+        Enrollment.cohort_id == cohort_id, Enrollment.student_id == student_id))
+    if enrollment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบนักศึกษาในชั้นเรียนนี้")
+    if body.group_id is not None:
+        group = session.get(StudentGroup, body.group_id)
+        if group is None or group.cohort_id != cohort_id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "กลุ่มนี้ไม่ได้อยู่ในชั้นเรียนเดียวกัน")
+    enrollment.group_id = body.group_id
+    session.commit()

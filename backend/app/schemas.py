@@ -112,6 +112,7 @@ class GroupOut(BaseModel):
     id: uuid.UUID
     number: int
     room: str | None
+    schedule: str | None
     instructor: UserOut | None
     student_count: int
 
@@ -135,6 +136,7 @@ class CourseDetail(CourseSummary):
 
 class GroupPatch(BaseModel):
     room: str | None = Field(None, max_length=80)
+    schedule: str | None = Field(None, max_length=80)
     instructor_id: uuid.UUID | None = None
 
 
@@ -151,3 +153,13 @@ class ImportReport(BaseModel):
     new_accounts: int
     existing_accounts: int
     warnings: list[str]
+
+
+class GroupIn(BaseModel):
+    room: str | None = Field(None, max_length=80)
+    schedule: str | None = Field(None, max_length=80)
+
+
+class EnrollmentPatch(BaseModel):
+    # None takes the student out of every group
+    group_id: uuid.UUID | None

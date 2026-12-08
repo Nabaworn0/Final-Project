@@ -45,7 +45,13 @@ export default function CourseDetailPage() {
           </div>
 
           <section className="grid gap-3">
-            <h2 className="text-lg font-semibold">กลุ่มและห้องฝึกสอน</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">กลุ่มและห้องฝึกสอน ({cohort.groups.length} กลุ่ม)</h2>
+              <Button variant="outline" size="sm" onClick={() => api(`/cohorts/${cohort.id}/groups`, { method: "POST", json: {} }).then(load).catch((e) => setError(e.message))}>
+                + เพิ่มกลุ่ม
+              </Button>
+            </div>
+            {error && <p className="text-sm text-destructive">{error}</p>}
             <div className="grid gap-3 md:grid-cols-2">
               {cohort.groups.map((g) => <GroupCard key={g.id} group={g} instructors={instructors} onSaved={load} />)}
               {cohort.groups.length === 0 && <p className="text-muted-foreground">ยังไม่มีการแบ่งกลุ่ม</p>}
@@ -65,7 +71,17 @@ export default function CourseDetailPage() {
                       <td className="p-2">{e.seq}</td>
                       <td className="p-2 font-mono">{e.student.student_number}</td>
                       <td className="p-2">{e.student.full_name}</td>
-                      <td className="p-2">{e.group_number ?? <Badge variant="destructive">ยังไม่มีกลุ่ม</Badge>}</td>
+                      <td className="p-2">
+                        <div className="flex items-center gap-2">
+                          <select aria-label={`กลุ่มของ ${e.student.full_name}`} className="h-7 rounded-md border bg-transparent px-1"
+                            value={cohort.groups.find((g) => g.number === e.group_number)?.id ?? ""}
+                            onChange={(ev) => api(`/cohorts/${cohort.id}/students/${e.student.id}`, { method: "PATCH", json: { group_id: ev.target.value || null } }).then(load).catch((err) => setError(err.message))}>
+                            <option value="">—</option>
+                            {cohort.groups.map((g) => <option key={g.id} value={g.id}>กลุ่ม {g.number}</option>)}
+                          </select>
+                          {e.group_number === null && <Badge variant="destructive">ยังไม่มีกลุ่ม</Badge>}
+                        </div>
+                      </td>
                       <td className="p-2 text-muted-foreground">{e.student.must_change_password ? "ยังไม่เข้าระบบ" : "ใช้งานแล้ว"}</td>
                     </tr>
                   ))}
@@ -81,14 +97,15 @@ export default function CourseDetailPage() {
 
 function GroupCard({ group, instructors, onSaved }: { group: Group; instructors: User[]; onSaved: () => void }) {
   const [room, setRoom] = useState(group.room ?? "");
+  const [schedule, setSchedule] = useState(group.schedule ?? "");
   const [instructorId, setInstructorId] = useState(group.instructor?.id ?? "");
   const [status, setStatus] = useState("");
-  const dirty = room !== (group.room ?? "") || instructorId !== (group.instructor?.id ?? "");
+  const dirty = room !== (group.room ?? "") || schedule !== (group.schedule ?? "") || instructorId !== (group.instructor?.id ?? "");
 
   async function save() {
     setStatus("");
     try {
-      await api(`/groups/${group.id}`, { method: "PATCH", json: { room: room || null, instructor_id: instructorId || null } });
+      await api(`/groups/${group.id}`, { method: "PATCH", json: { room: room || null, schedule: schedule || null, instructor_id: instructorId || null } });
       setStatus("บันทึกแล้ว");
       onSaved();
     } catch (e) {
@@ -106,6 +123,9 @@ function GroupCard({ group, instructors, onSaved }: { group: Group; instructors:
         <label className="grid gap-1">ห้อง
           <Input value={room} onChange={(e) => setRoom(e.target.value)} placeholder="เช่น WWS-52-701" />
         </label>
+        <label className="grid gap-1">วันและเวลาฝึกสอน
+          <Input value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder="เช่น จันทร์ 09:00-12:00" />
+        </label>
         <label className="grid gap-1">อาจารย์ประจำห้อง
           <select className="h-8 rounded-lg border bg-transparent px-2" value={instructorId} onChange={(e) => setInstructorId(e.target.value)}>
             <option value="">— ยังไม่กำหนด —</option>
@@ -114,6 +134,11 @@ function GroupCard({ group, instructors, onSaved }: { group: Group; instructors:
         </label>
         <div className="flex items-center gap-3">
           <Button size="sm" disabled={!dirty} onClick={save}>บันทึก</Button>
+          {group.student_count === 0 && (
+            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => api(`/groups/${group.id}`, { method: "DELETE" }).then(onSaved).catch((e) => setStatus(e.message))}>
+              ลบกลุ่ม
+            </Button>
+          )}
           {status && <span className="text-muted-foreground">{status}</span>}
         </div>
       </CardContent>
