@@ -1,9 +1,9 @@
 # ER Diagram — ฐานข้อมูลระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน
 
-สถานะ ณ 2026-12-08 (Alembic migration 0001–0005) · PostgreSQL 17
+สถานะ ณ 2026-12-08 (Alembic migration 0001–0006) · PostgreSQL 17
 ตารางการประเมินด้วยรูบริก (รายสัปดาห์ / กลางภาค / ปลายภาคแบบคู่) จะเพิ่มใน Part 4
 
-รูปสำหรับใส่เล่ม: [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
+รูปสำหรับใส่เล่ม (ยังเป็นรุ่น 0005 ยังไม่มีคอลัมน์ kind/week จะสร้างใหม่พร้อม Part 4): [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
 
 ```mermaid
 erDiagram
@@ -81,6 +81,8 @@ erDiagram
         uuid student_id FK
         uuid lesson_plan_id FK
         varchar title
+        enum kind "weekly | midterm | final"
+        int week "สัปดาห์ที่ (ซ้อมรายสัปดาห์)"
         varchar youtube_url
         varchar youtube_id
         timestamptz created_at
