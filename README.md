@@ -36,3 +36,5 @@ docker compose exec api pytest -q
 
 - API docs (Swagger): http://localhost:8000/docs
 - ตรวจสถานะ: http://localhost:8000/api/v1/health
+- `worker` (Celery) ทำงานเบื้องหลัง: ดาวน์โหลดเสียงจาก YouTube แล้วถอดเสียงด้วย OpenThai2.1 ASR Edge (CPU, < 1 GB RAM) ครั้งแรกจะดาวน์โหลดโมเดล ~260 MB เก็บใน volume `models`
+- ดู log ของ worker: `docker compose logs -f worker`

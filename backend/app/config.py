@@ -17,6 +17,14 @@ class Settings(BaseSettings):
     session_hours: int = 12
     cookie_secure: bool = False
     cors_origins: list[str] = ["http://localhost:3000"]
+    # background jobs (Celery) and speech recognition
+    redis_url: str = "redis://localhost:6379/0"
+    asr_engine: str = "openthai-edge"
+    asr_threads: int = 4
+    # longest clip accepted, in minutes (teaching clips run 30-50 minutes)
+    max_video_minutes: int = 70
+    # keep the downloaded audio after transcription (off: saves disk)
+    keep_audio: bool = False
 
 
 settings = Settings()

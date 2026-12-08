@@ -164,3 +164,49 @@ class GroupIn(BaseModel):
 class EnrollmentPatch(BaseModel):
     # None takes the student out of every group
     group_id: uuid.UUID | None
+
+
+class TeachingSessionIn(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+    youtube_url: str = Field(min_length=1, max_length=300)
+    lesson_plan_id: uuid.UUID | None = None
+
+
+class JobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: Literal["queued", "downloading", "transcribing", "done", "failed"]
+    progress: int
+    engine: str
+    error: str | None
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class TeachingSessionOut(BaseModel):
+    id: uuid.UUID
+    title: str
+    youtube_url: str
+    youtube_id: str
+    lesson_plan_id: uuid.UUID | None
+    student: UserOut
+    created_at: datetime
+    latest_job: JobOut | None
+
+
+class TranscriptSegment(BaseModel):
+    start: float
+    end: float
+    text: str
+
+
+class TranscriptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    job_id: uuid.UUID
+    engine: str
+    duration_s: float
+    processing_s: float
+    segments: list[TranscriptSegment]

@@ -158,3 +158,67 @@ class Enrollment(Base):
     cohort: Mapped[Cohort] = relationship(back_populates="enrollments")
     student: Mapped[User] = relationship()
     group: Mapped[StudentGroup | None] = relationship()
+
+
+class JobStatus(str, enum.Enum):
+    queued = "queued"
+    downloading = "downloading"
+    transcribing = "transcribing"
+    done = "done"
+    failed = "failed"
+
+
+class TeachingSession(Base):
+    """One teaching clip a student submits: a YouTube link, optionally tied to a lesson plan."""
+
+    __tablename__ = "teaching_sessions"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    lesson_plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lesson_plans.id", ondelete="SET NULL"))
+    title: Mapped[str] = mapped_column(String(200))
+    youtube_url: Mapped[str] = mapped_column(String(300))
+    youtube_id: Mapped[str] = mapped_column(String(20))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    student: Mapped[User] = relationship()
+    jobs: Mapped[list["AnalysisJob"]] = relationship(
+        back_populates="session", order_by="AnalysisJob.created_at", cascade="all, delete-orphan"
+    )
+
+
+class AnalysisJob(Base):
+    """One run of the pipeline on a session (download -> transcribe). A retry adds a new job."""
+
+    __tablename__ = "analysis_jobs"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    session_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("teaching_sessions.id", ondelete="CASCADE"), index=True)
+    status: Mapped[JobStatus] = mapped_column(Enum(JobStatus, name="job_status"), default=JobStatus.queued)
+    # 0-100 within the whole job
+    progress: Mapped[int] = mapped_column(Integer, default=0)
+    engine: Mapped[str] = mapped_column(String(80))
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    session: Mapped[TeachingSession] = relationship(back_populates="jobs")
+    transcript: Mapped["Transcript | None"] = relationship(back_populates="job", cascade="all, delete-orphan")
+
+
+class Transcript(Base):
+    """What the ASR engine heard: timed segments (start/end seconds, text)."""
+
+    __tablename__ = "transcripts"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("analysis_jobs.id", ondelete="CASCADE"), unique=True)
+    engine: Mapped[str] = mapped_column(String(80))
+    duration_s: Mapped[float] = mapped_column()
+    processing_s: Mapped[float] = mapped_column()
+    # [{"start": 0.0, "end": 12.3, "text": "..."}]
+    segments: Mapped[list] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    job: Mapped[AnalysisJob] = relationship(back_populates="transcript")
