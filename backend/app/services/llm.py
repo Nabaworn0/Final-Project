@@ -77,13 +77,15 @@ def ollama_chat(model: str, system: str, user: str, schema: dict) -> dict:
         _ready.add(model)
     body = {
         "model": model, "stream": False, "format": "json",
+        # stay loaded between the calls of one job (reloading took ~1m45s per call); unload() frees it after
+        "keep_alive": "10m",
         "options": {"temperature": 0, "num_ctx": 4096},
         "messages": [
             {"role": "system", "content": system + "\nรูปแบบ JSON ที่ต้องตอบ: " + json.dumps(schema, ensure_ascii=False)},
             {"role": "user", "content": user},
         ],
     }
-    if "qwen3" in model:
+    if "qwen3" in model or "chinda" in model:
         body["think"] = False  # reasoning off: much faster, enough here
     try:
         out = _post("/api/chat", body, timeout=settings.llm_timeout_s)
@@ -97,6 +99,14 @@ def ollama_chat(model: str, system: str, user: str, schema: dict) -> dict:
     except json.JSONDecodeError:
         log.warning("LLM returned invalid JSON: %.300s", text)
         return {}
+
+
+def unload(model: str) -> None:
+    """Free the model's memory so the next job's ASR model fits."""
+    try:
+        _post("/api/generate", {"model": model, "keep_alive": 0}, timeout=60)
+    except OSError as exc:
+        log.warning("could not unload %s: %s", model, exc)
 
 
 def mmss(s: float) -> str:

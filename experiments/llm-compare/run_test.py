@@ -28,10 +28,10 @@ calls = []
 
 
 def chat(system: str, user: str, schema: dict) -> dict:
-    body = {"model": args.model, "stream": False, 
+    body = {"model": args.model, "stream": False, "keep_alive": "10m",
             "options": {"temperature": 0, "num_ctx": 4096},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    if "qwen3" in args.model:
+    if "qwen3" in args.model or "chinda" in args.model:
         body["think"] = False  # reasoning off: much faster, enough for labelling
     if args.format != "none":
         body["format"] = schema if args.format == "schema" else "json"

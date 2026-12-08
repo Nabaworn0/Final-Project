@@ -88,8 +88,13 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
             _free_asr()
             plan_version_id, structured = plan
             started = time.monotonic()
-            labels = llm.label_segments(segments, structured, chat, settings.llm_label_model, progress(50, 85))
-            stages = llm.review_stages(segments, labels, structured, chat, settings.llm_review_model, progress(85, 99))
+            try:
+                labels = llm.label_segments(segments, structured, chat, settings.llm_label_model, progress(50, 85))
+                stages = llm.review_stages(segments, labels, structured, chat, settings.llm_review_model, progress(85, 99))
+            finally:
+                if chat is llm.ollama_chat:
+                    for model in {settings.llm_label_model, settings.llm_review_model}:
+                        llm.unload(model)
             with SessionLocal() as session:
                 job = session.get(AnalysisJob, job_id)
                 job.alignment = AlignmentResult(
