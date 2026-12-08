@@ -55,6 +55,7 @@ function StudentPlan() {
       <div className="plan-detail-bar">
         <Link className="back-to-upload" href="/student/lesson-plans">← แผนการสอนทั้งหมด</Link>
         {plan && <div>
+          <Link className="solid-link" href={`/student/teaching-sessions/upload?plan=${plan.id}`}>ใช้แผนนี้กับคลิป →</Link>
           <label className="solid-link file-button">{busy ? "กำลังอ่านไฟล์…" : "อัปโหลดไฟล์เวอร์ชันใหม่"}
             <input type="file" hidden disabled={busy} accept=".pdf,.docx" onChange={uploadVersion} />
           </label>

@@ -86,6 +86,45 @@ export function thaiDate(iso: string) {
   return new Date(iso).toLocaleString("th-TH", { dateStyle: "medium", timeStyle: "short" });
 }
 
+export type SessionKind = "weekly" | "midterm" | "final";
+export type JobStatus = "queued" | "downloading" | "transcribing" | "analyzing" | "done" | "failed";
+export type Job = {
+  id: string; status: JobStatus; progress: number; engine: string; error: string | null;
+  created_at: string; started_at: string | null; finished_at: string | null;
+};
+export type TeachingSession = {
+  id: string; title: string; youtube_url: string; youtube_id: string;
+  kind: SessionKind; week: number | null;
+  lesson_plan_id: string | null; lesson_plan_title: string | null; group_label: string | null;
+  student: User; created_at: string; latest_job: Job | null;
+};
+export type Segment = { start: number; end: number; text: string };
+export type Transcript = { job_id: string; engine: string; duration_s: number; processing_s: number; segments: Segment[] };
+export type Alignment = "high" | "medium" | "low" | "none";
+export type StageResult = {
+  code: StageCode; planned_min: number | null; actual_min: number; start_s: number | null; end_s: number | null;
+  segment_count: number; alignment: Alignment; taught: string[]; missing: string[]; comment: string;
+};
+export type Analysis = {
+  job_id: string; plan_version_id: string | null; model: string; processing_s: number;
+  segment_stages: (StageCode | "O")[]; stages: StageResult[]; created_at: string;
+};
+
+export const KIND_LABEL: Record<SessionKind, string> = { weekly: "ซ้อมสอนรายสัปดาห์", midterm: "สอบกลางภาค", final: "สอบปลายภาค" };
+export const JOB_LABEL: Record<JobStatus, string> = {
+  queued: "รอคิว", downloading: "กำลังดาวน์โหลดเสียง", transcribing: "กำลังถอดเสียง",
+  analyzing: "กำลังเทียบกับแผน (AI)", done: "เสร็จแล้ว", failed: "ไม่สำเร็จ",
+};
+export const ALIGNMENT_LABEL: Record<Alignment, string> = { high: "ตรงตามแผน", medium: "ตรงบางส่วน", low: "ตรงน้อย", none: "ไม่พบ" };
+export const isActive = (job: Job | null) => !!job && !["done", "failed"].includes(job.status);
+export const kindText = (s: Pick<TeachingSession, "kind" | "week">) => s.kind === "weekly" && s.week ? `สัปดาห์ที่ ${s.week}` : KIND_LABEL[s.kind];
+
+export function clock(seconds: number) {
+  const s = Math.max(0, Math.floor(seconds));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+  return (h ? `${h}:${String(m).padStart(2, "0")}` : String(m)) + ":" + String(r).padStart(2, "0");
+}
+
 export const roleLabel: Record<Role, string> = {
   student: "นักศึกษา",
   instructor: "อาจารย์",

@@ -170,6 +170,14 @@ class JobStatus(str, enum.Enum):
     failed = "failed"
 
 
+class SessionKind(str, enum.Enum):
+    """What the clip is for: weekly practice, the midterm exam or the final exam (in pairs)."""
+
+    weekly = "weekly"
+    midterm = "midterm"
+    final = "final"
+
+
 class TeachingSession(Base):
     """One teaching clip a student submits: a YouTube link, optionally tied to a lesson plan."""
 
@@ -179,11 +187,15 @@ class TeachingSession(Base):
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     lesson_plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lesson_plans.id", ondelete="SET NULL"))
     title: Mapped[str] = mapped_column(String(200))
+    kind: Mapped[SessionKind] = mapped_column(Enum(SessionKind, name="session_kind"), default=SessionKind.weekly)
+    # practice week (1-20) for weekly clips; empty for exams
+    week: Mapped[int | None] = mapped_column(Integer)
     youtube_url: Mapped[str] = mapped_column(String(300))
     youtube_id: Mapped[str] = mapped_column(String(20))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     student: Mapped[User] = relationship()
+    lesson_plan: Mapped[LessonPlan | None] = relationship()
     jobs: Mapped[list["AnalysisJob"]] = relationship(
         back_populates="session", order_by="AnalysisJob.created_at", cascade="all, delete-orphan"
     )
