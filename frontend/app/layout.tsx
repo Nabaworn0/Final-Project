@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, Geist_Mono } from "next/font/google";
+import { IBM_Plex_Sans_Thai, Manrope } from "next/font/google";
 import "./globals.css";
+import "./prototype.css";
 
 const plexThai = IBM_Plex_Sans_Thai({
   variable: "--font-plex-thai",
   subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const manrope = Manrope({
+  variable: "--font-manrope",
   subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
 });
 
 export const metadata: Metadata = {
@@ -21,8 +23,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="th" className={`${plexThai.variable} ${geistMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-sans">{children}</body>
+    <html lang="th" className={`${plexThai.variable} ${manrope.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
