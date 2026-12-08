@@ -27,8 +27,8 @@ class Settings(BaseSettings):
     keep_audio: bool = False
     # LLM (Ollama) that compares the transcript with the lesson plan
     ollama_url: str = "http://localhost:11434"
-    llm_label_model: str = "qwen3:4b"
-    llm_review_model: str = "qwen3:4b"
+    llm_label_model: str = "scb10x/typhoon2.5-qwen3-4b"
+    llm_review_model: str = "scb10x/typhoon2.5-qwen3-4b"
     llm_timeout_s: int = 1800
 
 

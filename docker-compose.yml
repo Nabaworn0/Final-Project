@@ -62,7 +62,7 @@ services:
         condition: service_started
     command: celery -A app.worker worker --concurrency=1 --loglevel=info
 
-  # LLM that compares the transcript with the lesson plan (qwen3:4b, CPU, ~3.8 GB RAM while loaded).
+  # LLM that compares the transcript with the lesson plan (Typhoon2.5-Qwen3-4B, CPU, ~3.8 GB RAM while loaded).
   # Needs Docker memory >= 5 GB: %USERPROFILE%/.wslconfig with [wsl2] memory=5GB.
   ollama:
     image: ollama/ollama
