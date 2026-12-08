@@ -8,6 +8,7 @@ const roles: Role[] = ["instructor", "admin"];
 const nav: NavItem[] = [
   { href: "/instructor/courses", label: "ห้องเรียน" },
   { href: "/instructor/students", label: "อาจารย์ผู้รับผิดชอบ" },
+  { href: "/instructor/lesson-plans", label: "แผนการสอนนักศึกษา" },
   { href: "#weekly", label: "ซ้อมสอนรายสัปดาห์", soon: true },
   { href: "#midterm", label: "สอบกลางภาค", soon: true },
   { href: "#final", label: "สอบปลายภาค", soon: true },
@@ -18,6 +19,7 @@ const nav: NavItem[] = [
 const titles = {
   "/instructor/courses": "ห้องเรียน",
   "/instructor/students": "อาจารย์ผู้รับผิดชอบ",
+  "/instructor/lesson-plans": "แผนการสอนนักศึกษา",
 };
 
 export default function InstructorLayout({ children }: { children: React.ReactNode }) {

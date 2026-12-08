@@ -10,7 +10,9 @@ from ..auth import current_user, require_role
 from ..config import settings
 from ..db import get_session
 from ..models import LessonPlan, LessonPlanVersion, User, UserRole
-from ..schemas import LessonPlanOut, LessonPlanSummary, LessonPlanTextOut, LessonPlanVersionOut
+from ..schemas import (
+    LessonPlanOut, LessonPlanSummary, LessonPlanTextOut, LessonPlanVersionOut, PlanOwner, StructureEdit,
+)
 from ..services.extraction import ExtractionError, extract_document
 from ..services.miap_mapping import structure_plan
 from ..services.storage import delete_upload, save_upload
@@ -74,9 +76,10 @@ def _commit_or_remove_file(session: Session, version: LessonPlanVersion) -> None
 
 def _load_plan(session: Session, plan_id: uuid.UUID, user: User) -> LessonPlan:
     plan = session.scalar(
-        select(LessonPlan).where(LessonPlan.id == plan_id).options(selectinload(LessonPlan.versions))
+        select(LessonPlan).where(LessonPlan.id == plan_id)
+        .options(selectinload(LessonPlan.versions), selectinload(LessonPlan.owner))
     )
-    # Instructors can read every plan for now; milestone 50% narrows this to their own course rooms.
+    # Every instructor and admin can read every plan (decided 2026-12-08).
     if plan is None or (user.role == UserRole.student and plan.owner_id != user.id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบแผนการสอน")
     return plan
@@ -113,30 +116,66 @@ async def upload_new_version(plan_id: uuid.UUID, file: UploadFile, user: Student
 
 @router.get("", response_model=list[LessonPlanSummary])
 def list_lesson_plans(user: AnyUser, session: SessionDep) -> list[LessonPlanSummary]:
-    latest = func.max(LessonPlanVersion.version_no).label("latest_version")
+    # Every instructor and admin sees every plan (decided 2026-12-08); students see their own.
     query = (
-        select(LessonPlan, latest)
-        .join(LessonPlanVersion)
-        .group_by(LessonPlan.id)
+        select(LessonPlan)
+        .options(selectinload(LessonPlan.versions), selectinload(LessonPlan.owner))
         .order_by(LessonPlan.updated_at.desc())
     )
     if user.role == UserRole.student:
         query = query.where(LessonPlan.owner_id == user.id)
-    return [
-        LessonPlanSummary(
-            id=plan.id,
-            title=plan.title,
-            latest_version=version_no,
-            created_at=plan.created_at,
-            updated_at=plan.updated_at,
-        )
-        for plan, version_no in session.execute(query)
-    ]
+    out = []
+    for plan in session.scalars(query):
+        latest = plan.versions[-1].structured
+        out.append(LessonPlanSummary(
+            id=plan.id, title=plan.title, latest_version=plan.versions[-1].version_no,
+            owner=PlanOwner.model_validate(plan.owner), stage_count=len(latest.get("stages", [])),
+            duration_minutes=latest.get("duration_minutes", 0), edited_by_owner=latest.get("edited_by_owner", False),
+            created_at=plan.created_at, updated_at=plan.updated_at,
+        ))
+    return out
 
 
 @router.get("/{plan_id}", response_model=LessonPlanOut)
 def get_lesson_plan(plan_id: uuid.UUID, user: AnyUser, session: SessionDep) -> LessonPlan:
     return _load_plan(session, plan_id, user)
+
+
+STAGE_NAMES = {"M": "Motivation", "I": "Information", "A": "Application", "P": "Progress"}
+
+
+@router.put("/{plan_id}/structure", response_model=LessonPlanOut)
+def edit_structure(plan_id: uuid.UUID, body: StructureEdit, user: Student, session: SessionDep) -> LessonPlan:
+    """Correct the M-I-A-P stages of the latest version. The LLM compares clips with this."""
+    plan = _load_plan(session, plan_id, user)
+    codes = [s.code for s in body.stages]
+    if len(set(codes)) != len(codes):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "ขั้นการสอนซ้ำกัน")
+    order = "MIAP"
+    version = plan.versions[-1]
+    structured = dict(version.structured)
+    structured.update(
+        title=body.title.strip(), duration_minutes=body.duration_minutes,
+        objectives=body.objectives.strip(), assessment=body.assessment.strip(), edited_by_owner=True,
+        time_source="stage-table" if all(s.minutes is not None for s in body.stages) else structured.get("time_source", "default"),
+        stages=[{"code": s.code, "name": STAGE_NAMES[s.code], "content": s.content.strip(), "minutes": s.minutes}
+                for s in sorted(body.stages, key=lambda s: order.index(s.code))],
+    )
+    version.structured = structured
+    plan.title = structured["title"]
+    session.commit()
+    return _load_plan(session, plan.id, user)
+
+
+@router.delete("/{plan_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_plan(plan_id: uuid.UUID, user: Student, session: SessionDep) -> None:
+    """Delete a plan and its files. Clips linked to it keep their analyses but lose the link."""
+    plan = _load_plan(session, plan_id, user)
+    paths = [v.file_path for v in plan.versions]
+    session.delete(plan)
+    session.commit()
+    for path in paths:
+        delete_upload(path)
 
 
 @router.get("/{plan_id}/versions/{version_no}/text", response_model=LessonPlanTextOut)

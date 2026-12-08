@@ -30,6 +30,8 @@ class StructuredPlan(BaseModel):
     time_source: Literal["stage-table", "total-only", "default"]
     mapping_confidence: Confidence
     warnings: list[str]
+    # true once the student has checked and corrected the stages by hand
+    edited_by_owner: bool = False
 
 
 class ExtractionMeta(BaseModel):
@@ -53,14 +55,42 @@ class LessonPlanVersionOut(BaseModel):
     created_at: datetime
 
 
+class PlanOwner(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    full_name: str
+    student_number: str | None
+
+
 class LessonPlanSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     title: str
     latest_version: int
+    owner: PlanOwner
+    stage_count: int
+    duration_minutes: int
+    edited_by_owner: bool
     created_at: datetime
     updated_at: datetime
+
+
+class StageEdit(BaseModel):
+    code: Literal["M", "I", "A", "P"]
+    content: str = Field(max_length=4000)
+    minutes: float | None = Field(None, ge=0, le=600)
+
+
+class StructureEdit(BaseModel):
+    """The student's corrections to the stages the extractor found (applied to the latest version)."""
+
+    title: str = Field(min_length=1, max_length=200)
+    duration_minutes: int = Field(ge=1, le=600)
+    objectives: str = Field("", max_length=4000)
+    assessment: str = Field("", max_length=4000)
+    stages: list[StageEdit] = Field(min_length=1, max_length=4)
 
 
 class LessonPlanOut(BaseModel):
@@ -68,6 +98,7 @@ class LessonPlanOut(BaseModel):
 
     id: uuid.UUID
     owner_id: uuid.UUID
+    owner: PlanOwner
     title: str
     created_at: datetime
     updated_at: datetime

@@ -44,6 +44,7 @@ class LessonPlan(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
 
+    owner: Mapped["User"] = relationship()
     versions: Mapped[list["LessonPlanVersion"]] = relationship(
         back_populates="plan", order_by="LessonPlanVersion.version_no", cascade="all, delete-orphan"
     )

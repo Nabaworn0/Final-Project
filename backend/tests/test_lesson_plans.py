@@ -116,3 +116,40 @@ def test_rejects_missing_user_wrong_type_and_empty_text(client):
     assert upload(client, name="plan.txt", data=b"hello", media="text/plain").status_code == 415
     blank = upload(client, name="blank.pdf", data=simple_pdf([""]), media="application/pdf")
     assert blank.status_code == 422 and blank.json()["detail"]["code"] == "no-text"
+
+
+def test_list_shows_owner_and_instructors_see_all_plans(client):
+    plan_id = upload(client).json()["id"]
+    mine = client.get("/api/v1/lesson-plans", headers=as_user(STUDENT)).json()
+    assert mine[0]["owner"]["full_name"] and mine[0]["stage_count"] == 4 and mine[0]["duration_minutes"] == 50
+    assert mine[0]["edited_by_owner"] is False
+    assert plan_id in [p["id"] for p in client.get("/api/v1/lesson-plans", headers=as_user(INSTRUCTOR)).json()]
+    assert client.get("/api/v1/lesson-plans", headers=as_user(OTHER_STUDENT)).json() == []
+
+
+def test_student_corrects_stages(client):
+    plan_id = upload(client).json()["id"]
+    body = {"title": "ตัวแปรใน Python", "duration_minutes": 60, "objectives": "อธิบายตัวแปรได้", "assessment": "แบบฝึกหัด",
+            "stages": [{"code": "I", "content": "สาธิตการประกาศตัวแปร", "minutes": 20},
+                       {"code": "M", "content": "ถามเรื่องเครื่องคิดเลข", "minutes": 10},
+                       {"code": "P", "content": "สรุปและทำแบบทดสอบ", "minutes": None}]}
+    r = client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=body, headers=as_user(STUDENT))
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    s = plan["versions"][-1]["structured"]
+    assert plan["title"] == "ตัวแปรใน Python" and s["edited_by_owner"] is True and s["duration_minutes"] == 60
+    assert [x["code"] for x in s["stages"]] == ["M", "I", "P"]  # sorted, A removed
+    assert s["stages"][0]["name"] == "Motivation" and s["stages"][2]["minutes"] is None
+
+    dup = dict(body, stages=[body["stages"][0], body["stages"][0]])
+    assert client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=dup, headers=as_user(STUDENT)).status_code == 422
+    assert client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=body, headers=as_user(OTHER_STUDENT)).status_code == 404
+    assert client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=body, headers=as_user(INSTRUCTOR)).status_code == 403
+
+
+def test_delete_plan_removes_files(client, upload_dir):
+    plan_id = upload(client).json()["id"]
+    assert client.delete(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(OTHER_STUDENT)).status_code == 404
+    assert client.delete(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT)).status_code == 204
+    assert client.get(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT)).status_code == 404
+    assert not list(upload_dir.rglob("*.docx"))
