@@ -8,8 +8,8 @@ from app.services.roster_import import normalize_student_number, parse_roster
 from tests.conftest import ADMIN, INSTRUCTOR, PASSWORD, STUDENT, as_user
 
 # Fake people only; the real roster file must never be committed.
-CED = [("67-020416-1001-1", "สมชาย", "ทดลอง"), ("67-020416-10029", "สมหญิง", "ตัวอย่าง"),
-       ("6702041610037", "มานะ", "ใจดี"), ("67-020416-1004-5", "มานี", "รักเรียน")]
+CED = [("99-999999-1001-1", "สมชาย", "ทดลอง"), ("99-999999-10029", "สมหญิง", "ตัวอย่าง"),
+       ("9999999910037", "มานะ", "ใจดี"), ("99-999999-1004-5", "มานี", "รักเรียน")]
 
 
 def make_workbook() -> bytes:
@@ -26,15 +26,15 @@ def make_workbook() -> bytes:
     groups.append([2, CED[1][0], "สมหญิง", "ตัวอย่าง", None, None, None, None, None])
     other = wb.create_sheet("TCT-9TEST")
     other.append(["ลำดับที่", "รหัสนักศึกษา", "ชื่อ - สกุล", None, "ครั้งที่ 1"])
-    other.append([1, "67-020416-2001-0", "ปิติ", "ยินดี", 1])
+    other.append([1, "99-999999-2001-0", "ปิติ", "ยินดี", 1])
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
 
 
 def test_normalize_student_number():
-    assert normalize_student_number("67-020416-1001-1") == "6702041610011"
-    assert normalize_student_number("67-020416-10142") == "6702041610142"
+    assert normalize_student_number("99-999999-1001-1") == "9999999910011"
+    assert normalize_student_number("99-999999-10142") == "9999999910142"
     assert normalize_student_number("abc") is None
 
 
@@ -97,12 +97,12 @@ def test_import_roster_and_student_first_login(client):
 
     # student logs in with the student number, must change password
     s = TestClient(app)
-    login = s.post("/api/v1/auth/login", json={"username": "67-020416-1001-1", "password": "6702041610011"})
+    login = s.post("/api/v1/auth/login", json={"username": "99-999999-1001-1", "password": "9999999910011"})
     assert login.status_code == 200 and login.json()["must_change_password"] is True
-    assert login.json()["email"] == "s6702041610011@email.kmutnb.ac.th"
-    weak = s.post("/api/v1/auth/change-password", json={"current_password": "6702041610011", "new_password": "6702041610011"})
+    assert login.json()["email"] == "s9999999910011@email.kmutnb.ac.th"
+    weak = s.post("/api/v1/auth/change-password", json={"current_password": "9999999910011", "new_password": "9999999910011"})
     assert weak.status_code == 400
-    assert s.post("/api/v1/auth/change-password", json={"current_password": "6702041610011", "new_password": "my-new-pass"}).status_code == 204
+    assert s.post("/api/v1/auth/change-password", json={"current_password": "9999999910011", "new_password": "my-new-pass"}).status_code == 204
     assert s.get("/api/v1/auth/me").json()["must_change_password"] is False
     assert [c["code"] for c in s.get("/api/v1/courses").json()] == ["02-041-301"]
 
