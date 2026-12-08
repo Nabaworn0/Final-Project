@@ -9,7 +9,6 @@ const nav: NavItem[] = [
   { href: "/instructor/courses", label: "ห้องเรียน" },
   { href: "/instructor/students", label: "อาจารย์ผู้รับผิดชอบ" },
   { href: "/instructor/lesson-plans", label: "แผนการสอนนักศึกษา" },
-  { href: "/instructor/teaching-sessions", label: "คลิปฝึกสอน" },
   { href: "#weekly", label: "ซ้อมสอนรายสัปดาห์", soon: true },
   { href: "#midterm", label: "สอบกลางภาค", soon: true },
   { href: "#final", label: "สอบปลายภาค", soon: true },
@@ -21,7 +20,6 @@ const titles = {
   "/instructor/courses": "ห้องเรียน",
   "/instructor/students": "อาจารย์ผู้รับผิดชอบ",
   "/instructor/lesson-plans": "แผนการสอนนักศึกษา",
-  "/instructor/teaching-sessions": "คลิปฝึกสอนของนักศึกษา",
 };
 
 export default function InstructorLayout({ children }: { children: React.ReactNode }) {

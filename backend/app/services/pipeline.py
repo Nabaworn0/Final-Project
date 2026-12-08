@@ -1,4 +1,6 @@
-"""The analysis pipeline a worker runs for one job: download -> transcribe -> (LLM vs. plan) -> save.
+"""The analysis pipeline a worker runs for one job: get audio -> transcribe -> (LLM vs. plan) -> save.
+
+The audio comes from YouTube (downloaded, then deleted) or from a file the student uploaded (kept).
 
 Progress (0-100): download 0-15, transcription 15-50, LLM analysis 50-99, saved 100.
 Without a lesson plan the job ends after the transcript (progress jumps to 100).
@@ -15,7 +17,7 @@ from sqlalchemy import select
 
 from ..config import settings
 from ..db import SessionLocal
-from ..models import AlignmentResult, AnalysisJob, JobStatus, LessonPlanVersion, Transcript
+from ..models import AlignmentResult, AnalysisJob, ClipSource, JobStatus, LessonPlanVersion, Transcript
 from . import asr, llm
 from .youtube import DownloadError, download_audio
 
@@ -44,6 +46,7 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
         if job is None or job.status in (JobStatus.done, JobStatus.failed):
             return
         video_id = job.session.youtube_id
+        uploaded = settings.upload_dir / job.session.audio_path if job.session.source == ClipSource.audio else None
         engine_name = job.engine
         plan_version = None
         if job.session.lesson_plan_id:
@@ -65,12 +68,20 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
 
     try:
         _update(job_id, status=JobStatus.downloading, progress=0, started_at=datetime.now(UTC), error=None)
-        audio_path, _ = downloader(video_id, audio_dir, settings.max_video_minutes, progress(0, 15))
+        if uploaded is None:
+            audio_path, _ = downloader(video_id, audio_dir, settings.max_video_minutes, progress(0, 15))
+        elif uploaded.is_file():
+            audio_path = uploaded
+        else:
+            raise DownloadError("ไม่พบไฟล์เสียงที่อัปโหลด")
 
         _update(job_id, status=JobStatus.transcribing, progress=15)
         last[0] = 15
         engine = engine_loader(engine_name, settings.asr_threads)
         audio = asr.load_audio(str(audio_path))
+        minutes = len(audio) / asr.SAMPLE_RATE / 60
+        if minutes > settings.max_video_minutes:
+            raise DownloadError(f"เสียงยาว {minutes:.0f} นาที เกินกำหนด {settings.max_video_minutes} นาที")
         started = time.monotonic()
         segments = [s.as_dict() for s in asr.transcribe(audio, engine, progress(15, 50))]
         duration = round(len(audio) / asr.SAMPLE_RATE, 2)

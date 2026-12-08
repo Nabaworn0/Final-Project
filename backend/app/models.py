@@ -170,16 +170,18 @@ class JobStatus(str, enum.Enum):
     failed = "failed"
 
 
-class SessionKind(str, enum.Enum):
-    """What the clip is for: weekly practice, the midterm exam or the final exam (in pairs)."""
+class ClipSource(str, enum.Enum):
+    """Where the teaching recording comes from."""
 
-    weekly = "weekly"
-    midterm = "midterm"
-    final = "final"
+    youtube = "youtube"
+    audio = "audio"
 
 
 class TeachingSession(Base):
-    """One teaching clip a student submits: a YouTube link, optionally tied to a lesson plan."""
+    """A student's own practice recording (YouTube link or audio file) that AI compares with a lesson plan.
+
+    A self-check tool, not a submission: only the owning student can see it (decided 2026-12-08).
+    """
 
     __tablename__ = "teaching_sessions"
 
@@ -187,11 +189,13 @@ class TeachingSession(Base):
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     lesson_plan_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lesson_plans.id", ondelete="SET NULL"))
     title: Mapped[str] = mapped_column(String(200))
-    kind: Mapped[SessionKind] = mapped_column(Enum(SessionKind, name="session_kind"), default=SessionKind.weekly)
-    # practice week (1-20) for weekly clips; empty for exams
-    week: Mapped[int | None] = mapped_column(Integer)
-    youtube_url: Mapped[str] = mapped_column(String(300))
-    youtube_id: Mapped[str] = mapped_column(String(20))
+    source: Mapped[ClipSource] = mapped_column(Enum(ClipSource, name="clip_source"), default=ClipSource.youtube)
+    youtube_url: Mapped[str | None] = mapped_column(String(300))
+    youtube_id: Mapped[str | None] = mapped_column(String(20))
+    # uploaded audio, kept for playback (path is relative to UPLOAD_DIR)
+    audio_path: Mapped[str | None] = mapped_column(String(500))
+    audio_filename: Mapped[str | None] = mapped_column(String(255))
+    audio_size: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     student: Mapped[User] = relationship()

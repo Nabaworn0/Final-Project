@@ -3,19 +3,21 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AudioPlayer } from "@/components/audio-player";
 import { JobStatus } from "@/components/job-status";
 import { YouTubePlayer, type PlayerHandle } from "@/components/youtube-player";
 import {
-  ALIGNMENT_LABEL, api, ApiError, clock, isActive, kindText, STAGE_INFO, thaiDate,
+  ALIGNMENT_LABEL, api, ApiError, clock, isActive, SOURCE_LABEL, STAGE_INFO, thaiDate,
   type Analysis, type TeachingSession, type Transcript,
 } from "@/lib/api";
 
 const POLL_MS = 4000;
 
-/** One clip: the YouTube player, the transcript that follows it, and the AI comparison with the plan. */
-export function TeachingSessionView({ id, listHref, planBase, isOwner }: {
-  id: string; listHref: string; planBase: string; isOwner: boolean;
-}) {
+const listHref = "/student/teaching-sessions";
+const planBase = "/student/lesson-plans";
+
+/** One practice recording: the player (YouTube or audio), the transcript that follows it, and the AI comparison with the plan. */
+export function TeachingSessionView({ id }: { id: string }) {
   const router = useRouter();
   const player = useRef<PlayerHandle>(null);
   const [ts, setTs] = useState<TeachingSession | null>(null);
@@ -67,7 +69,8 @@ export function TeachingSessionView({ id, listHref, planBase, isOwner }: {
   }
 
   async function remove() {
-    if (!confirm(`ลบคลิป “${ts?.title}” และผลวิเคราะห์ทั้งหมด? ลบแล้วกู้คืนไม่ได้ (คลิปบน YouTube ไม่ถูกลบ)`)) return;
+    const what = ts?.source === "audio" ? "ไฟล์เสียง" : "คลิปบน YouTube ไม่ถูกลบ";
+    if (!confirm(`ลบ “${ts?.title}” พร้อมข้อความถอดเสียงและผลวิเคราะห์? ลบแล้วกู้คืนไม่ได้ (${ts?.source === "audio" ? `ลบ${what}ด้วย` : what})`)) return;
     try {
       await api(`/teaching-sessions/${id}`, { method: "DELETE" });
       router.replace(listHref);
@@ -86,28 +89,30 @@ export function TeachingSessionView({ id, listHref, planBase, isOwner }: {
   return (
     <div className="plan-detail session-detail">
       <div className="plan-detail-bar">
-        <Link className="back-to-upload" href={listHref}>← คลิปทั้งหมด</Link>
+        <Link className="back-to-upload" href={listHref}>← การซ้อมทั้งหมด</Link>
         <div>
           {!isActive(job) && <button type="button" className="solid-link" onClick={reanalyze}>{job?.status === "failed" ? "ลองวิเคราะห์ใหม่" : "วิเคราะห์ใหม่"}</button>}
-          {isOwner && <button type="button" className="danger-link" onClick={remove}>ลบคลิป</button>}
+          <button type="button" className="danger-link" onClick={remove}>ลบ</button>
         </div>
       </div>
       {error && <p className="form-message is-error" role="alert">{error}</p>}
 
       <section className="system-card extraction-summary">
-        <div><p className="card-label">TEACHING CLIP · {kindText(ts)}</p><h2>{ts.title}</h2></div>
+        <div><p className="card-label">PRACTICE WITH AI · {SOURCE_LABEL[ts.source]}</p><h2>{ts.title}</h2></div>
         <dl>
-          <div><dt>นักศึกษา</dt><dd>{ts.student.full_name}{ts.group_label ? ` · ${ts.group_label}` : ""}</dd></div>
+          <div><dt>ส่งเมื่อ</dt><dd>{thaiDate(ts.created_at)}</dd></div>
           <div><dt>แผนการสอน</dt><dd>{ts.lesson_plan_id ? <Link href={`${planBase}/${ts.lesson_plan_id}`}>{ts.lesson_plan_title} ↗</Link> : "ไม่ได้เลือก (ถอดเสียงอย่างเดียว)"}</dd></div>
           <div><dt>สถานะ</dt><dd><JobStatus job={job} /></dd></div>
         </dl>
         {job?.status === "failed" && <div className="extraction-warning"><strong>วิเคราะห์ไม่สำเร็จ</strong><p>{job.error}</p></div>}
-        {isActive(job) && <p className="session-note">ระบบกำลังทำงานเบื้องหลัง ปิดหน้านี้ได้ คลิป 30–50 นาทีอาจใช้เวลาหลายชั่วโมงบนเครื่องปัจจุบัน · ส่งเมื่อ {thaiDate(ts.created_at)}</p>}
+        {isActive(job) && <p className="session-note">ระบบกำลังทำงานเบื้องหลัง ปิดหน้านี้ได้ การสอน 30–50 นาทีอาจใช้เวลาหลายชั่วโมงบนเครื่องปัจจุบัน</p>}
       </section>
 
       <div className="session-grid">
         <section className="system-card session-player">
-          <YouTubePlayer ref={player} videoId={ts.youtube_id} onTime={setNow} />
+          {ts.source === "youtube" && ts.youtube_id
+            ? <YouTubePlayer ref={player} videoId={ts.youtube_id} onTime={setNow} />
+            : <AudioPlayer ref={player} src={`/api/v1/teaching-sessions/${ts.id}/audio`} filename={ts.audio_filename} onTime={setNow} />}
           {duration > 0 && (
             <div className="stage-timeline" aria-label="ช่วงเวลาของแต่ละขั้นในคลิป">
               {segments.map((s, i) => {
@@ -125,7 +130,7 @@ export function TeachingSessionView({ id, listHref, planBase, isOwner }: {
         <section className="system-card transcript-panel">
           <div className="transcript-head">
             <div><p className="card-label">TRANSCRIPT</p><h2>ข้อความถอดเสียง</h2></div>
-            {segments.length > 0 && <label className="follow-toggle"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> เลื่อนตามวิดีโอ</label>}
+            {segments.length > 0 && <label className="follow-toggle"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> เลื่อนตาม{ts.source === "audio" ? "เสียง" : "วิดีโอ"}</label>}
           </div>
           {!transcript && <p className="muted">{isActive(job) ? "จะแสดงเมื่อถอดเสียงเสร็จ" : "ยังไม่มีข้อความถอดเสียง"}</p>}
           {transcript && (

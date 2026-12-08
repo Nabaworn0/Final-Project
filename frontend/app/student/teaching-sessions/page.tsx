@@ -26,19 +26,19 @@ export default function Page() {
   return (
     <section className="system-card">
       <div className="list-heading">
-        <div><p className="card-label">PLAN–PRACTICE ALIGNMENT</p><h2>คลิปฝึกสอนของฉัน</h2></div>
-        <Link className="solid-link" href="/student/teaching-sessions/upload">+ ส่งคลิปฝึกสอน</Link>
+        <div><p className="card-label">PRACTICE WITH AI</p><h2>การซ้อมสอนของฉัน</h2><p className="list-description">ให้ AI ช่วยดูว่าการสอนตรงตามแผนไหม ใช้ทบทวนตัวเอง ไม่ใช่การส่งงาน · มีแค่คุณที่เห็น</p></div>
+        <Link className="solid-link" href="/student/teaching-sessions/upload">+ เพิ่มการซ้อมสอน</Link>
       </div>
       {error && <p className="form-message is-error" role="alert">{error}</p>}
       {sessions === null && !error && <p>กำลังโหลด…</p>}
       {sessions?.length === 0 && (
         <div className="empty-plans">
-          <strong>ยังไม่มีคลิปฝึกสอน</strong>
-          <p>อัปโหลดคลิปการสอนขึ้น YouTube (ตั้งเป็น “ไม่เป็นสาธารณะ” ได้) แล้วนำลิงก์มาส่งที่นี่</p>
-          <Link href="/student/teaching-sessions/upload">ส่งคลิปแรก →</Link>
+          <strong>ยังไม่มีการซ้อมสอน</strong>
+          <p>อัดเสียงหรือวิดีโอตอนซ้อมสอน แล้วส่งเป็นไฟล์เสียงหรือลิงก์ YouTube ให้ AI ช่วยดู</p>
+          <Link href="/student/teaching-sessions/upload">เริ่มซ้อมครั้งแรก →</Link>
         </div>
       )}
-      {sessions && sessions.length > 0 && <SessionList sessions={sessions} base="/student/teaching-sessions" showStudent={false} />}
+      {sessions && sessions.length > 0 && <SessionList sessions={sessions} />}
     </section>
   );
 }

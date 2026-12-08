@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
 
 Confidence = Literal["low", "medium", "high"]
 
@@ -201,16 +201,6 @@ class TeachingSessionIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     youtube_url: str = Field(min_length=1, max_length=300)
     lesson_plan_id: uuid.UUID | None = None
-    kind: Literal["weekly", "midterm", "final"] = "weekly"
-    week: int | None = Field(None, ge=1, le=20)
-
-    @model_validator(mode="after")
-    def week_only_for_weekly(self):
-        if self.kind == "weekly" and self.week is None:
-            raise ValueError("ระบุสัปดาห์ของการซ้อมสอน")
-        if self.kind != "weekly":
-            self.week = None
-        return self
 
 
 class JobOut(BaseModel):
@@ -229,14 +219,13 @@ class JobOut(BaseModel):
 class TeachingSessionOut(BaseModel):
     id: uuid.UUID
     title: str
-    youtube_url: str
-    youtube_id: str
-    kind: Literal["weekly", "midterm", "final"]
-    week: int | None
+    source: Literal["youtube", "audio"]
+    youtube_url: str | None
+    youtube_id: str | None
+    audio_filename: str | None
+    audio_size: int | None
     lesson_plan_id: uuid.UUID | None
     lesson_plan_title: str | None
-    group_label: str | None
-    student: UserOut
     created_at: datetime
     latest_job: JobOut | None
 

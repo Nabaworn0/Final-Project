@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://ced:ced@localhost:5432/ced"
     upload_dir: Path = Path("data/uploads")
     max_upload_bytes: int = 20 * 1024 * 1024
+    # practice recordings: up to ~70 min of audio
+    max_audio_bytes: int = 300 * 1024 * 1024
     # "dev" also trusts the X-Dev-User header (tests, Swagger). Login itself uses
     # the ced_session cookie. Set AUTH_MODE=local on a server.
     auth_mode: str = "dev"

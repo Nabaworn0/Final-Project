@@ -8,7 +8,7 @@ const roles: Role[] = ["student"];
 const nav: NavItem[] = [
   { href: "/student/dashboard", label: "หน้าหลัก" },
   { href: "/student/lesson-plans", label: "แผนการสอน" },
-  { href: "/student/teaching-sessions", label: "คลิปฝึกสอน" },
+  { href: "/student/teaching-sessions", label: "ซ้อมสอนกับ AI" },
   { href: "#performance", label: "คะแนน", soon: true },
   { href: "/student/profile", label: "โปรไฟล์" },
 ];
@@ -18,8 +18,8 @@ const titles = {
   "/student/profile": "ข้อมูลนักศึกษา",
   "/student/lesson-plans/upload": "อัปโหลดแผนการสอน",
   "/student/lesson-plans": "แผนการสอน",
-  "/student/teaching-sessions/upload": "ส่งคลิปฝึกสอน",
-  "/student/teaching-sessions": "คลิปฝึกสอนและผลวิเคราะห์",
+  "/student/teaching-sessions/upload": "เพิ่มการซ้อมสอน",
+  "/student/teaching-sessions": "ซ้อมสอนกับ AI",
 };
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {

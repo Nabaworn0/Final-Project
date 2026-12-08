@@ -1,9 +1,9 @@
 # ER Diagram — ฐานข้อมูลระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน
 
-สถานะ ณ 2026-12-08 (Alembic migration 0001–0006) · PostgreSQL 17
+สถานะ ณ 2026-12-08 (Alembic migration 0001–0007) · PostgreSQL 17
 ตารางการประเมินด้วยรูบริก (รายสัปดาห์ / กลางภาค / ปลายภาคแบบคู่) จะเพิ่มใน Part 4
 
-รูปสำหรับใส่เล่ม (ยังเป็นรุ่น 0005 ยังไม่มีคอลัมน์ kind/week จะสร้างใหม่พร้อม Part 4): [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
+รูปสำหรับใส่เล่ม (ยังเป็นรุ่น 0005 ยังไม่มีคอลัมน์ไฟล์เสียง จะสร้างใหม่พร้อม Part 4): [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
 
 ```mermaid
 erDiagram
@@ -81,10 +81,12 @@ erDiagram
         uuid student_id FK
         uuid lesson_plan_id FK
         varchar title
-        enum kind "weekly | midterm | final"
-        int week "สัปดาห์ที่ (ซ้อมรายสัปดาห์)"
-        varchar youtube_url
+        enum source "youtube | audio"
+        varchar youtube_url "null ถ้าเป็นไฟล์เสียง"
         varchar youtube_id
+        varchar audio_path "ไฟล์เสียงที่เก็บไว้"
+        varchar audio_filename
+        int audio_size "ไบต์"
         timestamptz created_at
     }
     analysis_jobs {
@@ -128,7 +130,7 @@ erDiagram
     student_groups |o--o{ enrollments : "อยู่กลุ่ม"
     users ||--o{ lesson_plans : "เป็นเจ้าของ"
     lesson_plans ||--|{ lesson_plan_versions : "มีเวอร์ชัน"
-    users ||--o{ teaching_sessions : "ส่งคลิป"
+    users ||--o{ teaching_sessions : "ซ้อมสอน"
     lesson_plans |o--o{ teaching_sessions : "ใช้อ้างอิง"
     teaching_sessions ||--o{ analysis_jobs : "วิเคราะห์ (ลองใหม่ได้)"
     analysis_jobs ||--o| transcripts : "ผลถอดเสียง"
@@ -148,7 +150,7 @@ erDiagram
 | `enrollments` | นักศึกษาในชั้นเรียน และกลุ่มที่สังกัด | ตารางเชื่อม users กับ cohorts (กลุ่มว่างได้) |
 | `lesson_plans` | แผนการสอนของนักศึกษา | นักศึกษา 1 คน มีหลายแผน |
 | `lesson_plan_versions` | ไฟล์แต่ละเวอร์ชัน ข้อความที่อ่านได้ และขั้น M-I-A-P (JSONB) | แผน 1 แผน มีอย่างน้อย 1 เวอร์ชัน |
-| `teaching_sessions` | คลิปฝึกสอน (ลิงก์ YouTube) และแผนที่ใช้อ้างอิง | ไม่เก็บไฟล์วิดีโอ |
+| `teaching_sessions` | การซ้อมสอนให้ AI ช่วยดู (ลิงก์ YouTube หรือไฟล์เสียง) และแผนที่ใช้อ้างอิง | เจ้าของเห็นคนเดียว · ไม่เก็บวิดีโอ แต่เก็บไฟล์เสียงที่อัปโหลดไว้เปิดฟัง |
 | `analysis_jobs` | งานวิเคราะห์แต่ละรอบ สถานะและความคืบหน้า | สั่งวิเคราะห์ซ้ำได้ จึงเป็น 1 ต่อหลาย |
 | `transcripts` | ข้อความถอดเสียงพร้อมเวลาแต่ละช่วง | งาน 1 งาน มีผลถอดเสียงได้ 1 ชุด |
 | `alignment_results` | ผล LLM เทียบคลิปกับแผน (เป็นข้อเสนอแนะ ผู้ประเมินตัดสิน) | ผูกกับเวอร์ชันแผนที่ใช้เทียบ |
