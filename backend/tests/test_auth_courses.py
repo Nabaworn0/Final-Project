@@ -59,7 +59,8 @@ def test_login_logout_and_me():
 
 def test_admin_only_routes(client):
     body = {"code": "X", "name": "X", "academic_year": 2568, "semester": 2}
-    assert client.post("/api/v1/courses", json=body, headers=as_user(INSTRUCTOR)).status_code == 403
+    assert client.post("/api/v1/courses", json=body, headers=as_user(STUDENT)).status_code == 403
+    assert client.post("/api/v1/courses", json=body, headers=as_user(INSTRUCTOR)).status_code == 201
     inst = {"email": "new.teacher@kmutnb.ac.th", "full_name": "อาจารย์ ใหม่", "initial_password": "temp-pass-1"}
     assert client.post("/api/v1/users/instructors", json=inst, headers=as_user(STUDENT)).status_code == 403
     created = client.post("/api/v1/users/instructors", json=inst, headers=as_user(ADMIN))
@@ -139,3 +140,21 @@ def test_four_groups_and_moving_students(client):
                          json={"group_id": g3["id"]}, headers=h)
     assert wrong.status_code == 422
     assert client.post(f"/api/v1/cohorts/{cohort['id']}/groups", json={}, headers=as_user(STUDENT)).status_code == 403
+
+
+def test_admin_resets_password_and_disables_account(client):
+    inst = {"email": "reset.me@kmutnb.ac.th", "full_name": "อาจารย์ ลืมรหัส", "initial_password": "first-pass-1"}
+    user = client.post("/api/v1/users/instructors", json=inst, headers=as_user(ADMIN)).json()
+    url = f"/api/v1/users/{user['id']}"
+    assert client.post(url + "/reset-password", json={}, headers=as_user(ADMIN)).status_code == 422
+    assert client.post(url + "/reset-password", json={"new_password": "temp-pass-2"}, headers=as_user(INSTRUCTOR)).status_code == 403
+    assert client.post(url + "/reset-password", json={"new_password": "temp-pass-2"}, headers=as_user(ADMIN)).status_code == 204
+
+    s = TestClient(app)
+    assert s.post("/api/v1/auth/login", json={"username": inst["email"], "password": "temp-pass-2"}).json()["must_change_password"]
+    off = client.patch(url, json={"is_active": False}, headers=as_user(ADMIN))
+    assert off.json()["is_active"] is False
+    assert s.get("/api/v1/auth/me").status_code == 401  # session ended
+    assert s.post("/api/v1/auth/login", json={"username": inst["email"], "password": "temp-pass-2"}).status_code == 401
+    me = client.get("/api/v1/auth/me", headers=as_user(ADMIN)).json()
+    assert client.patch(f"/api/v1/users/{me['id']}", json={"is_active": False}, headers=as_user(ADMIN)).status_code == 400

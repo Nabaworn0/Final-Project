@@ -1,13 +1,14 @@
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from ..auth import require_role
 from ..db import get_session
-from ..models import User, UserRole
+from ..models import AuthSession, User, UserRole
 from ..schemas import UserOut
 from ..security import hash_password
 
@@ -49,3 +50,56 @@ def list_users(
     if role is not None:
         query = query.where(User.role == role)
     return list(session.scalars(query))
+
+
+class PasswordResetIn(BaseModel):
+    # students: leave empty to go back to the student number
+    new_password: str | None = Field(None, min_length=8, max_length=200)
+
+
+class UserPatch(BaseModel):
+    is_active: bool | None = None
+    full_name: str | None = Field(None, min_length=1, max_length=200)
+
+
+def _target(session: Session, user_id: uuid.UUID, admin: User) -> User:
+    user = session.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบผู้ใช้")
+    if user.id == admin.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "แก้บัญชีของตัวเองจากหน้านี้ไม่ได้")
+    return user
+
+
+@router.post("/{user_id}/reset-password", status_code=status.HTTP_204_NO_CONTENT)
+def reset_password(
+    user_id: uuid.UUID,
+    body: PasswordResetIn,
+    admin: Annotated[User, Depends(require_role(UserRole.admin))],
+    session: Annotated[Session, Depends(get_session)],
+) -> None:
+    user = _target(session, user_id, admin)
+    password = body.new_password or (user.student_number if user.role == UserRole.student else None)
+    if not password:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ต้องกำหนดรหัสผ่านชั่วคราว")
+    user.password_hash = hash_password(password)
+    user.must_change_password = True
+    session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    session.commit()
+
+
+@router.patch("/{user_id}", response_model=UserOut)
+def update_user(
+    user_id: uuid.UUID,
+    body: UserPatch,
+    admin: Annotated[User, Depends(require_role(UserRole.admin))],
+    session: Annotated[Session, Depends(get_session)],
+) -> User:
+    user = _target(session, user_id, admin)
+    for key, value in body.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(user, key, value.strip() if isinstance(value, str) else value)
+    if body.is_active is False:
+        session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    session.commit()
+    return user

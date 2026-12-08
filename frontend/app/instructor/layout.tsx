@@ -13,13 +13,11 @@ const nav: NavItem[] = [
   { href: "#final", label: "สอบปลายภาค", soon: true },
   { href: "#evidence", label: "หลักฐานการสอน", soon: true },
   { href: "#progress", label: "พัฒนาการและ Feedback", soon: true },
-  { href: "/instructor/accounts", label: "บัญชีอาจารย์", roles: ["admin"] },
 ];
 
 const titles = {
   "/instructor/courses": "ห้องเรียน",
   "/instructor/students": "อาจารย์ผู้รับผิดชอบ",
-  "/instructor/accounts": "บัญชีอาจารย์",
 };
 
 export default function InstructorLayout({ children }: { children: React.ReactNode }) {

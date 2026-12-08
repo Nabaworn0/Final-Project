@@ -13,5 +13,6 @@ export function useUser(): User {
 
 export function homeFor(user: Pick<User, "role" | "must_change_password">): string {
   if (user.must_change_password) return "/change-password";
+  if (user.role === "admin") return "/admin";
   return user.role === "student" ? "/student/dashboard" : "/instructor/courses";
 }

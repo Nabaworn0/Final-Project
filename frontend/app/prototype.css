@@ -266,3 +266,4 @@ footer { display:flex; align-items:center; justify-content:space-between; gap:25
 .course-workspace .danger-link{min-height:0;padding:0;border:0;background:none;color:var(--course-pradoo);font-size:13px;text-decoration:underline}
 .form-message{margin:0;padding:10px 14px;border-left:4px solid var(--course-accent);background:#e8f5f1;font-size:14px}.form-message.is-error{border-color:var(--course-pradoo);background:#fff0f0;color:#8c1730}
 .loading-screen{display:grid;min-height:100vh;place-items:center;color:#4b6470}
+.responsible-summary .needs-attention{background:#fff6dc}.responsible-summary .needs-attention strong{color:#976209}

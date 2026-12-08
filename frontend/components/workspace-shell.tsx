@@ -11,7 +11,7 @@ export type NavItem = { href: string; label: string; soon?: boolean; roles?: Rol
 
 /** Sidebar layout from the prototype; checks the session and the role before showing anything. */
 export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, children }: {
-  portal: "INSTRUCTOR" | "STUDENT";
+  portal: "ADMIN" | "INSTRUCTOR" | "STUDENT";
   roles: Role[];
   nav: NavItem[];
   home: string;
@@ -44,7 +44,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
 
   return (
     <SessionContext.Provider value={user}>
-      <main className={`system-shell ${portal === "INSTRUCTOR" ? "instructor-shell" : ""} ${menuOpen ? "menu-open" : ""}`}>
+      <main className={`system-shell ${portal !== "STUDENT" ? "instructor-shell" : ""} ${menuOpen ? "menu-open" : ""}`}>
         <aside className="system-sidebar">
           <Link className="wordmark system-brand" href={home}>
             <Image className="brand-logo brand-logo-sidebar" src="/ced-logo-mark.png" width={64} height={64} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" />

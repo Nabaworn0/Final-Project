@@ -7,6 +7,7 @@ export type User = {
   role: Role;
   student_number: string | null;
   must_change_password: boolean;
+  is_active: boolean;
 };
 
 export type CourseSummary = {

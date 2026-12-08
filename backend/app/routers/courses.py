@@ -40,8 +40,8 @@ def _summary(course: Course, counts: dict) -> CourseSummary:
 
 
 @router.post("/courses", response_model=CourseSummary, status_code=status.HTTP_201_CREATED)
-def create_course(body: CourseIn, admin: Annotated[User, Depends(require_role(UserRole.admin))], session: DB):
-    course = Course(**body.model_dump(), created_by=admin.id)
+def create_course(body: CourseIn, creator: Staff, session: DB):
+    course = Course(**body.model_dump(), created_by=creator.id)
     session.add(course)
     try:
         session.commit()

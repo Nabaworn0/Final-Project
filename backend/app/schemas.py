@@ -88,6 +88,7 @@ class UserOut(BaseModel):
     role: Literal["student", "instructor", "admin"]
     student_number: str | None
     must_change_password: bool
+    is_active: bool
 
 
 class CourseIn(BaseModel):

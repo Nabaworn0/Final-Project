@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { useUser } from "@/components/session";
 import { api, type CourseDetail, type CourseSummary, type ImportReport } from "@/lib/api";
 
 export default function Page() {
@@ -11,7 +10,6 @@ export default function Page() {
 }
 
 function CoursesWorkspace() {
-  const user = useUser();
   const router = useRouter();
   const params = useSearchParams();
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
@@ -56,7 +54,7 @@ function CoursesWorkspace() {
           <h2>{course ? `${course.code} ${course.name}` : "รายวิชาและห้องเรียน"}</h2>
           <p>{course ? `ภาคเรียนที่ ${course.semester}/${course.academic_year} · นำเข้ารายชื่อจาก Excel แล้วเลือกห้องเรียนเพื่อจัดกลุ่ม` : "เลือกรายวิชาเพื่อดูและจัดการรายชื่อนักศึกษา"}</p>
         </div>
-        {user.role === "admin" && (
+        {(
           <div className="course-sheet-actions">
             <button type="button" className="secondary" onClick={() => setCreating(!creating)}>+ สร้างรายวิชา</button>
           </div>
@@ -95,13 +93,13 @@ function CoursesWorkspace() {
 
       {courses?.length === 0 && (
         <section className="course-panel course-empty">
-          ยังไม่มีรายวิชา{user.role === "admin" ? " — กด “+ สร้างรายวิชา” เพื่อเริ่มต้น" : " — รอผู้ดูแลระบบสร้างรายวิชา"}
+          ยังไม่มีรายวิชา — กด “+ สร้างรายวิชา” เพื่อเริ่มต้น
         </section>
       )}
 
       {course && (
         <>
-          <section className="course-sheet-summary">
+          <section className="responsible-summary">
             <span>นักศึกษา<strong>{students.length}</strong></span>
             <span>ห้องเรียน<strong>{course.cohorts.length}</strong></span>
             <span>กลุ่ม<strong>{groupCount}</strong></span>
