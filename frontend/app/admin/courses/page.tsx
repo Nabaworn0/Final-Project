@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { api, type CourseSummary } from "@/lib/api";
 
 export default function AdminCourses() {
-  const [courses, setCourses] = useState<CourseSummary[]>([]);
+  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   const load = () => api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setMessage({ text: e.message, error: true }));
@@ -48,18 +48,18 @@ export default function AdminCourses() {
       </section>
       {message && <p className={`form-message ${message.error ? "is-error" : ""}`}>{message.text}</p>}
       <section className="weekly-student-table">
-        <div className="weekly-table-heading"><h3>รายวิชา</h3><span>{courses.length} รายวิชา</span></div>
+        <div className="weekly-table-heading"><h3>รายวิชา</h3><span>{courses ? courses.length : "—"} รายวิชา</span></div>
         <div className="course-table-wrap">
           <table>
             <thead><tr><th>ลำดับ</th><th>รหัสวิชา</th><th>ชื่อวิชา</th><th>ภาคเรียน</th><th>นักศึกษา</th><th></th></tr></thead>
             <tbody>
-              {courses.map((c, i) => (
+              {courses?.map((c, i) => (
                 <tr key={c.id}>
                   <td>{i + 1}</td><td>{c.code}</td><td>{c.name}</td><td>{c.semester}/{c.academic_year}</td><td>{c.student_count}</td>
                   <td><Link className="weekly-student-name" href={`/instructor/courses?course=${c.id}`}>จัดการ ↗</Link></td>
                 </tr>
               ))}
-              {!courses.length && <tr><td className="sheet-empty-cell" colSpan={6}>ยังไม่มีรายวิชา</td></tr>}
+              {!courses?.length && <tr><td className="sheet-empty-cell" colSpan={6}>{courses ? "ยังไม่มีรายวิชา" : "กำลังโหลด…"}</td></tr>}
             </tbody>
           </table>
         </div>

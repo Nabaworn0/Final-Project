@@ -23,20 +23,30 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     api<User>("/auth/me").then((me) => {
       if (me.must_change_password || !roles.includes(me.role)) router.replace(homeFor(me));
-      else setUser(me);
-    }).catch(() => {});
-  }, [router, roles]);
+      else { setUser(me); setLoadError(""); }
+    }).catch((e) => setLoadError(e.message)); // a 401 already sent the browser to /login
+  }, [router, roles, attempt]);
 
   async function logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     router.replace("/login");
   }
 
-  if (!user) return <div className="loading-screen">กำลังโหลด…</div>;
+  if (!user) {
+    return (
+      <div className="loading-screen" role={loadError ? "alert" : "status"}>
+        {loadError
+          ? <>ติดต่อเซิร์ฟเวอร์ไม่ได้ ({loadError}) <button type="button" className="danger-link" onClick={() => setAttempt((n) => n + 1)}>ลองใหม่</button></>
+          : "กำลังโหลด…"}
+      </div>
+    );
+  }
 
   const items = nav.filter((n) => !n.roles || n.roles.includes(user.role));
   const title = Object.entries(titles).find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "";

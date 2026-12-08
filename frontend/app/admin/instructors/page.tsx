@@ -5,7 +5,7 @@ import { UserTable } from "@/components/user-table";
 import { api, type User } from "@/lib/api";
 
 export default function InstructorsPage() {
-  const [list, setList] = useState<User[]>([]);
+  const [list, setList] = useState<User[] | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   const load = () => api<User[]>("/users?role=instructor").then(setList).catch((e) => setMessage({ text: e.message, error: true }));
@@ -42,7 +42,7 @@ export default function InstructorsPage() {
         </form>
       </section>
       {message && <p className={`form-message ${message.error ? "is-error" : ""}`}>{message.text}</p>}
-      <UserTable title="อาจารย์ทั้งหมด" users={list} onChange={load}
+      <UserTable title="อาจารย์ทั้งหมด" users={list ?? []} loading={list === null} onChange={load}
         columns={[{ label: "ชื่อ-สกุล", value: (u) => u.full_name }, { label: "อีเมล", value: (u) => u.email }]} />
     </div>
   );

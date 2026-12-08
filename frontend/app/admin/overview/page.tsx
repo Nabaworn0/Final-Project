@@ -1,32 +1,42 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api, type CourseSummary, type User } from "@/lib/api";
 
 export default function Overview() {
-  const [courses, setCourses] = useState<CourseSummary[]>([]);
-  const [instructors, setInstructors] = useState<User[]>([]);
-  const [students, setStudents] = useState<User[]>([]);
+  const [data, setData] = useState<{ courses: CourseSummary[]; instructors: User[]; students: User[] } | null>(null);
+  const [error, setError] = useState("");
 
-  useEffect(() => {
-    api<CourseSummary[]>("/courses").then(setCourses).catch(() => {});
-    api<User[]>("/users?role=instructor").then(setInstructors).catch(() => {});
-    api<User[]>("/users?role=student").then(setStudents).catch(() => {});
+  // Load all three together; a failed request shows an error instead of zeros.
+  const load = useCallback(() => {
+    Promise.all([
+      api<CourseSummary[]>("/courses"),
+      api<User[]>("/users?role=instructor"),
+      api<User[]>("/users?role=student"),
+    ]).then(([courses, instructors, students]) => { setData({ courses, instructors, students }); setError(""); })
+      .catch((e) => { setData(null); setError(e.message); });
   }, []);
+  useEffect(() => { load(); }, [load]);
 
-  const waiting = students.filter((s) => s.must_change_password && s.is_active).length;
+  const waiting = data?.students.filter((s) => s.must_change_password && s.is_active).length ?? 0;
+  const count = (n: number | undefined) => (data ? n : "—");
 
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
         <div><p className="card-label">ADMIN BACK OFFICE</p><h2>หลังบ้านของระบบ</h2><p>จัดการรายวิชา บัญชีผู้ใช้ และการตั้งค่าที่ใช้ร่วมกันทั้งภาควิชา</p></div>
       </section>
-      <section className="responsible-summary">
-        <span>รายวิชา<strong>{courses.length}</strong></span>
-        <span>อาจารย์<strong>{instructors.length}</strong></span>
-        <span>นักศึกษา<strong>{students.length}</strong></span>
-        <span className={waiting ? "needs-attention" : ""}>ยังไม่เคยเข้าระบบ<strong>{waiting}</strong></span>
+      {error && (
+        <p className="form-message is-error" role="alert">
+          โหลดข้อมูลไม่สำเร็จ: {error} <button type="button" className="danger-link" onClick={load}>ลองใหม่</button>
+        </p>
+      )}
+      <section className="responsible-summary" aria-busy={!data && !error}>
+        <span>รายวิชา<strong>{count(data?.courses.length)}</strong></span>
+        <span>อาจารย์<strong>{count(data?.instructors.length)}</strong></span>
+        <span>นักศึกษา<strong>{count(data?.students.length)}</strong></span>
+        <span className={waiting ? "needs-attention" : ""}>ยังไม่เคยเข้าระบบ<strong>{count(waiting)}</strong></span>
       </section>
       <section className="classroom-picker">
         <div className="classroom-picker-heading"><p className="card-label">QUICK ACTIONS</p><h3>งานของผู้ดูแลระบบ</h3></div>

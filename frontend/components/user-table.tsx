@@ -4,9 +4,10 @@ import { useState } from "react";
 import { api, type User } from "@/lib/api";
 
 /** Account list with reset-password and enable/disable actions (admin only). */
-export function UserTable({ title, users, onChange, columns }: {
+export function UserTable({ title, users, onChange, columns, loading = false }: {
   title: string;
   users: User[];
+  loading?: boolean;
   onChange: () => void;
   columns: { label: string; value: (u: User) => React.ReactNode }[];
 }) {
@@ -44,7 +45,7 @@ export function UserTable({ title, users, onChange, columns }: {
     <>
       {message && <p className={`form-message ${message.error ? "is-error" : ""}`}>{message.text}</p>}
       <section className="weekly-student-table">
-        <div className="weekly-table-heading"><h3>{title}</h3><span>{users.length} บัญชี</span></div>
+        <div className="weekly-table-heading"><h3>{title}</h3><span>{loading ? "—" : users.length} บัญชี</span></div>
         <div className="course-table-wrap">
           <table>
             <thead>
@@ -66,7 +67,7 @@ export function UserTable({ title, users, onChange, columns }: {
                   </td>
                 </tr>
               ))}
-              {!users.length && <tr><td className="sheet-empty-cell" colSpan={columns.length + 3}>ไม่มีบัญชี</td></tr>}
+              {!users.length && <tr><td className="sheet-empty-cell" colSpan={columns.length + 3}>{loading ? "กำลังโหลด…" : "ไม่มีบัญชี"}</td></tr>}
             </tbody>
           </table>
         </div>
