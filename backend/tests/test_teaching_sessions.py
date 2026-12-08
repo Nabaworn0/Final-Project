@@ -123,3 +123,79 @@ def test_pipeline_failure_is_recorded_and_retry_works(client, queued):
     assert again.status_code == 200 and again.json()["latest_job"]["status"] == "queued"
     with SessionLocal() as s:
         assert s.get(AnalysisJob, queued[-1]).status == JobStatus.queued
+
+
+def _fake_download(video_id, dest, max_minutes, on_progress):
+    dest.mkdir(parents=True, exist_ok=True)
+    path = dest / "a.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "-", str(path)],
+                   input=tone_with_pauses((4, 6, 3)).tobytes(), check=True)
+    on_progress(1.0)
+    return path, 16.0
+
+
+def _student_plan(stages) -> str:
+    from sqlalchemy import select
+
+    from app.models import LessonPlan, LessonPlanVersion, User
+    with SessionLocal() as s:
+        owner = s.scalars(select(User).where(User.email == STUDENT)).one()
+        version = LessonPlanVersion(
+            version_no=1, original_filename="p.docx", file_format="docx", file_path="x", file_size=1, sha256="0" * 64,
+            extracted_text="", extraction_meta={}, structured={"title": "แผน", "stages": stages})
+        plan = LessonPlan(owner_id=owner.id, title="แผน", versions=[version])
+        s.add(plan)
+        s.commit()
+        return str(plan.id)
+
+
+class FakeLLM:
+    """Labels segment 0 as M, the rest as I; reviews with a messy answer to test normalisation."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __call__(self, model, system, user, schema):
+        self.calls.append(user)
+        if "labels" in schema["properties"]:
+            ids = [int(line[1:line.index("]")]) for line in user.splitlines() if line.startswith("[")]
+            return {"labels": [{"i": i, "stage": "M" if i == 0 else "i"} for i in ids] + [{"i": 999, "stage": "A"}, "junk"]}
+        return {"alignment": "HIGH", "taught": "ทักทาย", "missing": None, "comment": "ดี"}
+
+
+def test_pipeline_with_plan_saves_llm_analysis(client, queued):
+    plan_id = _student_plan([{"code": "M", "content": "ทักทาย", "minutes": 5},
+                             {"code": "I", "content": "อธิบาย", "minutes": 15},
+                             {"code": "A", "content": "ฝึกทำ", "minutes": 20}])
+    sid = client.post("/api/v1/teaching-sessions", json={"title": "คลิป", "youtube_url": URL, "lesson_plan_id": plan_id},
+                      headers=as_user(STUDENT)).json()["id"]
+    assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).status_code == 404
+
+    fake = FakeLLM()
+    pipeline.run_job(queued[-1], downloader=_fake_download, engine_loader=lambda *_: FakeEngine(), chat=fake)
+
+    job = client.get(f"/api/v1/teaching-sessions/{sid}", headers=as_user(STUDENT)).json()["latest_job"]
+    assert job["status"] == "done" and job["progress"] == 100, job
+    a = client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).json()
+    n = len(a["segment_stages"])
+    assert a["segment_stages"] == ["M"] + ["I"] * (n - 1)
+    m, i, app_ = a["stages"]
+    assert m["alignment"] == "high" and m["taught"] == ["ทักทาย"] and m["missing"] == [] and m["start_s"] == 0
+    assert i["segment_count"] == n - 1 and i["actual_min"] > 0
+    assert app_["alignment"] == "none" and app_["missing"] == ["ฝึกทำ"] and app_["segment_count"] == 0
+    assert len(fake.calls) == 1 + 2  # one label chunk, two reviews (A had nothing to review)
+    assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(INSTRUCTOR)).status_code in (403, 404)
+
+
+def test_pipeline_llm_down_fails_job_but_keeps_transcript(client, queued):
+    from app.services.llm import LLMError
+    plan_id = _student_plan([{"code": "M", "content": "ทักทาย", "minutes": 5}])
+    sid = client.post("/api/v1/teaching-sessions", json={"title": "คลิป", "youtube_url": URL, "lesson_plan_id": plan_id},
+                      headers=as_user(STUDENT)).json()["id"]
+
+    def down(*_):
+        raise LLMError("ติดต่อ Ollama ไม่ได้")
+
+    pipeline.run_job(queued[-1], downloader=_fake_download, engine_loader=lambda *_: FakeEngine(), chat=down)
+    job = client.get(f"/api/v1/teaching-sessions/{sid}", headers=as_user(STUDENT)).json()["latest_job"]
+    assert job["status"] == "failed" and "LLM" in job["error"]

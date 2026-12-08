@@ -164,6 +164,7 @@ class JobStatus(str, enum.Enum):
     queued = "queued"
     downloading = "downloading"
     transcribing = "transcribing"
+    analyzing = "analyzing"
     done = "done"
     failed = "failed"
 
@@ -205,6 +206,7 @@ class AnalysisJob(Base):
 
     session: Mapped[TeachingSession] = relationship(back_populates="jobs")
     transcript: Mapped["Transcript | None"] = relationship(back_populates="job", cascade="all, delete-orphan")
+    alignment: Mapped["AlignmentResult | None"] = relationship(back_populates="job", cascade="all, delete-orphan")
 
 
 class Transcript(Base):
@@ -222,3 +224,22 @@ class Transcript(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     job: Mapped[AnalysisJob] = relationship(back_populates="transcript")
+
+
+class AlignmentResult(Base):
+    """LLM comparison of a transcript with the lesson plan (advisory; the evaluator decides)."""
+
+    __tablename__ = "alignment_results"
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("analysis_jobs.id", ondelete="CASCADE"), unique=True)
+    plan_version_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("lesson_plan_versions.id", ondelete="SET NULL"))
+    model: Mapped[str] = mapped_column(String(120))
+    processing_s: Mapped[float] = mapped_column()
+    # stage per transcript segment: "M" | "I" | "A" | "P" | "O"
+    segment_stages: Mapped[list] = mapped_column(JSONB)
+    # per planned stage: times, planned vs actual minutes, alignment, taught, missing, comment
+    stages: Mapped[list] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    job: Mapped[AnalysisJob] = relationship(back_populates="alignment")

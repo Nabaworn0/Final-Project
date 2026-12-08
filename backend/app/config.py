@@ -25,6 +25,11 @@ class Settings(BaseSettings):
     max_video_minutes: int = 70
     # keep the downloaded audio after transcription (off: saves disk)
     keep_audio: bool = False
+    # LLM (Ollama) that compares the transcript with the lesson plan
+    ollama_url: str = "http://localhost:11434"
+    llm_label_model: str = "qwen3:4b"
+    llm_review_model: str = "qwen3:4b"
+    llm_timeout_s: int = 1800
 
 
 settings = Settings()

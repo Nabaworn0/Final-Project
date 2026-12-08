@@ -176,7 +176,7 @@ class JobOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
-    status: Literal["queued", "downloading", "transcribing", "done", "failed"]
+    status: Literal["queued", "downloading", "transcribing", "analyzing", "done", "failed"]
     progress: int
     engine: str
     error: str | None
@@ -210,3 +210,30 @@ class TranscriptOut(BaseModel):
     duration_s: float
     processing_s: float
     segments: list[TranscriptSegment]
+
+
+class StageAlignment(BaseModel):
+    code: Literal["M", "I", "A", "P"]
+    planned_min: float | None
+    actual_min: float
+    start_s: float | None
+    end_s: float | None
+    segment_count: int
+    alignment: Literal["high", "medium", "low", "none"]
+    taught: list[str]
+    missing: list[str]
+    comment: str
+
+
+class AnalysisOut(BaseModel):
+    """LLM advice only: the evaluator makes the decision."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    job_id: uuid.UUID
+    plan_version_id: uuid.UUID | None
+    model: str
+    processing_s: float
+    segment_stages: list[Literal["M", "I", "A", "P", "O"]]
+    stages: list[StageAlignment]
+    created_at: datetime

@@ -48,6 +48,7 @@ services:
       UPLOAD_DIR: /data/uploads
       REDIS_URL: redis://redis:6379/0
       HF_HOME: /models
+      OLLAMA_URL: http://ollama:11434
     volumes:
       - ./backend:/app
       - uploads:/data/uploads
@@ -57,9 +58,24 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
+      ollama:
+        condition: service_started
     command: celery -A app.worker worker --concurrency=1 --loglevel=info
+
+  # LLM that compares the transcript with the lesson plan (qwen3:4b, CPU, ~3.8 GB RAM while loaded).
+  # Needs Docker memory >= 5 GB: %USERPROFILE%/.wslconfig with [wsl2] memory=5GB.
+  ollama:
+    image: ollama/ollama
+    environment:
+      OLLAMA_KEEP_ALIVE: 0
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama:/root/.ollama
 
 volumes:
   pgdata:
   uploads:
   models:
+  ollama:
+    name: ced-ollama

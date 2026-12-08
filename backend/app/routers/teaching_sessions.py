@@ -12,12 +12,12 @@ from ..db import get_session
 from ..models import (
     AnalysisJob, Enrollment, JobStatus, LessonPlan, StudentGroup, TeachingSession, User, UserRole,
 )
-from ..schemas import JobOut, TeachingSessionIn, TeachingSessionOut, TranscriptOut, UserOut
+from ..schemas import AnalysisOut, JobOut, TeachingSessionIn, TeachingSessionOut, TranscriptOut, UserOut
 from ..services.youtube import youtube_id
 
 router = APIRouter(prefix="/teaching-sessions", tags=["teaching sessions"])
 DB = Annotated[Session, Depends(get_session)]
-ACTIVE = (JobStatus.queued, JobStatus.downloading, JobStatus.transcribing)
+ACTIVE = (JobStatus.queued, JobStatus.downloading, JobStatus.transcribing, JobStatus.analyzing)
 
 
 def _out(ts: TeachingSession) -> TeachingSessionOut:
@@ -116,6 +116,15 @@ def transcript(session_id: uuid.UUID, user: Annotated[User, Depends(current_user
     t = done[-1].transcript
     return TranscriptOut(job_id=t.job_id, engine=t.engine, duration_s=t.duration_s,
                          processing_s=t.processing_s, segments=t.segments)
+
+
+@router.get("/{session_id}/analysis", response_model=AnalysisOut)
+def analysis(session_id: uuid.UUID, user: Annotated[User, Depends(current_user)], session: DB):
+    ts = _load(session, user, session_id)
+    done = [j for j in ts.jobs if j.status == JobStatus.done and j.alignment is not None]
+    if not done:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ยังไม่มีผลวิเคราะห์เทียบแผน")
+    return done[-1].alignment
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

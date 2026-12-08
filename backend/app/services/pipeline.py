@@ -1,18 +1,22 @@
-"""The analysis pipeline a worker runs for one job: download -> transcribe -> save.
+"""The analysis pipeline a worker runs for one job: download -> transcribe -> (LLM vs. plan) -> save.
 
-Progress (0-100): download 0-20, transcription 20-99, saved 100.
+Progress (0-100): download 0-15, transcription 15-50, LLM analysis 50-99, saved 100.
+Without a lesson plan the job ends after the transcript (progress jumps to 100).
 """
 
+import gc
 import logging
 import shutil
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 
+from sqlalchemy import select
+
 from ..config import settings
 from ..db import SessionLocal
-from ..models import AnalysisJob, JobStatus, Transcript
-from . import asr
+from ..models import AlignmentResult, AnalysisJob, JobStatus, LessonPlanVersion, Transcript
+from . import asr, llm
 from .youtube import DownloadError, download_audio
 
 log = logging.getLogger(__name__)
@@ -26,51 +30,78 @@ def _update(job_id, **fields) -> None:
         session.commit()
 
 
-def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Callable = asr.get_engine) -> None:
+def _free_asr() -> None:
+    """The ASR model and the LLM don't fit in memory together on a small machine."""
+    with asr._lock:
+        asr._engines.clear()
+    gc.collect()
+
+
+def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Callable = asr.get_engine,
+            chat: llm.ChatFn = llm.ollama_chat) -> None:
     with SessionLocal() as session:
         job = session.get(AnalysisJob, job_id)
         if job is None or job.status in (JobStatus.done, JobStatus.failed):
             return
         video_id = job.session.youtube_id
         engine_name = job.engine
+        plan_version = None
+        if job.session.lesson_plan_id:
+            plan_version = session.scalars(
+                select(LessonPlanVersion).where(LessonPlanVersion.plan_id == job.session.lesson_plan_id)
+                .order_by(LessonPlanVersion.version_no.desc()).limit(1)).first()
+        plan = (plan_version.id, plan_version.structured) if plan_version else None
 
     audio_dir = settings.upload_dir / "audio" / str(job_id)
-    try:
-        _update(job_id, status=JobStatus.downloading, progress=0, started_at=datetime.now(UTC), error=None)
-        last = [0]
+    last = [0]
 
-        def download_progress(fraction: float) -> None:
-            value = int(fraction * 20)
+    def progress(lo: int, hi: int) -> Callable[[float], None]:
+        def report(fraction: float) -> None:
+            value = lo + int(fraction * (hi - lo))
             if value > last[0]:
                 last[0] = value
                 _update(job_id, progress=value)
+        return report
 
-        audio_path, _ = downloader(video_id, audio_dir, settings.max_video_minutes, download_progress)
+    try:
+        _update(job_id, status=JobStatus.downloading, progress=0, started_at=datetime.now(UTC), error=None)
+        audio_path, _ = downloader(video_id, audio_dir, settings.max_video_minutes, progress(0, 15))
 
-        _update(job_id, status=JobStatus.transcribing, progress=20)
+        _update(job_id, status=JobStatus.transcribing, progress=15)
+        last[0] = 15
         engine = engine_loader(engine_name, settings.asr_threads)
         audio = asr.load_audio(str(audio_path))
         started = time.monotonic()
-
-        def asr_progress(fraction: float) -> None:
-            value = 20 + int(fraction * 79)
-            if value > last[0]:
-                last[0] = value
-                _update(job_id, progress=value)
-
-        segments = asr.transcribe(audio, engine, asr_progress)
+        segments = [s.as_dict() for s in asr.transcribe(audio, engine, progress(15, 50))]
+        duration = round(len(audio) / asr.SAMPLE_RATE, 2)
+        del audio
         with SessionLocal() as session:
             job = session.get(AnalysisJob, job_id)
-            job.transcript = Transcript(
-                engine=engine.name, duration_s=round(len(audio) / asr.SAMPLE_RATE, 2),
-                processing_s=round(time.monotonic() - started, 2), segments=[s.as_dict() for s in segments],
-            )
-            job.status = JobStatus.done
-            job.progress = 100
-            job.finished_at = datetime.now(UTC)
+            job.transcript = Transcript(engine=engine.name, duration_s=duration,
+                                        processing_s=round(time.monotonic() - started, 2), segments=segments)
             session.commit()
+        del engine
+
+        if plan and segments:
+            _update(job_id, status=JobStatus.analyzing, progress=50)
+            last[0] = 50
+            _free_asr()
+            plan_version_id, structured = plan
+            started = time.monotonic()
+            labels = llm.label_segments(segments, structured, chat, settings.llm_label_model, progress(50, 85))
+            stages = llm.review_stages(segments, labels, structured, chat, settings.llm_review_model, progress(85, 99))
+            with SessionLocal() as session:
+                job = session.get(AnalysisJob, job_id)
+                job.alignment = AlignmentResult(
+                    plan_version_id=plan_version_id, model=settings.llm_label_model,
+                    processing_s=round(time.monotonic() - started, 2), segment_stages=labels, stages=stages)
+                session.commit()
+
+        _update(job_id, status=JobStatus.done, progress=100, finished_at=datetime.now(UTC))
     except DownloadError as exc:
         _update(job_id, status=JobStatus.failed, error=str(exc), finished_at=datetime.now(UTC))
+    except llm.LLMError as exc:
+        _update(job_id, status=JobStatus.failed, error=f"วิเคราะห์ด้วย LLM ไม่สำเร็จ: {exc}", finished_at=datetime.now(UTC))
     except Exception as exc:  # keep the worker alive; the job shows what went wrong
         log.exception("analysis job %s failed", job_id)
         _update(job_id, status=JobStatus.failed, error=f"ประมวลผลไม่สำเร็จ: {type(exc).__name__}: {exc}",
