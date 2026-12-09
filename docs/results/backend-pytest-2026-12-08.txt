@@ -1,0 +1,18 @@
+﻿============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python3.12
+cachedir: .pytest_cache
+rootdir: /app
+plugins: anyio-4.16.0
+collecting ... collected 9 items
+
+tests/test_lesson_plans.py::test_health_reports_database_ok PASSED       [ 11%]
+tests/test_lesson_plans.py::test_upload_docx_extracts_miap_json PASSED   [ 22%]
+tests/test_lesson_plans.py::test_upload_is_saved_in_postgresql PASSED    [ 33%]
+tests/test_lesson_plans.py::test_upload_pdf PASSED                       [ 44%]
+tests/test_lesson_plans.py::test_read_back_list_detail_text_and_file PASSED [ 55%]
+tests/test_lesson_plans.py::test_new_version_keeps_the_old_one PASSED    [ 66%]
+tests/test_lesson_plans.py::test_students_cannot_see_each_others_plans PASSED [ 77%]
+tests/test_lesson_plans.py::test_instructor_can_read_but_not_upload PASSED [ 88%]
+tests/test_lesson_plans.py::test_rejects_missing_user_wrong_type_and_empty_text PASSED [100%]
+
+============================== 9 passed in 3.23s ===============================

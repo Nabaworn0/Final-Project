@@ -1,0 +1,182 @@
+"""A student's practice recordings: AI checks the teaching against their lesson plan.
+
+Not a submission: only the owning student can see a recording and its results (decided 2026-12-08).
+"""
+
+import uuid
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from .. import worker
+from ..auth import require_role
+from ..config import settings
+from ..db import get_session
+from ..models import AnalysisJob, ClipSource, JobStatus, LessonPlan, TeachingSession, User, UserRole
+from ..schemas import AnalysisOut, JobOut, TeachingSessionIn, TeachingSessionOut, TranscriptOut
+from ..services.storage import delete_upload
+from ..services.youtube import youtube_id
+
+router = APIRouter(prefix="/teaching-sessions", tags=["teaching sessions"])
+DB = Annotated[Session, Depends(get_session)]
+Student = Annotated[User, Depends(require_role(UserRole.student))]
+ACTIVE = (JobStatus.queued, JobStatus.downloading, JobStatus.transcribing, JobStatus.analyzing)
+AUDIO_TYPES = {
+    "mp3": "audio/mpeg", "m4a": "audio/mp4", "aac": "audio/aac", "wav": "audio/wav",
+    "ogg": "audio/ogg", "opus": "audio/ogg", "flac": "audio/flac", "webm": "audio/webm",
+}
+CHUNK = 1024 * 1024
+
+
+def _out(ts: TeachingSession) -> TeachingSessionOut:
+    latest = ts.jobs[-1] if ts.jobs else None
+    return TeachingSessionOut(
+        id=ts.id, title=ts.title, source=ts.source.value, youtube_url=ts.youtube_url, youtube_id=ts.youtube_id,
+        audio_filename=ts.audio_filename, audio_size=ts.audio_size, lesson_plan_id=ts.lesson_plan_id,
+        lesson_plan_title=ts.lesson_plan.title if ts.lesson_plan else None, created_at=ts.created_at,
+        latest_job=JobOut.model_validate(latest) if latest else None,
+    )
+
+
+def _load(session: Session, user: User, session_id: uuid.UUID) -> TeachingSession:
+    ts = session.scalar(select(TeachingSession).where(TeachingSession.id == session_id)
+                        .options(selectinload(TeachingSession.jobs), selectinload(TeachingSession.lesson_plan)))
+    if ts is None or ts.student_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบการฝึกสอนนี้")
+    return ts
+
+
+def _check_plan(session: Session, user: User, plan_id: uuid.UUID | None) -> None:
+    if plan_id is not None:
+        plan = session.get(LessonPlan, plan_id)
+        if plan is None or plan.owner_id != user.id:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ไม่พบแผนการสอนนี้ในบัญชีของคุณ")
+
+
+def _start_job(session: Session, ts: TeachingSession) -> None:
+    job = AnalysisJob(session_id=ts.id, engine=settings.asr_engine, status=JobStatus.queued, progress=0)
+    session.add(job)
+    session.commit()
+    worker.enqueue(job.id)
+    session.refresh(ts)
+
+
+@router.post("", response_model=TeachingSessionOut, status_code=status.HTTP_201_CREATED)
+def submit_youtube(body: TeachingSessionIn, user: Student, session: DB):
+    """Add a recording by YouTube link; analysis starts in the background."""
+    video_id = youtube_id(body.youtube_url)
+    if video_id is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ลิงก์ไม่ใช่คลิป YouTube")
+    _check_plan(session, user, body.lesson_plan_id)
+    ts = TeachingSession(student_id=user.id, title=body.title.strip(), source=ClipSource.youtube,
+                         youtube_url=body.youtube_url.strip(), youtube_id=video_id, lesson_plan_id=body.lesson_plan_id)
+    session.add(ts)
+    session.flush()
+    _start_job(session, ts)
+    return _out(_load(session, user, ts.id))
+
+
+@router.post("/audio", response_model=TeachingSessionOut, status_code=status.HTTP_201_CREATED)
+async def submit_audio(user: Student, session: DB, file: UploadFile, title: Annotated[str, Form(min_length=1, max_length=200)],
+                       lesson_plan_id: Annotated[uuid.UUID | None, Form()] = None):
+    """Add a recording as an audio file. The file is kept so the student can listen again."""
+    filename = (file.filename or "audio").strip()[:255]
+    ext = Path(filename).suffix.lower().lstrip(".")
+    if ext not in AUDIO_TYPES:
+        raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
+                            "รองรับไฟล์เสียง " + ", ".join(sorted(AUDIO_TYPES)).upper())
+    _check_plan(session, user, lesson_plan_id)
+
+    relative = Path("recordings") / str(user.id) / f"{uuid.uuid4()}.{ext}"
+    target = settings.upload_dir / relative
+    target.parent.mkdir(parents=True, exist_ok=True)
+    size = 0
+    try:
+        with target.open("wb") as out:  # stream to disk; never hold a 300 MB file in memory
+            while chunk := await file.read(CHUNK):
+                size += len(chunk)
+                if size > settings.max_audio_bytes:
+                    raise HTTPException(status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                                        f"ไฟล์ต้องไม่เกิน {settings.max_audio_bytes // (1024 * 1024)} MB")
+                out.write(chunk)
+        if size == 0:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ไฟล์ว่าง")
+        ts = TeachingSession(student_id=user.id, title=title.strip(), source=ClipSource.audio,
+                             audio_path=relative.as_posix(), audio_filename=filename, audio_size=size,
+                             lesson_plan_id=lesson_plan_id)
+        session.add(ts)
+        session.flush()
+        _start_job(session, ts)
+    except BaseException:
+        session.rollback()
+        target.unlink(missing_ok=True)
+        raise
+    return _out(_load(session, user, ts.id))
+
+
+@router.get("", response_model=list[TeachingSessionOut])
+def list_sessions(user: Student, session: DB):
+    query = (select(TeachingSession).where(TeachingSession.student_id == user.id)
+             .options(selectinload(TeachingSession.jobs), selectinload(TeachingSession.lesson_plan))
+             .order_by(TeachingSession.created_at.desc()))
+    return [_out(ts) for ts in session.scalars(query)]
+
+
+@router.get("/{session_id}", response_model=TeachingSessionOut)
+def get_one(session_id: uuid.UUID, user: Student, session: DB):
+    return _out(_load(session, user, session_id))
+
+
+@router.get("/{session_id}/audio")
+def audio(session_id: uuid.UUID, user: Student, session: DB) -> FileResponse:
+    """The uploaded recording, for playback next to the transcript."""
+    ts = _load(session, user, session_id)
+    path = settings.upload_dir / ts.audio_path if ts.audio_path else None
+    if path is None or not path.is_file():
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่มีไฟล์เสียง")
+    return FileResponse(path, media_type=AUDIO_TYPES.get(path.suffix.lstrip("."), "application/octet-stream"),
+                        filename=ts.audio_filename, content_disposition_type="inline")
+
+
+@router.post("/{session_id}/analyze", response_model=TeachingSessionOut)
+def retry(session_id: uuid.UUID, user: Student, session: DB):
+    """Run the analysis again (after a failure, after fixing the plan, or with a newer model)."""
+    ts = _load(session, user, session_id)
+    if ts.jobs and ts.jobs[-1].status in ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "กำลังวิเคราะห์อยู่ รอให้เสร็จก่อน")
+    _start_job(session, ts)
+    return _out(_load(session, user, session_id))
+
+
+@router.get("/{session_id}/transcript", response_model=TranscriptOut)
+def transcript(session_id: uuid.UUID, user: Student, session: DB):
+    ts = _load(session, user, session_id)
+    done = [j for j in ts.jobs if j.status == JobStatus.done and j.transcript is not None]
+    if not done:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ยังไม่มีข้อความถอดเสียง")
+    t = done[-1].transcript
+    return TranscriptOut(job_id=t.job_id, engine=t.engine, duration_s=t.duration_s,
+                         processing_s=t.processing_s, segments=t.segments)
+
+
+@router.get("/{session_id}/analysis", response_model=AnalysisOut)
+def analysis(session_id: uuid.UUID, user: Student, session: DB):
+    ts = _load(session, user, session_id)
+    done = [j for j in ts.jobs if j.status == JobStatus.done and j.alignment is not None]
+    if not done:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ยังไม่มีผลวิเคราะห์เทียบแผน")
+    return done[-1].alignment
+
+
+@router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete(session_id: uuid.UUID, user: Student, session: DB):
+    ts = _load(session, user, session_id)
+    audio_path = ts.audio_path
+    session.delete(ts)
+    session.commit()
+    if audio_path:
+        delete_upload(audio_path)

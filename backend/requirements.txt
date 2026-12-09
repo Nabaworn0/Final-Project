@@ -1,0 +1,19 @@
+fastapi==0.165.2
+uvicorn[standard]==0.56.0
+sqlalchemy==2.1.10
+psycopg[binary]==3.3.9
+alembic==1.20.1
+pydantic-settings==2.16.4
+python-multipart==0.0.34
+pypdf==7.3.0
+python-docx==1.2.0
+openpyxl==3.1.5
+email-validator==2.3.0
+celery[redis]==5.5.3
+numpy==2.3.1
+onnxruntime==1.22.0
+sentencepiece==0.2.0
+soundfile==0.13.1
+huggingface_hub==0.33.2
+# YouTube changes often: keep yt-dlp current rather than pinned
+yt-dlp

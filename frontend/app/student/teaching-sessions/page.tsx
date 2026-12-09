@@ -1,0 +1,44 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { SessionList } from "@/components/session-list";
+import { api, isActive, type TeachingSession } from "@/lib/api";
+
+export default function Page() {
+  const [sessions, setSessions] = useState<TeachingSession[] | null>(null);
+  const [error, setError] = useState("");
+
+  // refresh every 10 s while something is still being analysed
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stop = false;
+    const load = () => api<TeachingSession[]>("/teaching-sessions").then((list) => {
+      if (stop) return;
+      setSessions(list);
+      setError("");
+      if (list.some((s) => isActive(s.latest_job))) timer = setTimeout(load, 10000);
+    }).catch((e) => !stop && setError(e.message));
+    load();
+    return () => { stop = true; clearTimeout(timer); };
+  }, []);
+
+  return (
+    <section className="system-card">
+      <div className="list-heading">
+        <div><p className="card-label">PRACTICE WITH AI</p><h2>การซ้อมสอนของฉัน</h2><p className="list-description">ให้ AI ช่วยดูว่าการสอนตรงตามแผนไหม ใช้ทบทวนตัวเอง ไม่ใช่การส่งงาน · มีแค่คุณที่เห็น</p></div>
+        <Link className="solid-link" href="/student/teaching-sessions/upload">+ เพิ่มการซ้อมสอน</Link>
+      </div>
+      {error && <p className="form-message is-error" role="alert">{error}</p>}
+      {sessions === null && !error && <p>กำลังโหลด…</p>}
+      {sessions?.length === 0 && (
+        <div className="empty-plans">
+          <strong>ยังไม่มีการซ้อมสอน</strong>
+          <p>อัดเสียงหรือวิดีโอตอนซ้อมสอน แล้วส่งเป็นไฟล์เสียงหรือลิงก์ YouTube ให้ AI ช่วยดู</p>
+          <Link href="/student/teaching-sessions/upload">เริ่มซ้อมครั้งแรก →</Link>
+        </div>
+      )}
+      {sessions && sessions.length > 0 && <SessionList sessions={sessions} />}
+    </section>
+  );
+}

@@ -1,0 +1,155 @@
+"""Milestone 25% tests: upload a plan through the API, store it in PostgreSQL, read it back."""
+
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.models import LessonPlanVersion
+from tests.conftest import INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
+from tests.samples import miap_docx, simple_pdf
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+PDF_LINES = [
+    "Lesson plan: Introduction to Python variables",
+    "Objectives: students can explain what a variable is and write input and print statements.",
+    "Motivation: ask a question about calculators. Information: demonstrate variables.",
+    "Application: students practise writing a program. Progress: short quiz and summary.",
+]
+
+
+def upload(client, email=STUDENT, name="plan.docx", data=None, media=DOCX):
+    return client.post(
+        "/api/v1/lesson-plans",
+        headers=as_user(email),
+        files={"file": (name, data if data is not None else miap_docx(), media)},
+    )
+
+
+def test_health_reports_database_ok(client):
+    assert client.get("/api/v1/health").json() == {"status": "ok", "database": "ok"}
+
+
+def test_upload_docx_extracts_miap_json(client, upload_dir):
+    response = upload(client)
+    assert response.status_code == 201, response.text
+    plan = response.json()
+    version = plan["versions"][0]
+    structured = version["structured"]
+
+    assert plan["title"] == "การเขียนโปรแกรมด้วยภาษา Python เบื้องต้น"
+    assert structured["schema_version"] == "lesson-plan/v1"
+    assert structured["course"] == "การเขียนโปรแกรมคอมพิวเตอร์"
+    assert structured["duration_minutes"] == 50
+    assert "อธิบายความหมายของตัวแปร" in structured["objectives"]
+    stages = {stage["code"]: stage for stage in structured["stages"]}
+    assert stages["M"]["minutes"] == 5 and "คำถามกระตุ้น" in stages["M"]["content"]
+    assert stages["I"]["minutes"] == 15 and "สาธิต" in stages["I"]["content"]
+    assert stages["A"]["minutes"] == 20
+    assert stages["P"]["minutes"] == 10
+    assert structured["time_source"] == "stage-table"
+    assert "รูบริก" in structured["assessment"]
+    assert version["file_format"] == "docx"
+    assert len(version["sha256"]) == 64
+    assert len(list(upload_dir.rglob("*.docx"))) == 1
+
+
+def test_upload_is_saved_in_postgresql(client):
+    plan_id = upload(client).json()["id"]
+    with SessionLocal() as session:
+        stored = session.scalar(select(LessonPlanVersion).where(LessonPlanVersion.plan_id == plan_id))
+    assert stored is not None
+    assert "ตัวแปร" in stored.extracted_text
+    assert stored.structured["stages"][0]["code"] == "M"
+
+
+def test_upload_pdf(client):
+    response = upload(client, name="plan.pdf", data=simple_pdf(PDF_LINES), media="application/pdf")
+    assert response.status_code == 201, response.text
+    version = response.json()["versions"][0]
+    assert version["file_format"] == "pdf"
+    assert version["extraction_meta"]["page_count"] == 1
+
+
+def test_read_back_list_detail_text_and_file(client):
+    data = miap_docx()
+    plan_id = upload(client, data=data).json()["id"]
+
+    listed = client.get("/api/v1/lesson-plans", headers=as_user(STUDENT)).json()
+    assert plan_id in [item["id"] for item in listed]
+
+    detail = client.get(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT))
+    assert detail.status_code == 200
+
+    text = client.get(f"/api/v1/lesson-plans/{plan_id}/versions/1/text", headers=as_user(STUDENT)).json()
+    assert "การวัดและประเมินผล" in text["extracted_text"]
+
+    file = client.get(f"/api/v1/lesson-plans/{plan_id}/versions/1/file", headers=as_user(STUDENT))
+    assert file.status_code == 200 and file.content == data
+
+
+def test_new_version_keeps_the_old_one(client):
+    plan_id = upload(client).json()["id"]
+    response = client.post(
+        f"/api/v1/lesson-plans/{plan_id}/versions",
+        headers=as_user(STUDENT),
+        files={"file": ("plan-v2.docx", miap_docx(), DOCX)},
+    )
+    assert response.status_code == 201 and response.json()["version_no"] == 2
+    detail = client.get(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT)).json()
+    assert [v["version_no"] for v in detail["versions"]] == [1, 2]
+
+
+def test_students_cannot_see_each_others_plans(client):
+    plan_id = upload(client).json()["id"]
+    assert client.get(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(OTHER_STUDENT)).status_code == 404
+    listed = client.get("/api/v1/lesson-plans", headers=as_user(OTHER_STUDENT)).json()
+    assert plan_id not in [item["id"] for item in listed]
+
+
+def test_instructor_can_read_but_not_upload(client):
+    plan_id = upload(client).json()["id"]
+    assert client.get(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(INSTRUCTOR)).status_code == 200
+    assert upload(client, email=INSTRUCTOR).status_code == 403
+
+
+def test_rejects_missing_user_wrong_type_and_empty_text(client):
+    assert client.get("/api/v1/lesson-plans").status_code == 401
+    assert upload(client, name="plan.txt", data=b"hello", media="text/plain").status_code == 415
+    blank = upload(client, name="blank.pdf", data=simple_pdf([""]), media="application/pdf")
+    assert blank.status_code == 422 and blank.json()["detail"]["code"] == "no-text"
+
+
+def test_list_shows_owner_and_instructors_see_all_plans(client):
+    plan_id = upload(client).json()["id"]
+    mine = client.get("/api/v1/lesson-plans", headers=as_user(STUDENT)).json()
+    assert mine[0]["owner"]["full_name"] and mine[0]["stage_count"] == 4 and mine[0]["duration_minutes"] == 50
+    assert mine[0]["edited_by_owner"] is False
+    assert plan_id in [p["id"] for p in client.get("/api/v1/lesson-plans", headers=as_user(INSTRUCTOR)).json()]
+    assert client.get("/api/v1/lesson-plans", headers=as_user(OTHER_STUDENT)).json() == []
+
+
+def test_student_corrects_stages(client):
+    plan_id = upload(client).json()["id"]
+    body = {"title": "ตัวแปรใน Python", "duration_minutes": 60, "objectives": "อธิบายตัวแปรได้", "assessment": "แบบฝึกหัด",
+            "stages": [{"code": "I", "content": "สาธิตการประกาศตัวแปร", "minutes": 20},
+                       {"code": "M", "content": "ถามเรื่องเครื่องคิดเลข", "minutes": 10},
+                       {"code": "P", "content": "สรุปและทำแบบทดสอบ", "minutes": None}]}
+    r = client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=body, headers=as_user(STUDENT))
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    s = plan["versions"][-1]["structured"]
+    assert plan["title"] == "ตัวแปรใน Python" and s["edited_by_owner"] is True and s["duration_minutes"] == 60
+    assert [x["code"] for x in s["stages"]] == ["M", "I", "P"]  # sorted, A removed
+    assert s["stages"][0]["name"] == "Motivation" and s["stages"][2]["minutes"] is None
+
+    dup = dict(body, stages=[body["stages"][0], body["stages"][0]])
+    assert client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=dup, headers=as_user(STUDENT)).status_code == 422
+    assert client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=body, headers=as_user(OTHER_STUDENT)).status_code == 404
+    assert client.put(f"/api/v1/lesson-plans/{plan_id}/structure", json=body, headers=as_user(INSTRUCTOR)).status_code == 403
+
+
+def test_delete_plan_removes_files(client, upload_dir):
+    plan_id = upload(client).json()["id"]
+    assert client.delete(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(OTHER_STUDENT)).status_code == 404
+    assert client.delete(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT)).status_code == 204
+    assert client.get(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT)).status_code == 404
+    assert not list(upload_dir.rglob("*.docx"))
