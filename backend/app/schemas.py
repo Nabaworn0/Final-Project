@@ -437,3 +437,69 @@ class MyWeeklyFeedback(BaseModel):
     course: str
     cohort: str
     feedback: list[WeeklyFeedbackOut]
+
+
+# --- dashboards (Part 5) ------------------------------------------------------------------------
+
+
+class ExamSummary(BaseModel):
+    """One student's exam: the average of the submitted evaluations."""
+
+    submitted: int
+    committee: int
+    average_total: float | None
+    criteria: list[CriterionTotal]
+
+
+class ProgressStudent(BaseModel):
+    enrollment_id: uuid.UUID
+    cohort: str
+    group_number: int | None
+    group_instructor: str | None
+    seq: int
+    student_number: str | None
+    full_name: str
+    final_team: int | None
+    feedback_weeks: list[int]
+    latest_feedback: WeeklyFeedbackOut | None
+    midterm: ExamSummary
+    final: ExamSummary
+
+
+class CourseProgress(BaseModel):
+    course_id: uuid.UUID
+    students: list[ProgressStudent]
+
+
+class EvaluatorScore(BaseModel):
+    evaluator: PersonOut
+    total: float
+    criteria: list[CriterionTotal]
+
+
+class ComparedStudent(BaseModel):
+    enrollment_id: uuid.UUID
+    cohort: str
+    group_number: int | None
+    student_number: str | None
+    full_name: str
+    scores: list[EvaluatorScore]
+    average: float | None
+    spread: float | None
+    flagged: bool
+
+
+class EvaluatorTendency(BaseModel):
+    evaluator: PersonOut
+    evaluated: int
+    mean_total: float
+    mean_difference: float | None
+    compared: int
+
+
+class EvaluatorComparison(BaseModel):
+    course_id: uuid.UUID
+    kind: ExamKindLit
+    threshold: float
+    students: list[ComparedStudent]
+    evaluators: list[EvaluatorTendency]

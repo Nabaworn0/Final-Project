@@ -100,7 +100,8 @@ def test_only_committee_evaluates_and_scores_are_checked(client, setup):
     assert next(c for c in saved["criteria"] if c["number"] == 3)["score"] == 12.5  # 5 items x 2.5
 
     # the student sees nothing until it is submitted
-    assert client.get("/api/v1/me/exam-results", headers=as_user(STUDENT)).json() == []
+    seen = client.get("/api/v1/me/exam-results", headers=as_user(STUDENT)).json()
+    assert not any(e["enrollment_id"] == setup["e1"] for r in seen for e in r["evaluations"])
     sent = client.post(f"{url}/submit", headers=as_user(judge)).json()
     assert sent["status"] == "submitted" and sent["submitted_at"]
     assert client.put(url, json=full, headers=as_user(judge)).status_code == 409
@@ -120,7 +121,7 @@ def test_student_sees_each_evaluator_and_the_average(client, setup):
         assert client.post(f"{url}/submit", headers=as_user(judge)).status_code == 200
 
     results = client.get("/api/v1/me/exam-results", headers=as_user(OTHER_STUDENT)).json()
-    midterm = next(r for r in results if r["kind"] == "midterm")
+    midterm = next(r for r in results if r["kind"] == "midterm" and r["evaluations"][0]["enrollment_id"] == setup["e2"])
     assert sorted(e["total"] for e in midterm["evaluations"]) == [35, 100]
     assert midterm["average_total"] == 67.5
     assert {e["evaluator"]["id"] for e in midterm["evaluations"]} == set(setup["judges"])

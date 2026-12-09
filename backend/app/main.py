@@ -4,7 +4,7 @@ from sqlalchemy import text
 
 from .config import settings
 from .db import engine
-from .routers import auth, courses, evaluations, lesson_plans, teaching_sessions, users
+from .routers import auth, courses, dashboard, evaluations, lesson_plans, teaching_sessions, users
 
 app = FastAPI(
     title="CED Teaching Assessment API",
@@ -18,7 +18,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-for module in (auth, users, courses, lesson_plans, teaching_sessions, evaluations):
+for module in (auth, users, courses, lesson_plans, teaching_sessions, evaluations, dashboard):
     app.include_router(module.router, prefix="/api/v1")
 
 

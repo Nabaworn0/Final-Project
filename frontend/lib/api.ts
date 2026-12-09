@@ -198,3 +198,23 @@ export type WeeklyStudent = {
 };
 export type MyWeeklyFeedback = { course: string; cohort: string; feedback: WeeklyFeedback[] };
 export const score = (n: number | null | undefined) => (n === null || n === undefined ? "–" : Number.isInteger(n) ? String(n) : n.toFixed(n * 10 % 1 === 0 ? 1 : 2));
+
+// --- dashboards (Part 5) ---
+export type ExamSummary = { submitted: number; committee: number; average_total: number | null; criteria: CriterionTotal[] };
+export type ProgressStudent = {
+  enrollment_id: string; cohort: string; group_number: number | null; group_instructor: string | null; seq: number;
+  student_number: string | null; full_name: string; final_team: number | null; feedback_weeks: number[];
+  latest_feedback: WeeklyFeedback | null; midterm: ExamSummary; final: ExamSummary;
+};
+export type CourseProgress = { course_id: string; students: ProgressStudent[] };
+export type EvaluatorScore = { evaluator: Person; total: number; criteria: CriterionTotal[] };
+export type ComparedStudent = {
+  enrollment_id: string; cohort: string; group_number: number | null; student_number: string | null; full_name: string;
+  scores: EvaluatorScore[]; average: number | null; spread: number | null; flagged: boolean;
+};
+export type EvaluatorTendency = { evaluator: Person; evaluated: number; mean_total: number; mean_difference: number | null; compared: number };
+export type EvaluatorComparison = {
+  course_id: string; kind: ExamKind; threshold: number; students: ComparedStudent[]; evaluators: EvaluatorTendency[];
+};
+/** Chart colours (validated for colour-blind separation): midterm blue, final orange. */
+export const EXAM_COLOR: Record<ExamKind, string> = { midterm: "#257de0", final: "#d4890a" };
