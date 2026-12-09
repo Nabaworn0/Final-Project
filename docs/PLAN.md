@@ -1,10 +1,11 @@
-# แผนพัฒนาระบบ (ฉบับสร้างใหม่)
+# แผนพัฒนาระบบและสถานะ
 
-อัปเดต 8 ธ.ค. 2569 · ยึดตาม Proposal และแบบประเมินความก้าวหน้า 25/50/75/100%
+อัปเดต 9 ธ.ค. 2569 · ยึดตาม Proposal และแบบประเมินความก้าวหน้า 25/50/75/100%
 
 > ระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน ภาควิชาคอมพิวเตอร์ศึกษา คณะครุศาสตร์อุตสาหกรรม มจพ.
 > ผู้พัฒนาระบบ: ณบวร ลิ้มวัฒนะ · ทำเล่ม: จิดาภา สุขาภิรมย์ · ที่ปรึกษา: ดร. สมคิด แซ่หลี
-> GitHub: https://github.com/Nabaworn0/Final-Project (ถามก่อน push ทุกครั้ง)
+
+สัญลักษณ์: ✅ เสร็จ · 🟡 บางส่วน · ⬜ ยังไม่ทำ
 
 ---
 
@@ -12,169 +13,124 @@
 
 | เรื่อง | ข้อสรุป |
 | --- | --- |
-| Stack | Next.js + TypeScript + Tailwind + shadcn/ui · FastAPI (Python) · PostgreSQL · Redis + Celery · WhisperX · LLM ผ่าน Ollama · YouTube IFrame Player API |
-| โครงสร้าง repo | `frontend/` (เขียนใหม่) + `backend/` + `docker-compose.yml` |
-| หน้าจอเดิม | เก็บที่ `reference/prototype-ui/` ไว้ดูหน้าตาเท่านั้น ไม่ build |
-| ไฟล์แผนการสอน | รับ DOCX และ PDF |
-| คลิป | ลิงก์ YouTube (public/unlisted) ดึงเสียงด้วย yt-dlp · ถ้าดึงไม่ได้ให้อัปโหลดไฟล์เสียงแทน |
-| Login | login ภายในก่อน → KMUTNB SSO (OAuth 2.0) เมื่อได้สิทธิ์ |
-| รูบริก | เก็บเป็นข้อมูลในฐานข้อมูล (ไม่ฝังในโค้ด) รอแบบประเมินจริงจากรายวิชา |
-| ผล AI | เป็นข้อมูลประกอบเท่านั้น อาจารย์เป็นผู้ยืนยันผลการประเมิน (ขอบเขต 1.4.2) |
-| ลำดับงาน | แกนการประเมิน + แดชบอร์ดก่อน แล้วค่อยต่อ AI |
-| Git | ทำงานบน branch แยก · commit บ่อย · push เมื่อผู้ใช้สั่ง |
+| ขอบเขต | ทำเฉพาะที่สัญญาไว้ใน Proposal และแบบประเมินความก้าวหน้า สิ่งที่เปลี่ยนจาก Proposal มีแค่โมเดล AI |
+| Stack | Next.js + TypeScript + Tailwind · FastAPI · PostgreSQL · Redis + Celery · Ollama · YouTube IFrame Player API |
+| ถอดเสียง | **OpenThai2.1 ASR Edge** แทน WhisperX (แม่นกว่า เร็วกว่า ~80 เท่า ใช้ RAM < 1 GB บน CPU) |
+| LLM | **Typhoon2.5-Qwen3-4B** ผ่าน Ollama (ติดป้ายขั้นได้ 10/11 ในชุดทดสอบ ดีที่สุดในรุ่น 4B ที่ลอง) |
+| คลิปซ้อมสอน | ลิงก์ YouTube หรืออัปโหลดไฟล์เสียง เป็นเครื่องมือฝึกของนักศึกษา เจ้าของเห็นคนเดียว ไม่ใช้ให้คะแนน |
+| ผล AI | เป็นข้อมูลประกอบเท่านั้น (ขอบเขต 1.4.2) |
+| แบบประเมิน | แบบสังเกตการณ์ของภาควิชา 12 ข้อ 65 ข้อย่อย 100 คะแนน ให้คะแนนรายข้อย่อย ใช้ทั้งกลางภาคและปลายภาค เก็บเป็นข้อมูลมีเวอร์ชัน |
+| รายสัปดาห์ | อาจารย์ประจำกลุ่มให้ Feedback อย่างเดียว ไม่มีคะแนน |
+| กลางภาค / ปลายภาค | กรรมการหลายคนที่ไม่ใช่อาจารย์ประจำกลุ่ม แต่ละคนให้คะแนนแยกกัน นักศึกษาเห็นรายกรรมการและค่าเฉลี่ยหลังกรรมการกดส่ง |
+| ปลายภาค | สอนเป็นคู่ นักศึกษาเลือกคู่เอง อาจารย์บันทึกหมายเลขคู่ ให้คะแนนรายคน |
+| ประเมินสอบ | ประเมินจากการสอนจริงในห้อง ไม่ใช้คลิปหรือผล AI |
+| บัญชีผู้ใช้ | นำเข้ารายชื่อ Excel แล้วสร้างบัญชีนักศึกษา (รหัสผ่านแรก = รหัส 13 หลัก บังคับเปลี่ยน) · SSO ต่อภายหลัง |
+| Dashboard | นักศึกษาเห็นคะแนนสอบ + Feedback · อาจารย์ทุกคนเห็นทุกกลุ่มในรายวิชา · เตือนเมื่อกรรมการให้คะแนนต่างกันตั้งแต่ 10 คะแนน |
+| ไม่ทำ | ระบบเช็กชื่อ, OCR, ตัวสกัดแผนด้วย LLM (อยู่นอกขอบเขต) |
+| Git | ทำงานบน branch แยก commit ทีละส่วนที่ทดสอบแล้ว push เมื่อเจ้าของสั่ง ห้าม commit รายชื่อนักศึกษาจริง |
 
-## 2. ผลการทดลองที่ใช้ตัดสินใจ
+## 2. ผลการทดลองที่ใช้ตัดสินใจ (`docs/results/`)
 
-- **Backend + PostgreSQL:** เทสต์ผ่าน 9/9 (`docs/results/backend-pytest-2026-12-08.txt`)
-- **WhisperX ภาษาไทย** (`docs/results/whisperx-thai-2026-12-08.md`): medium แม่นกว่า small ชัดเจน
-  RTF ≈ 2.2 บน CPU โน้ตบุ๊ก (คลิป 50 นาที ≈ 2 ชม.) → ต้องประมวลผลเบื้องหลังด้วย Celery และใช้เครื่องที่มี GPU ตอนใช้งานจริง
-  บนเครื่อง RAM 8 GB ต้องใช้ `batch_size = 1`
-- **LLM (ยังไม่ทดลอง):** แนะนำ Qwen2.5 7B Instruct หรือ Typhoon 2 (4-bit) ผ่าน Ollama · โน้ตบุ๊กใช้รุ่น 3B ทดสอบ
-  เหตุผล: ข้อมูลนักศึกษาไม่ออกนอกเครื่อง, ไม่มีค่าใช้จ่าย, ตรง Proposal
+| ไฟล์ | สรุป |
+| --- | --- |
+| `whisperx-thai-2026-12-08.md` | WhisperX medium บน CPU ช้า (RTF ≈ 2.2: คลิป 50 นาทีใช้ ~2 ชม.) |
+| `openthai-edge-thai-2026-12-08.md` | OpenThai2.1 ASR Edge RTF 0.028 แม่นกว่า WhisperX medium → ใช้เป็นตัวหลัก |
+| `llm-miap-compare-2026-12-08.md` | qwen2.5:3b, qwen3:4b, typhoon2.1-gemma3-4b: มีแค่ qwen3:4b ที่ใช้ได้ |
+| `llm-thai-4b-compare-2026-12-08.md` | Typhoon2.5-Qwen3-4B 10/11, qwen3:4b 8/11, Chinda 5/11 → ใช้ Typhoon2.5 |
+| `backend-pytest-2026-12-08.txt` | ผล pytest รอบแรก (ปัจจุบัน 42 tests ผ่าน) |
+
+ทดสอบกับคลิปจริงยาว 29.5 นาที: ถอดเสียง 1.5 นาที + ติดป้ายขั้น 21.5 นาที + ทบทวนรายขั้น 19 นาที รวม ~42 นาทีบน CPU โน้ตบุ๊ก
 
 ## 3. สถาปัตยกรรม
 
 ```
-[เบราว์เซอร์]──Next.js (frontend, :3000)──REST /api/v1──FastAPI (backend, :8000)──PostgreSQL
-                     │                                         │
-          YouTube IFrame Player                    Celery worker ◄── Redis (คิวงาน)
-                                                     ├─ yt-dlp → ไฟล์เสียง
-                                                     ├─ WhisperX → ข้อความ + เวลา
-                                                     └─ Ollama (LLM) → ผลเทียบแผน vs คำพูด
+เบราว์เซอร์ ── Next.js (:3000) ── REST /api/v1 ── FastAPI (:8000) ── PostgreSQL 17
+                   │                                  │
+        YouTube IFrame Player              Celery worker ◄── Redis
+                                             ├─ yt-dlp → ไฟล์เสียง (หรือไฟล์ที่อัปโหลด)
+                                             ├─ OpenThai2.1 ASR Edge → ข้อความ + เวลา
+                                             └─ Ollama Typhoon2.5-Qwen3-4B → ป้ายขั้นรายช่วง + ผลเทียบแผนรายขั้น
 ```
 
-### โครงสร้างโฟลเดอร์เป้าหมาย
+งานวิเคราะห์ที่ถูกส่งซ้ำ (worker ล่ม) ใช้ผลถอดเสียงเดิม ไม่ถอดใหม่ · ขั้นที่ยาวเกิน context ถูกแบ่งเป็นท่อน (≤ 4,000 ตัวอักษร) แล้วรวมผล
 
-```
-backend/
-  app/
-    routers/      auth, users, courses, lesson_plans, sessions, rubrics, evaluations, analysis, dashboard
-    services/     extraction, miap_mapping, storage, youtube, transcription, llm_compare
-    tasks/        งาน Celery (ดึงเสียง, ถอดเสียง, วิเคราะห์)
-    models.py  schemas.py  auth.py  config.py  db.py  main.py
-  alembic/versions/
-  tests/
-frontend/
-  app/            (login), student/*, instructor/*
-  components/ui/  shadcn/ui
-  components/     ส่วนที่ใช้ร่วม เช่น app-shell, video-timeline, rubric-form
-  lib/api.ts      ตัวเรียก FastAPI (ชนิดข้อมูลสร้างจาก OpenAPI)
-docs/  experiments/  reference/prototype-ui/
-docker-compose.yml   db, redis, api, worker, (ollama), frontend
-```
-
-## 4. ฐานข้อมูล (PostgreSQL)
+## 4. ฐานข้อมูล (migration 0001–0008)
 
 | ตาราง | หน้าที่ | สถานะ |
 | --- | --- | --- |
-| `users` | ผู้ใช้ + บทบาท (student / instructor / admin), รองรับ SSO | ✅ มีแล้ว |
-| `lesson_plans`, `lesson_plan_versions` | แผนการสอน + ทุกเวอร์ชัน + JSON แบบ MIAP | ✅ มีแล้ว |
-| `courses`, `course_members` | รายวิชา ภาคเรียน และสมาชิก | ⬜ |
-| `teaching_sessions` | การฝึกสอนแต่ละครั้ง: นักศึกษา, แผน (เวอร์ชัน), ลิงก์ YouTube, ประเภท weekly/midterm/final, สัปดาห์ | ⬜ |
-| `rubrics`, `rubric_criteria`, `rubric_levels` | เกณฑ์รูบริกเป็นข้อมูล มีเวอร์ชัน | ⬜ |
-| `evaluations`, `evaluation_scores` | ผลประเมิน 1 แถวต่อ (ครั้งฝึกสอน × ผู้ประเมิน) + คะแนนรายเกณฑ์ + ข้อเสนอแนะ → รองรับหลายผู้ประเมิน (1.3.3) | ⬜ |
-| `analysis_jobs` | สถานะงานเบื้องหลัง (queued/running/done/failed) + ความคืบหน้า % | ⬜ |
-| `transcripts` | ข้อความถอดเสียงรายช่วง พร้อมเวลาเริ่ม/จบ | ⬜ |
-| `alignment_results` | ผลเทียบแต่ละขั้น MIAP กับช่วงเวลาในคลิป + เหตุผลจาก LLM | ⬜ |
+| `users`, `auth_sessions` | ผู้ใช้ 3 บทบาท, session (เก็บ hash ของ token) | ✅ |
+| `courses`, `cohorts`, `student_groups`, `enrollments` | รายวิชา ชั้นเรียน กลุ่ม อาจารย์ประจำกลุ่ม นักศึกษา และคู่ปลายภาค | ✅ |
+| `lesson_plans`, `lesson_plan_versions` | แผนการสอนทุกเวอร์ชัน + JSON M-I-A-P | ✅ |
+| `teaching_sessions`, `analysis_jobs`, `transcripts`, `alignment_results` | คลิปซ้อมสอน งานวิเคราะห์ ผลถอดเสียง ผลเทียบแผน | ✅ |
+| `rubrics`, `rubric_criteria`, `rubric_items` | แบบประเมินของภาควิชา (มีเวอร์ชัน) | ✅ |
+| `exam_committees`, `evaluations`, `evaluation_scores` | กรรมการสอบ ผลประเมินรายกรรมการ คะแนนรายข้อย่อย | ✅ |
+| `weekly_feedback` | Feedback รายสัปดาห์ | ✅ |
 
-## 5. API (prefix `/api/v1`)
+รายละเอียดคอลัมน์และความสัมพันธ์: [`docs/database/er-diagram.md`](database/er-diagram.md) (รูป PNG/SVG ยังเป็นรุ่นเก่า ต้องสร้างใหม่ก่อนใส่เล่ม)
 
-| กลุ่ม | Endpoint หลัก | สถานะ |
+## 5. API (prefix `/api/v1`, เอกสารเต็มที่ `/docs`)
+
+| กลุ่ม | ตัวอย่าง endpoint | สถานะ |
 | --- | --- | --- |
-| health | `GET /health` | ✅ |
-| auth | `POST /auth/login`, `POST /auth/logout`, `GET /auth/me` (+ SSO callback ภายหลัง) | ⬜ |
-| lesson plans | `POST /lesson-plans`, `POST /lesson-plans/{id}/versions`, `GET /lesson-plans`, `GET /lesson-plans/{id}`, `.../versions/{n}/text`, `.../versions/{n}/file` | ✅ |
-| courses | `GET/POST /courses`, `GET /courses/{id}/members`, นำเข้ารายชื่อจาก Excel | ⬜ |
-| teaching sessions | `POST /sessions` (ลิงก์ YouTube + แผน), `GET /sessions`, `GET /sessions/{id}` | ⬜ |
-| rubrics | `GET /rubrics`, `POST /rubrics` (อาจารย์/แอดมิน) | ⬜ |
-| evaluations | `POST /sessions/{id}/evaluations`, `PUT /evaluations/{id}`, `POST /evaluations/{id}/confirm` | ⬜ |
-| analysis | `POST /sessions/{id}/analysis`, `GET /analysis-jobs/{id}` (สถานะ real-time ผ่าน SSE), `GET /sessions/{id}/transcript`, `GET /sessions/{id}/alignment` | ⬜ |
-| dashboard | `GET /students/{id}/progress`, `GET /courses/{id}/evaluator-comparison` | ⬜ |
+| auth | `POST /auth/login`, `/logout`, `GET /auth/me`, `POST /auth/change-password` | ✅ |
+| users | `POST /users/instructors`, `PATCH /users/{id}`, `POST /users/{id}/reset-password` | ✅ |
+| courses | `GET/POST /courses`, `POST /courses/{id}/import` (Excel), กลุ่มและการย้ายกลุ่ม | ✅ |
+| lesson plans | อัปโหลด, เวอร์ชัน, ไฟล์, ข้อความ, แก้โครงสร้าง M-I-A-P | ✅ |
+| teaching sessions | สร้างจาก YouTube/ไฟล์เสียง, สั่งวิเคราะห์, transcript, analysis, เล่นเสียง | ✅ |
+| evaluations | แบบประเมิน, กรรมการ, คู่ปลายภาค, ร่าง/ส่ง/ดึงกลับ, ผลของนักศึกษา, Feedback รายสัปดาห์ | ✅ |
+| dashboard | `GET /courses/{id}/progress`, `GET /courses/{id}/evaluator-comparison/{kind}` | ✅ |
+| SSO | KMUTNB OAuth 2.0 callback | ⬜ |
 
-## 6. หน้าจอ frontend (เขียนใหม่)
+## 6. หน้าจอ
 
-| บทบาท | หน้า | ขอบเขต |
-| --- | --- | --- |
-| ทุกคน | เข้าสู่ระบบ | 1.5.4 |
-| นักศึกษา | แดชบอร์ดพัฒนาการ (กราฟคะแนนตามเวลา) | 1.2.4 |
-| นักศึกษา | แผนการสอน: รายการ / อัปโหลด DOCX-PDF / ดู JSON MIAP | 1.2.1, 1.2.5 |
-| นักศึกษา | การฝึกสอน: เพิ่มลิงก์ YouTube + เลือกแผน / รายการ | 1.2.1 |
-| นักศึกษา | ผลวิเคราะห์: วิดีโอ + แถบไทม์ไลน์สี MIAP ซิงค์เวลา + ข้อความถอดเสียง | 1.2.2 |
-| นักศึกษา | ผลประเมิน: คะแนนรายเกณฑ์ + ข้อเสนอแนะ ย้อนหลัง | 1.2.3 |
-| อาจารย์ | รายชื่อนักศึกษา / รายวิชา / นำเข้า Excel | 1.3.1 |
-| อาจารย์ | ประเมินตามรูบริก: รายสัปดาห์ / กลางภาค / ปลายภาค (ดูวิดีโอและผล AI ข้างกัน) | 1.3.2–1.3.4 |
-| อาจารย์ | แดชบอร์ดพัฒนาการนักศึกษา | 1.3.5 |
-| อาจารย์ | เปรียบเทียบคะแนนระหว่างผู้ประเมิน | 1.3.6 |
-
-หน้าตา ข้อความภาษาไทย และโทนสี อ้างอิงจาก `reference/prototype-ui/`
+| บทบาท | หน้า | ขอบเขต | สถานะ |
+| --- | --- | --- | --- |
+| ทุกคน | เข้าสู่ระบบ, เปลี่ยนรหัสผ่าน | 1.5.4 | ✅ |
+| นักศึกษา | Dashboard พัฒนาการ | 1.2.4 | ✅ |
+| นักศึกษา | แผนการสอน: รายการ / อัปโหลด / ดูและแก้ JSON M-I-A-P | 1.2.1, 1.2.5 | ✅ |
+| นักศึกษา | ซ้อมสอนกับ AI: เพิ่มลิงก์ YouTube หรือไฟล์เสียง + เลือกแผน | 1.2.1 | ✅ |
+| นักศึกษา | ผลวิเคราะห์: วิดีโอ + ไทม์ไลน์ M-I-A-P ซิงค์เวลา + ข้อความถอดเสียง | 1.2.2 | ✅ |
+| นักศึกษา | ผลการประเมิน: รายกรรมการ + ค่าเฉลี่ย + Feedback | 1.2.3 | ✅ |
+| อาจารย์ | ห้องเรียน / กลุ่ม / นำเข้า Excel / แผนการสอนนักศึกษา | 1.3.1 | ✅ |
+| อาจารย์ | ซ้อมสอนรายสัปดาห์ / สอบกลางภาค / สอบปลายภาค | 1.3.2–1.3.4 | ✅ |
+| อาจารย์ | พัฒนาการและ Feedback | 1.3.5 | ✅ |
+| อาจารย์ | เปรียบเทียบคะแนนระหว่างกรรมการ | 1.3.6 | ✅ |
+| ผู้ดูแล | รายวิชา, อาจารย์, นักศึกษา, ภาพรวม | – | ✅ |
+| ผู้ดูแล | เกณฑ์รูบริก, ตั้งค่า AI | – | ⬜ |
 
 ## 7. แผนงานตามรอบรายงาน
 
-### รอบ 25% — ส่ง 14 ธ.ค. 2569
-
-| หัวข้อในแบบประเมิน | งาน | สถานะ |
+| รอบ | งาน | สถานะ |
 | --- | --- | --- |
-| ศึกษาเทคโนโลยี | เอกสารสรุป Next.js, FastAPI, PostgreSQL, Redis, Celery, Ollama | ⬜ |
-| วิเคราะห์กระบวนการวัดผล | คุยอาจารย์ + ขอแบบประเมินจริง | ⬜ (ผู้ใช้) |
-| ความต้องการ / ฟังก์ชัน / Use Case | เอกสารแผน (Claude Doc) + ข้อ 6 ด้านบน | ✅ |
-| ออกแบบหน้าจอ | ภาพจากต้นแบบ + **mockup หน้าผลวิเคราะห์ + ไทม์ไลน์วิดีโอ** | 🟡 |
-| RBAC | เอกสารแผน + ใช้จริงใน API แผนการสอน | ✅ |
-| MIAP + รูบริก | โครง MIAP ✅ · รูบริกรอเกณฑ์จริง | 🟡 |
-| RESTful API | ข้อ 5 + Swagger `/docs` (จับภาพหน้าจอ) | ✅ |
-| รับ DOCX/PDF + JSON | โค้ด + schema | ✅ |
-| ออกแบบการเทียบด้วย LLM | **prompt + JSON schema ผลลัพธ์** | ⬜ |
-| แสดงผลเชื่อมเวลาวิดีโอ | mockup (รวมกับหน้าผลวิเคราะห์) | ⬜ |
-| FastAPI + PostgreSQL | เขียนและทดสอบแล้ว | ✅ |
-| ทดสอบ API / DB / WhisperX | ผลใน `docs/results/` | ✅ |
-| บทที่ 1–2 | จิดาภา | ❓ |
-
-### รอบ 50% — ประมาณ 3 ม.ค. 2570
-
-1. **frontend ใหม่:** สร้าง Next.js + shadcn/ui, app shell สองบทบาท, หน้า login, ตัวเรียก API
-2. **Auth + RBAC:** login ภายในแบบ session cookie (ใน FastAPI) → เชื่อม KMUTNB SSO (OAuth 2.0) ถ้าได้สิทธิ์
-3. **แผนการสอน:** หน้าจอรายการ / อัปโหลด / ดูผลสกัด เชื่อม API ที่มีอยู่
-4. **ระบบประเมิน:** ตาราง rubrics/evaluations, API, ฟอร์มประเมิน weekly / midterm / final, หลายผู้ประเมิน
-5. **ประมวลผลเบื้องหลัง:** Celery worker ใน docker-compose, งานดึงเสียง → WhisperX → บันทึก transcript, สถานะ real-time (SSE)
-6. **LLM:** Ollama ใน docker-compose, เทียบ JSON แผนกับ transcript → `alignment_results`
-7. **หน้าผลวิเคราะห์:** YouTube IFrame + ไทม์ไลน์สี MIAP ซิงค์เวลา
-8. **ทดสอบ:** ถอดเสียง, การวิเคราะห์, frontend↔backend, บันทึกคะแนนรูบริก · บทที่ 3
-
-### รอบ 75% — ประมาณ 24 ม.ค. 2570
-
-แดชบอร์ดพัฒนาการ (นักศึกษา/อาจารย์), เปรียบเทียบผู้ประเมิน, เชื่อมทุกส่วน, deploy บนเครื่องแม่ข่ายของภาค, ทดสอบรวม + SSO + สิทธิ์ · บทที่ 4
-
-### รอบ 100% — มี.ค. 2570
-
-ทดลองใช้ (นักศึกษา 30 คน, อาจารย์ 3 คน — ก.พ. 2570), ประเมินคุณภาพโดยผู้เชี่ยวชาญ, ความพึงพอใจ, วิเคราะห์สถิติ, ปรับปรุง, คู่มือ · บทที่ 5
+| 25% (14 ธ.ค. 2569) | ศึกษาเทคโนโลยี, ความต้องการ/Use Case, ออกแบบหน้าจอ, RBAC, API, รับ DOCX/PDF + JSON, ทดลองถอดเสียงและ LLM | ✅ (บทที่ 1–2 โดยจิดาภา) |
+| 50% (~3 ม.ค. 2570) | frontend ใหม่, Auth + RBAC, แผนการสอน, ระบบประเมิน, งานเบื้องหลัง, LLM, หน้าผลวิเคราะห์ + ไทม์ไลน์ | ✅ |
+| 75% (~24 ม.ค. 2570) | Dashboard, เปรียบเทียบกรรมการ ✅ · หน้าผู้ดูแลที่เหลือ ⬜ · SSO ⬜ · deploy ⬜ · ทดสอบรวม ⬜ · บทที่ 4 | 🟡 |
+| 100% (มี.ค. 2570) | ทดลองใช้ (นักศึกษา 30 คน, อาจารย์ 3 คน: ก.พ. 2570), ประเมินคุณภาพ, ความพึงพอใจ, สถิติ, คู่มือ · บทที่ 5 | ⬜ |
 
 ## 8. สภาพแวดล้อมการพัฒนา
 
-- โน้ตบุ๊ก: Ryzen 5 5500U, RAM 8 GB, ไม่มี GPU NVIDIA, Windows 11 Home
-- **ทุกอย่างฝั่ง Python รันใน Docker** เพราะ Smart App Control บล็อก DLL ที่ไม่มีลายเซ็น (SQLAlchemy, psycopg, ffmpeg) — ไม่แนะนำให้ปิด
-- Docker ใช้ได้แล้ว (แก้โดยเปิด Virtual Machine Platform + รีสตาร์ทจนไม่มีงานติดตั้งค้าง)
-- Docker ได้ RAM ~3.5 GB: งาน WhisperX medium ต้องหยุด api/db ชั่วคราว
-- งาน AI จริง (WhisperX large, LLM 7B) ควรใช้เครื่องของภาคที่มี GPU
+- โน้ตบุ๊ก Ryzen 5 5500U, RAM 8 GB, ไม่มี GPU NVIDIA, Windows 11
+- ทุกอย่างฝั่ง Python รันใน Docker (Smart App Control บล็อก DLL ที่ไม่มีลายเซ็นบนเครื่อง)
+- Docker ต้องได้ RAM ≥ 5 GB (`.wslconfig`) เพื่อรัน LLM 4B
+- `LLAMA_ARG_CACHE_RAM=0` ใน Ollama เพื่อไม่ให้ prompt cache กิน RAM จนเครื่องเสมือนล่ม
 
 ## 9. ความเสี่ยง
 
 | ความเสี่ยง | ทางรับมือ |
 | --- | --- |
-| ยังไม่ได้แบบประเมินจริง | รูบริกเป็นข้อมูล เปลี่ยนได้โดยไม่แก้โค้ด |
-| ยังไม่ได้สิทธิ์ KMUTNB SSO | login ภายในก่อน ออกแบบให้เสียบ SSO ได้ |
-| ถอดเสียงไทยยังไม่แม่น / คำซ้ำวน | ลองโมเดลไทย (biodatlab), ตั้งค่าลดการวน, วัด WER/CER, ผล AI เป็นแค่ข้อมูลประกอบ |
-| เครื่องช้า / RAM ไม่พอ | งานเบื้องหลัง + เครื่องของภาค / Colab |
-| YouTube บล็อกการดึงเสียง | ให้อัปโหลดไฟล์เสียงแทน |
-| ทำคนเดียว เวลาจำกัด | ทำแกนประเมิน + แดชบอร์ดก่อน AI |
+| ยังไม่ได้สิทธิ์ KMUTNB SSO | ใช้ login ภายใน ออกแบบให้เสียบ SSO ได้ |
+| วิเคราะห์คลิปยาวบน CPU ช้า (~42 นาทีต่อคลิป 30 นาที) | ทำเป็นงานเบื้องหลัง, ใช้เครื่องของภาคที่มี GPU ตอนใช้งานจริง |
+| YouTube บล็อกการดึงเสียง | อัปโหลดไฟล์เสียงแทน |
+| ผล AI ผิด | เป็นข้อมูลประกอบการฝึกเท่านั้น ไม่ใช้ให้คะแนน |
+| ทำคนเดียว เวลาจำกัด | ทำทีละส่วน ทดสอบและ commit ทุกส่วน |
 
-## 10. ยังรอจากผู้ใช้
+## 10. ยังรอ
 
-- แบบประเมิน (รูบริก) จริงของรายวิชา
-- วันส่งรายงาน 50% / 75% ที่แน่นอน
 - สิทธิ์ KMUTNB SSO
-- สเปกเครื่องของภาค (มี GPU หรือไม่)
-- สถานะบทที่ 1–2 จากจิดาภา
+- เครื่องเซิร์ฟเวอร์ของภาค (มี GPU หรือไม่) สำหรับ deploy
+- วันส่งรายงาน 50% / 75% ที่แน่นอน
 
 ## 11. อ้างอิง
 
-- เอกสารแผนฉบับเต็ม (Use Case, RBAC, JSON schema, ฐานข้อมูล, API, ไปป์ไลน์ AI): https://claude.ai/artifact/9ftjcgD4FnfXk93eqxTW2P
-- ผลทดลอง: `docs/results/`
+- เอกสารแผนฉบับเต็ม (Use Case, RBAC, JSON schema): https://claude.ai/artifact/9ftjcgD4FnfXk93eqxTW2P
+- ผลทดลอง: `docs/results/` · ER Diagram: `docs/database/`
