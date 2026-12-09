@@ -401,3 +401,14 @@ class WeeklyFeedback(Base):
 
     enrollment: Mapped[Enrollment] = relationship()
     instructor: Mapped[User] = relationship()
+
+
+class AppSetting(Base):
+    """Settings an admin changes at run time (AI settings page). Missing keys fall back to config.py."""
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(50), primary_key=True)
+    value: Mapped[dict | int | str] = mapped_column(JSONB)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))

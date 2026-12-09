@@ -36,6 +36,8 @@
 
 ### ผู้ดูแลระบบ
 - จัดการรายวิชา บัญชีอาจารย์ และบัญชีนักศึกษา (รีเซ็ตรหัสผ่าน, ระงับบัญชี) และดูภาพรวมระบบ
+- **เกณฑ์รูบริก**: ดูแบบประเมินทุกรุ่น คัดลอกเป็นรุ่นใหม่แล้วแก้ (ชื่อข้อ, คะแนนเต็ม, เพิ่ม/ลบข้อย่อย, รวมต้องเป็น 100) แล้วเปิดใช้ การประเมินที่เริ่มไปแล้วยังใช้รุ่นเดิม
+- **ตั้งค่า AI**: สถานะ Ollama, worker และคิวงานวิเคราะห์ เลือกโมเดล LLM จากที่ติดตั้ง และกำหนดความยาวคลิปสูงสุด
 
 ### ความปลอดภัย
 - เข้าสู่ระบบด้วย session cookie เก็บเฉพาะ hash ของ token และรหัสผ่านแบบ PBKDF2
@@ -75,10 +77,10 @@
 ```
 backend/
   app/
-    routers/       auth, users, courses, lesson_plans, teaching_sessions, evaluations, dashboard
-    services/      extraction, miap_mapping, roster_import, youtube, asr, llm, pipeline, storage
+    routers/       auth, users, courses, lesson_plans, teaching_sessions, evaluations, dashboard, admin
+    services/      extraction, miap_mapping, roster_import, youtube, asr, llm, pipeline, storage, runtime_settings
     models.py  schemas.py  rubric_data.py  worker.py  main.py
-  alembic/versions/  migration 0001–0008
+  alembic/versions/  migration 0001–0009
   scripts/seed_dev.py  บัญชีทดสอบสำหรับเครื่องพัฒนา
   tests/             pytest
 frontend/
@@ -152,7 +154,7 @@ npx --prefix frontend tsc --noEmit -p frontend   # TypeScript
 | 3 | ซ้อมสอนกับ AI: YouTube/ไฟล์เสียง, ถอดเสียง, LLM เทียบแผน, ไทม์ไลน์ซิงค์วิดีโอ, รองรับคลิป 30 นาทีขึ้นไป | ✅ |
 | 4 | การประเมิน: Feedback รายสัปดาห์, สอบกลางภาค/ปลายภาค (คู่), กรรมการหลายคน, หน้าผลของนักศึกษา | ✅ |
 | 5 | Dashboard นักศึกษา/อาจารย์, เปรียบเทียบคะแนนระหว่างกรรมการ | ✅ |
-| 6 | หน้าผู้ดูแล: เกณฑ์รูบริก, ตั้งค่า AI | ⬜ |
+| 6 | หน้าผู้ดูแล: เกณฑ์รูบริก (รุ่นใหม่ + เปิดใช้), ตั้งค่า AI (สถานะ, โมเดล, ความยาวคลิป) | ✅ |
 | 7 | KMUTNB SSO (รอสิทธิ์จากมหาวิทยาลัย) | ⬜ |
 | 8 | Deploy ขึ้นเซิร์ฟเวอร์ของภาควิชา | ⬜ |
 | 9 | ทดลองใช้จริง (นักศึกษา 30 คน, อาจารย์ 3 คน: ก.พ. 2570) และประเมินผล | ⬜ |

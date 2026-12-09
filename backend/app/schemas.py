@@ -376,6 +376,7 @@ class CriterionTotal(BaseModel):
 
 class EvaluationOut(BaseModel):
     id: uuid.UUID | None
+    rubric_id: uuid.UUID
     kind: ExamKindLit
     enrollment_id: uuid.UUID
     student: PersonOut
@@ -468,6 +469,7 @@ class ProgressStudent(BaseModel):
 
 class CourseProgress(BaseModel):
     course_id: uuid.UUID
+    rubric_id: uuid.UUID
     students: list[ProgressStudent]
 
 
@@ -499,7 +501,67 @@ class EvaluatorTendency(BaseModel):
 
 class EvaluatorComparison(BaseModel):
     course_id: uuid.UUID
+    rubric_id: uuid.UUID
     kind: ExamKindLit
     threshold: float
     students: list[ComparedStudent]
     evaluators: list[EvaluatorTendency]
+
+
+# --- admin: rubric versions and AI settings (Part 6) ---------------------------------------------
+
+
+class RubricSummary(BaseModel):
+    id: uuid.UUID
+    name: str
+    version: int
+    is_active: bool
+    created_at: datetime
+    criteria_count: int
+    item_count: int
+    total: float
+    evaluation_count: int
+
+
+class RubricItemIn(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    max_score: float = Field(gt=0, le=50)
+
+
+class RubricCriterionIn(BaseModel):
+    section: str = Field(min_length=1, max_length=80)
+    form: str = Field(default="", max_length=4)
+    title: str = Field(min_length=1, max_length=300)
+    items: list[RubricItemIn] = Field(min_length=1, max_length=30)
+
+
+class RubricIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    criteria: list[RubricCriterionIn] = Field(min_length=1, max_length=30)
+
+
+class OllamaModel(BaseModel):
+    name: str
+    size_gb: float
+
+
+class JobFailure(BaseModel):
+    finished_at: datetime | None
+    error: str | None
+
+
+class AiSettings(BaseModel):
+    llm_model: str = Field(min_length=1, max_length=200)
+    max_video_minutes: int = Field(ge=10, le=180)
+
+
+class AiStatus(BaseModel):
+    ollama_ok: bool
+    ollama_error: str | None
+    models: list[OllamaModel]
+    worker_ok: bool
+    jobs: dict[str, int]
+    recent_failures: list[JobFailure]
+    settings: AiSettings
+    defaults: AiSettings
+    asr_engine: str

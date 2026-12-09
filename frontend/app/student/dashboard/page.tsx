@@ -5,24 +5,25 @@ import { useEffect, useState } from "react";
 import { CriteriaChart } from "@/components/criteria-chart";
 import { useUser } from "@/components/session";
 import {
-  api, EXAM_COLOR, EXAM_LABEL, score, thaiDate, type ExamResult, type MyWeeklyFeedback, type Rubric,
+  api, EXAM_COLOR, EXAM_LABEL, loadRubrics, score, thaiDate, type ExamResult, type MyWeeklyFeedback, type Rubric,
 } from "@/lib/api";
 
 export default function StudentDashboard() {
   const user = useUser();
   const [results, setResults] = useState<ExamResult[] | null>(null);
   const [weekly, setWeekly] = useState<MyWeeklyFeedback[] | null>(null);
-  const [rubric, setRubric] = useState<Rubric | null>(null);
+  const [rubrics, setRubrics] = useState<Record<string, Rubric> | null>(null);
+  const [active, setActive] = useState<Rubric | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     Promise.all([api<ExamResult[]>("/me/exam-results"), api<MyWeeklyFeedback[]>("/me/weekly-feedback"), api<Rubric>("/rubrics/active")])
-      .then(([r, w, rb]) => { setResults(r); setWeekly(w); setRubric(rb); })
+      .then(async ([r, w, rb]) => { setRubrics(await loadRubrics(r.map((x) => x.evaluations[0].rubric_id))); setResults(r); setWeekly(w); setActive(rb); })
       .catch((e) => setError(e.message));
   }, []);
 
   if (error) return <div className="login-error" role="alert">{error}</div>;
-  if (!results || !weekly || !rubric) return <p className="muted">กำลังโหลด…</p>;
+  if (!results || !weekly || !rubrics || !active) return <p className="muted">กำลังโหลด…</p>;
 
   return (
     <div className="course-workspace dashboard-page">
@@ -40,6 +41,9 @@ export default function StudentDashboard() {
         const exams = results.filter((r) => r.course === course.course && r.cohort === course.cohort);
         const mid = exams.find((r) => r.kind === "midterm");
         const fin = exams.find((r) => r.kind === "final");
+        // the chart follows the latest exam's form; an exam scored on another version shows totals only
+        const rubric = rubrics[(fin ?? mid)?.evaluations[0].rubric_id ?? ""] ?? active;
+        const on = (r?: ExamResult) => (r && r.evaluations[0].rubric_id === rubric.id ? r : undefined);
         const change = mid?.average_total != null && fin?.average_total != null ? fin.average_total - mid.average_total : null;
         const weeks = [...new Set(course.feedback.map((f) => f.week))].sort((a, b) => a - b);
         return (
@@ -57,8 +61,8 @@ export default function StudentDashboard() {
                 caption="คะแนนรายจุดประเมิน (ร้อยละของคะแนนเต็มแต่ละข้อ)"
                 criteria={rubric.criteria}
                 series={[
-                  { key: "midterm", label: EXAM_LABEL.midterm, color: EXAM_COLOR.midterm, values: rubric.criteria.map((_, i) => mid?.average_criteria[i]?.score ?? null) },
-                  { key: "final", label: EXAM_LABEL.final, color: EXAM_COLOR.final, values: rubric.criteria.map((_, i) => fin?.average_criteria[i]?.score ?? null) },
+                  { key: "midterm", label: EXAM_LABEL.midterm, color: EXAM_COLOR.midterm, values: rubric.criteria.map((_, i) => on(mid)?.average_criteria[i]?.score ?? null) },
+                  { key: "final", label: EXAM_LABEL.final, color: EXAM_COLOR.final, values: rubric.criteria.map((_, i) => on(fin)?.average_criteria[i]?.score ?? null) },
                 ]}
               />
               {mid && <Focus label="ควรพัฒนา" items={weakest(rubric, (fin ?? mid).average_criteria)} />}

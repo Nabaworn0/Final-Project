@@ -26,11 +26,12 @@ function Comparison() {
   const kind: ExamKind = params.get("kind") === "final" ? "final" : "midterm";
 
   useEffect(() => {
-    Promise.all([api<CourseSummary[]>("/courses"), api<Rubric>("/rubrics/active")])
-      .then(([c, r]) => { setCourses(c); setRubric(r); }).catch((e) => setError(e.message));
+    api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message));
   }, []);
   useEffect(() => {
-    if (courseId) api<EvaluatorComparison>(`/courses/${courseId}/evaluator-comparison/${kind}`).then(setData).catch((e) => setError(e.message));
+    if (courseId) api<EvaluatorComparison>(`/courses/${courseId}/evaluator-comparison/${kind}`)
+      .then(async (d) => { setRubric(await api<Rubric>(`/rubrics/${d.rubric_id}`)); setData(d); })
+      .catch((e) => setError(e.message));
   }, [courseId, kind]);
 
   const go = (next: { course?: string; kind?: ExamKind }) => {

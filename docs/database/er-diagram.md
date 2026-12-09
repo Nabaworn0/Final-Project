@@ -1,6 +1,6 @@
 # ER Diagram — ฐานข้อมูลระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน
 
-สถานะ ณ 2026-12-09 (Alembic migration 0001–0008) · PostgreSQL 17
+สถานะ ณ 2026-12-09 (Alembic migration 0001–0009) · PostgreSQL 17
 Part 4 เพิ่มตารางการประเมิน: Feedback รายสัปดาห์ · กรรมการสอบ · ผลประเมินกลางภาค/ปลายภาคตามแบบประเมินของภาควิชา (12 ข้อ 65 ข้อย่อย 100 คะแนน)
 
 รูปสำหรับใส่เล่ม (ยังเป็นรุ่น 0005 ยังไม่มีตาราง Part 3–4 ต้องสร้างใหม่): [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
@@ -103,6 +103,12 @@ erDiagram
         uuid item_id PK,FK
         numeric score "ทีละ 0.5"
     }
+    app_settings {
+        varchar key PK "llm_model, max_video_minutes"
+        jsonb value
+        timestamptz updated_at
+        uuid updated_by FK
+    }
     weekly_feedback {
         uuid id PK
         uuid enrollment_id FK
@@ -203,6 +209,7 @@ erDiagram
     rubric_items ||--o{ evaluation_scores : "ให้คะแนน"
     enrollments ||--o{ weekly_feedback : "ได้รับ Feedback"
     users ||--o{ weekly_feedback : "เขียน Feedback"
+    users |o--o{ app_settings : "แก้ค่าล่าสุด"
 ```
 
 ## คำอธิบายตาราง
@@ -224,6 +231,7 @@ erDiagram
 | `rubrics`, `rubric_criteria`, `rubric_items` | แบบประเมินการสอนของภาควิชาเก็บเป็นข้อมูล มีเวอร์ชัน (v1: 12 ข้อ 65 ข้อย่อย รวม 100) | ใช้ชุดเดียวกันทั้งกลางภาคและปลายภาค |
 | `exam_committees` | กรรมการสอบของแต่ละกลุ่ม แยกกลางภาค/ปลายภาค | ห้ามเป็นอาจารย์ประจำกลุ่มนั้น |
 | `evaluations`, `evaluation_scores` | ผลประเมิน 1 แถวต่อ (ครั้งสอบ × นักศึกษา × กรรมการ) + คะแนนรายข้อย่อย + ความคิดเห็น | นักศึกษาเห็นเมื่อกรรมการกดส่ง (`submitted`) · ปลายภาคสอนเป็นคู่ตาม `enrollments.final_team` แต่ให้คะแนนรายคน |
+| `app_settings` | ค่าตั้ง AI ที่ผู้ดูแลแก้จากหน้าเว็บ (โมเดล LLM, ความยาวคลิปสูงสุด) ถ้าไม่มีใช้ค่าจาก config | มีผลกับงานวิเคราะห์ถัดไป |
 | `weekly_feedback` | Feedback ซ้อมสอนรายสัปดาห์จากอาจารย์ประจำกลุ่ม (ไม่มีคะแนน) | 1 ข้อความต่อ (นักศึกษา × สัปดาห์ × อาจารย์) |
 
 ## หมายเหตุการลบข้อมูล

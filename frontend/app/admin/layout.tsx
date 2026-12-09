@@ -10,8 +10,8 @@ const nav: NavItem[] = [
   { href: "/admin/courses", label: "รายวิชา" },
   { href: "/admin/instructors", label: "บัญชีอาจารย์" },
   { href: "/admin/students", label: "บัญชีนักศึกษา" },
-  { href: "#rubric", label: "เกณฑ์รูบริก", soon: true },
-  { href: "#ai", label: "ตั้งค่า AI", soon: true },
+  { href: "/admin/rubrics", label: "เกณฑ์รูบริก" },
+  { href: "/admin/ai", label: "ตั้งค่า AI" },
   { href: "/instructor/courses", label: "พื้นที่อาจารย์ ↗" },
 ];
 
@@ -20,6 +20,8 @@ const titles = {
   "/admin/courses": "รายวิชา",
   "/admin/instructors": "บัญชีอาจารย์",
   "/admin/students": "บัญชีนักศึกษา",
+  "/admin/rubrics": "เกณฑ์รูบริก",
+  "/admin/ai": "ตั้งค่า AI",
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {

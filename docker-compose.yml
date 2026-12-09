@@ -30,6 +30,8 @@ services:
       UPLOAD_DIR: /data/uploads
       AUTH_MODE: dev
       REDIS_URL: redis://redis:6379/0
+      # the admin AI page lists the models installed in Ollama
+      OLLAMA_URL: http://ollama:11434
     ports:
       - "8000:8000"
     volumes:
