@@ -1,8 +1,8 @@
 import enum
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, Enum, ForeignKey, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import Date, DateTime, Enum, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -155,6 +155,8 @@ class Enrollment(Base):
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("student_groups.id", ondelete="SET NULL"))
     seq: Mapped[int] = mapped_column(Integer)
+    # final exam: students who teach together share a team number within their group (entered by staff)
+    final_team: Mapped[int | None] = mapped_column(Integer)
 
     cohort: Mapped[Cohort] = relationship(back_populates="enrollments")
     student: Mapped[User] = relationship()
@@ -260,3 +262,142 @@ class AlignmentResult(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     job: Mapped[AnalysisJob] = relationship(back_populates="alignment")
+
+
+# --- Part 4: evaluation ---------------------------------------------------------------------
+
+
+class ExamKind(str, enum.Enum):
+    midterm = "midterm"
+    final = "final"
+
+
+class EvaluationStatus(str, enum.Enum):
+    draft = "draft"
+    submitted = "submitted"
+
+
+class Rubric(Base):
+    """An evaluation form as data (seeded from app/rubric_data.py). A new form is a new version."""
+
+    __tablename__ = "rubrics"
+    __table_args__ = (UniqueConstraint("name", "version"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(String(200))
+    version: Mapped[int] = mapped_column(Integer)
+    is_active: Mapped[bool] = mapped_column(default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    criteria: Mapped[list["RubricCriterion"]] = relationship(
+        back_populates="rubric", order_by="RubricCriterion.number", cascade="all, delete-orphan"
+    )
+
+
+class RubricCriterion(Base):
+    """One assessment point of the form (จุดประเมิน), e.g. 3. การเรียงลำดับ ... (15 marks)."""
+
+    __tablename__ = "rubric_criteria"
+    __table_args__ = (UniqueConstraint("rubric_id", "number"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    rubric_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rubrics.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    section: Mapped[str] = mapped_column(String(80))
+    # observation sheet it comes from: ก ข ค ง
+    form: Mapped[str] = mapped_column(String(4))
+    title: Mapped[str] = mapped_column(String(300))
+    max_score: Mapped[float] = mapped_column(Numeric(5, 1, asdecimal=False))
+
+    rubric: Mapped[Rubric] = relationship(back_populates="criteria")
+    items: Mapped[list["RubricItem"]] = relationship(
+        back_populates="criterion", order_by="RubricItem.position", cascade="all, delete-orphan"
+    )
+
+
+class RubricItem(Base):
+    """A sub-item that gets a score, e.g. 3.1 ให้เนื้อหาไม่มีที่ผิด (3 marks)."""
+
+    __tablename__ = "rubric_items"
+    __table_args__ = (UniqueConstraint("criterion_id", "position"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    criterion_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rubric_criteria.id", ondelete="CASCADE"), index=True)
+    position: Mapped[int] = mapped_column(Integer)
+    code: Mapped[str] = mapped_column(String(10))
+    title: Mapped[str] = mapped_column(String(300))
+    max_score: Mapped[float] = mapped_column(Numeric(4, 1, asdecimal=False))
+
+    criterion: Mapped[RubricCriterion] = relationship(back_populates="items")
+
+
+class ExamCommittee(Base):
+    """An instructor on the exam committee of a group (room). Never the group's own instructor."""
+
+    __tablename__ = "exam_committees"
+    __table_args__ = (UniqueConstraint("group_id", "kind", "instructor_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student_groups.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[ExamKind] = mapped_column(Enum(ExamKind, name="exam_kind"))
+    instructor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+    instructor: Mapped[User] = relationship()
+
+
+class Evaluation(Base):
+    """One evaluator's rubric scores for one student in one exam (several evaluators per student)."""
+
+    __tablename__ = "evaluations"
+    __table_args__ = (UniqueConstraint("kind", "enrollment_id", "evaluator_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    kind: Mapped[ExamKind] = mapped_column(Enum(ExamKind, name="exam_kind"))
+    enrollment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), index=True)
+    evaluator_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    rubric_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rubrics.id"))
+    status: Mapped[EvaluationStatus] = mapped_column(
+        Enum(EvaluationStatus, name="evaluation_status"), default=EvaluationStatus.draft
+    )
+    # header of the paper form: เรื่อง, วันที่สอน
+    topic: Mapped[str | None] = mapped_column(String(300))
+    taught_on: Mapped[date | None] = mapped_column(Date)
+    # ความคิดเห็น per assessment point: {"3": "..."}
+    criterion_comments: Mapped[dict] = mapped_column(JSONB, default=dict)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    enrollment: Mapped[Enrollment] = relationship()
+    evaluator: Mapped[User] = relationship()
+    rubric: Mapped[Rubric] = relationship()
+    scores: Mapped[list["EvaluationScore"]] = relationship(back_populates="evaluation", cascade="all, delete-orphan")
+
+
+class EvaluationScore(Base):
+    __tablename__ = "evaluation_scores"
+
+    evaluation_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("evaluations.id", ondelete="CASCADE"), primary_key=True)
+    item_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rubric_items.id", ondelete="CASCADE"), primary_key=True)
+    score: Mapped[float] = mapped_column(Numeric(4, 1, asdecimal=False))
+
+    evaluation: Mapped[Evaluation] = relationship(back_populates="scores")
+
+
+class WeeklyFeedback(Base):
+    """The room instructor's feedback on a weekly practice session (no score)."""
+
+    __tablename__ = "weekly_feedback"
+    __table_args__ = (UniqueConstraint("enrollment_id", "week", "instructor_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    enrollment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), index=True)
+    instructor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    week: Mapped[int] = mapped_column(Integer)
+    comment: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    enrollment: Mapped[Enrollment] = relationship()
+    instructor: Mapped[User] = relationship()

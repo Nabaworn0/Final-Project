@@ -1,0 +1,163 @@
+"""Part 4: rubric evaluation (midterm / final) and weekly feedback."""
+
+import uuid
+
+import pytest
+from sqlalchemy import select
+
+from app.db import SessionLocal
+from app.models import Cohort, Course, Enrollment, StudentGroup, User, UserRole
+from tests.conftest import ADMIN, INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
+
+
+@pytest.fixture
+def setup():
+    """A course with one cohort and two groups. INSTRUCTOR supervises group 1; two other instructors
+    are free to sit on its committee. STUDENT and OTHER_STUDENT are in group 1."""
+    tag = uuid.uuid4().hex[:6]
+    with SessionLocal() as s:
+        by_email = {u.email: u for u in s.scalars(select(User))}
+        judges = [User(email=f"judge{n}-{tag}@email.kmutnb.ac.th", full_name=f"กรรมการ {n} {tag}",
+                       role=UserRole.instructor) for n in (1, 2)]
+        s.add_all(judges)
+        course = Course(code=f"T{tag}", name="ฝึกสอน ทดสอบ", academic_year=2569, semester=1)
+        cohort = Cohort(course=course, name="CED-TEST")
+        g1 = StudentGroup(cohort=cohort, number=1, instructor=by_email[INSTRUCTOR])
+        g2 = StudentGroup(cohort=cohort, number=2)
+        e1 = Enrollment(cohort=cohort, student=by_email[STUDENT], group=g1, seq=1)
+        e2 = Enrollment(cohort=cohort, student=by_email[OTHER_STUDENT], group=g1, seq=2)
+        s.add_all([course, cohort, g1, g2, e1, e2])
+        s.commit()
+        return {"course": str(course.id), "g1": str(g1.id), "g2": str(g2.id), "e1": str(e1.id), "e2": str(e2.id),
+                "judges": [str(j.id) for j in judges], "judge_emails": [j.email for j in judges],
+                "instructor": str(by_email[INSTRUCTOR].id)}
+
+
+def _rubric(client):
+    r = client.get("/api/v1/rubrics/active", headers=as_user(INSTRUCTOR))
+    assert r.status_code == 200
+    return r.json()
+
+
+def test_rubric_is_the_department_form(client):
+    rubric = _rubric(client)
+    assert len(rubric["criteria"]) == 12
+    items = [i for c in rubric["criteria"] for i in c["items"]]
+    assert len(items) == 65 and sum(i["max_score"] for i in items) == 100
+    assert [c["max_score"] for c in rubric["criteria"]] == [12, 5, 15, 8, 8, 7, 7, 7, 6, 5, 12, 8]
+    assert rubric["criteria"][2]["items"][0] == {**rubric["criteria"][2]["items"][0], "code": "3.1",
+                                                 "title": "ให้เนื้อหาไม่มีที่ผิด", "max_score": 3}
+    assert client.get("/api/v1/rubrics/active", headers=as_user(STUDENT)).status_code == 200
+
+
+def test_committee_cannot_include_the_group_instructor(client, setup):
+    url = f"/api/v1/groups/{setup['g1']}/committee/midterm"
+    r = client.put(url, json={"instructor_ids": [setup["instructor"]]}, headers=as_user(ADMIN))
+    assert r.status_code == 422 and "อาจารย์ประจำกลุ่ม" in r.json()["detail"]
+    r = client.put(url, json={"instructor_ids": setup["judges"]}, headers=as_user(INSTRUCTOR))
+    assert r.status_code == 200 and len(r.json()) == 2
+    assert client.put(url, json={"instructor_ids": []}, headers=as_user(STUDENT)).status_code == 403
+    # a committee member cannot then become the group's instructor
+    r = client.patch(f"/api/v1/groups/{setup['g1']}", json={"instructor_id": setup["judges"][0]}, headers=as_user(ADMIN))
+    assert r.status_code == 422
+
+    board = client.get(f"/api/v1/courses/{setup['course']}/exams/midterm", headers=as_user(INSTRUCTOR)).json()
+    g1 = next(g for g in board["groups"] if g["group_id"] == setup["g1"])
+    assert {p["id"] for p in g1["committee"]} == set(setup["judges"]) and not g1["i_am_committee"]
+    assert [s["enrollment_id"] for s in g1["students"]] == [setup["e1"], setup["e2"]]
+
+
+def test_only_committee_evaluates_and_scores_are_checked(client, setup):
+    client.put(f"/api/v1/groups/{setup['g1']}/committee/midterm", json={"instructor_ids": setup["judges"][:1]},
+               headers=as_user(ADMIN))
+    judge = setup["judge_emails"][0]
+    url = f"/api/v1/evaluations/midterm/{setup['e1']}"
+    assert client.get(url, headers=as_user(INSTRUCTOR)).status_code == 403  # the group's own instructor
+    assert client.get(f"/api/v1/evaluations/final/{setup['e1']}", headers=as_user(judge)).status_code == 403
+    blank = client.get(url, headers=as_user(judge)).json()
+    assert blank["id"] is None and blank["item_count"] == 65 and blank["total"] is None
+
+    items = [i for c in _rubric(client)["criteria"] for i in c["items"]]
+    too_high = {"scores": [{"item_id": items[0]["id"], "score": items[0]["max_score"] + 1}]}
+    assert client.put(url, json=too_high, headers=as_user(judge)).status_code == 422
+    not_half = {"scores": [{"item_id": items[0]["id"], "score": 0.3}]}
+    assert client.put(url, json=not_half, headers=as_user(judge)).status_code == 422
+
+    half = {"topic": "ตัวแปรใน Python", "scores": [{"item_id": i["id"], "score": i["max_score"]} for i in items[:30]]}
+    draft = client.put(url, json=half, headers=as_user(judge)).json()
+    assert draft["status"] == "draft" and draft["scored_items"] == 30
+    r = client.post(f"{url}/submit", headers=as_user(judge))
+    assert r.status_code == 422 and "35 ข้อ" in r.json()["detail"]
+
+    # saving again replaces the scores (no duplicate rows)
+    full = {"topic": "ตัวแปรใน Python", "taught_on": "2569-12-10".replace("2569", "2026"),
+            "scores": [{"item_id": i["id"], "score": i["max_score"] - (0.5 if i["max_score"] >= 2 else 0)} for i in items],
+            "criterion_comments": {"3": "เนื้อหาถูกต้อง", "99": "ไม่มีข้อนี้"}, "comment": "ดีมาก"}
+    saved = client.put(url, json=full, headers=as_user(judge)).json()
+    assert saved["scored_items"] == 65 and saved["criterion_comments"] == {"3": "เนื้อหาถูกต้อง"}
+    expected = sum(i["max_score"] - (0.5 if i["max_score"] >= 2 else 0) for i in items)
+    assert saved["total"] == expected
+    assert next(c for c in saved["criteria"] if c["number"] == 3)["score"] == 12.5  # 5 items x 2.5
+
+    # the student sees nothing until it is submitted
+    assert client.get("/api/v1/me/exam-results", headers=as_user(STUDENT)).json() == []
+    sent = client.post(f"{url}/submit", headers=as_user(judge)).json()
+    assert sent["status"] == "submitted" and sent["submitted_at"]
+    assert client.put(url, json=full, headers=as_user(judge)).status_code == 409
+    reopened = client.post(f"{url}/reopen", headers=as_user(judge)).json()
+    assert reopened["status"] == "draft"
+    client.post(f"{url}/submit", headers=as_user(judge))
+
+
+def test_student_sees_each_evaluator_and_the_average(client, setup):
+    client.put(f"/api/v1/groups/{setup['g1']}/committee/midterm", json={"instructor_ids": setup["judges"]},
+               headers=as_user(ADMIN))
+    items = [i for c in _rubric(client)["criteria"] for i in c["items"]]
+    url = f"/api/v1/evaluations/midterm/{setup['e2']}"
+    for judge, take in zip(setup["judge_emails"], (0, 1), strict=True):  # 100 and 35 (one mark less on each)
+        scores = [{"item_id": i["id"], "score": i["max_score"] - take} for i in items]
+        client.put(url, json={"scores": scores, "comment": f"จาก {judge}"}, headers=as_user(judge))
+        assert client.post(f"{url}/submit", headers=as_user(judge)).status_code == 200
+
+    results = client.get("/api/v1/me/exam-results", headers=as_user(OTHER_STUDENT)).json()
+    midterm = next(r for r in results if r["kind"] == "midterm")
+    assert sorted(e["total"] for e in midterm["evaluations"]) == [35, 100]
+    assert midterm["average_total"] == 67.5
+    assert {e["evaluator"]["id"] for e in midterm["evaluations"]} == set(setup["judges"])
+    assert client.get("/api/v1/me/exam-results", headers=as_user(INSTRUCTOR)).status_code == 403
+
+    board = client.get(f"/api/v1/courses/{setup['course']}/exams/midterm", headers=as_user(setup["judge_emails"][0])).json()
+    g1 = next(g for g in board["groups"] if g["group_id"] == setup["g1"])
+    student = next(s for s in g1["students"] if s["enrollment_id"] == setup["e2"])
+    assert g1["i_am_committee"] and student["my_status"] == "submitted" and student["submitted_count"] == 2
+
+
+def test_final_teams(client, setup):
+    for e in (setup["e1"], setup["e2"]):
+        assert client.put(f"/api/v1/enrollments/{e}/final-team", json={"team": 1},
+                          headers=as_user(INSTRUCTOR)).status_code == 204
+    assert client.put(f"/api/v1/enrollments/{setup['e1']}/final-team", json={"team": 1},
+                      headers=as_user(STUDENT)).status_code == 403
+    client.put(f"/api/v1/groups/{setup['g1']}/committee/final", json={"instructor_ids": setup["judges"][:1]},
+               headers=as_user(ADMIN))
+    view = client.get(f"/api/v1/evaluations/final/{setup['e1']}", headers=as_user(setup["judge_emails"][0])).json()
+    assert view["final_team"] == 1 and [p["full_name"] for p in view["teammates"]] == ["นักศึกษา สอง"]
+
+
+def test_weekly_feedback_by_the_group_instructor(client, setup):
+    url = f"/api/v1/weekly-feedback/{setup['e1']}/3"
+    assert client.put(url, json={"comment": "ดี"}, headers=as_user(setup["judge_emails"][0])).status_code == 403
+    assert client.put(f"/api/v1/weekly-feedback/{setup['e1']}/21", json={"comment": "x"},
+                      headers=as_user(INSTRUCTOR)).status_code == 422
+    r = client.put(url, json={"comment": "  พูดเร็วไปนิด ลองเว้นจังหวะ  "}, headers=as_user(INSTRUCTOR))
+    assert r.status_code == 200 and r.json()["comment"] == "พูดเร็วไปนิด ลองเว้นจังหวะ"
+    client.put(url, json={"comment": "แก้ไขแล้ว"}, headers=as_user(INSTRUCTOR))  # same week: update, not a new row
+
+    mine = client.get("/api/v1/weekly-feedback/students", headers=as_user(INSTRUCTOR)).json()
+    row = next(s for s in mine if s["enrollment_id"] == setup["e1"])
+    assert [(f["week"], f["comment"]) for f in row["feedback"]] == [(3, "แก้ไขแล้ว")]
+    assert client.get("/api/v1/weekly-feedback/students", headers=as_user(setup["judge_emails"][0])).json() == []
+
+    seen = client.get("/api/v1/me/weekly-feedback", headers=as_user(STUDENT)).json()
+    assert any(f["comment"] == "แก้ไขแล้ว" for c in seen for f in c["feedback"])
+    assert client.delete(url, headers=as_user(INSTRUCTOR)).status_code == 204

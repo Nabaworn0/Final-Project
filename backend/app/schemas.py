@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -271,3 +271,169 @@ class AnalysisOut(BaseModel):
     segment_stages: list[Literal["M", "I", "A", "P", "O"]]
     stages: list[StageAlignment]
     created_at: datetime
+
+
+# --- Part 4: evaluation ---------------------------------------------------------------------
+
+ExamKindLit = Literal["midterm", "final"]
+
+
+class RubricItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    code: str
+    title: str
+    max_score: float
+
+
+class RubricCriterionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    number: int
+    section: str
+    form: str
+    title: str
+    max_score: float
+    items: list[RubricItemOut]
+
+
+class RubricOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
+    version: int
+    criteria: list[RubricCriterionOut]
+
+
+class PersonOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    full_name: str
+
+
+class CommitteeIn(BaseModel):
+    instructor_ids: list[uuid.UUID] = Field(max_length=10)
+
+
+class FinalTeamIn(BaseModel):
+    team: int | None = Field(None, ge=1, le=99)
+
+
+class ExamStudent(BaseModel):
+    enrollment_id: uuid.UUID
+    seq: int
+    student_id: uuid.UUID
+    student_number: str | None
+    full_name: str
+    final_team: int | None
+    # this instructor's own evaluation of the student, if started
+    my_evaluation_id: uuid.UUID | None = None
+    my_status: Literal["draft", "submitted"] | None = None
+    my_total: float | None = None
+    submitted_count: int = 0
+
+
+class ExamGroup(BaseModel):
+    group_id: uuid.UUID
+    cohort: str
+    number: int
+    room: str | None
+    schedule: str | None
+    instructor: PersonOut | None
+    committee: list[PersonOut]
+    i_am_committee: bool
+    students: list[ExamStudent]
+
+
+class ExamBoard(BaseModel):
+    course_id: uuid.UUID
+    kind: ExamKindLit
+    groups: list[ExamGroup]
+    instructors: list[PersonOut]
+
+
+class ScoreIn(BaseModel):
+    item_id: uuid.UUID
+    score: float = Field(ge=0)
+
+
+class EvaluationIn(BaseModel):
+    topic: str | None = Field(None, max_length=300)
+    taught_on: date | None = None
+    scores: list[ScoreIn] = Field(default_factory=list, max_length=200)
+    criterion_comments: dict[str, str] = Field(default_factory=dict)
+    comment: str | None = Field(None, max_length=4000)
+
+
+class CriterionTotal(BaseModel):
+    number: int
+    score: float | None
+    max_score: float
+
+
+class EvaluationOut(BaseModel):
+    id: uuid.UUID | None
+    kind: ExamKindLit
+    enrollment_id: uuid.UUID
+    student: PersonOut
+    student_number: str | None
+    group_number: int | None
+    cohort: str
+    final_team: int | None
+    teammates: list[PersonOut]
+    evaluator: PersonOut
+    status: Literal["draft", "submitted"] | None
+    topic: str | None
+    taught_on: date | None
+    scores: dict[str, float]  # item_id -> score
+    criterion_comments: dict[str, str]
+    comment: str | None
+    total: float | None
+    criteria: list[CriterionTotal]
+    scored_items: int
+    item_count: int
+    updated_at: datetime | None
+    submitted_at: datetime | None
+
+
+class ExamResult(BaseModel):
+    """What the student sees for one exam: each submitted evaluation and the average."""
+
+    kind: ExamKindLit
+    course: str
+    cohort: str
+    evaluations: list[EvaluationOut]
+    average_total: float | None
+    average_criteria: list[CriterionTotal]
+
+
+class WeeklyFeedbackIn(BaseModel):
+    comment: str = Field(min_length=1, max_length=4000)
+
+
+class WeeklyFeedbackOut(BaseModel):
+    id: uuid.UUID
+    week: int
+    comment: str
+    instructor: PersonOut
+    updated_at: datetime
+
+
+class WeeklyStudent(BaseModel):
+    enrollment_id: uuid.UUID
+    course: str
+    cohort: str
+    group_number: int | None
+    seq: int
+    student_number: str | None
+    full_name: str
+    feedback: list[WeeklyFeedbackOut]
+
+
+class MyWeeklyFeedback(BaseModel):
+    course: str
+    cohort: str
+    feedback: list[WeeklyFeedbackOut]

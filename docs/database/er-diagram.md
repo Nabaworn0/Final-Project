@@ -1,9 +1,9 @@
 # ER Diagram — ฐานข้อมูลระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน
 
-สถานะ ณ 2026-12-08 (Alembic migration 0001–0007) · PostgreSQL 17
-ตารางการประเมินด้วยรูบริก (รายสัปดาห์ / กลางภาค / ปลายภาคแบบคู่) จะเพิ่มใน Part 4
+สถานะ ณ 2026-12-09 (Alembic migration 0001–0008) · PostgreSQL 17
+Part 4 เพิ่มตารางการประเมิน: Feedback รายสัปดาห์ · กรรมการสอบ · ผลประเมินกลางภาค/ปลายภาคตามแบบประเมินของภาควิชา (12 ข้อ 65 ข้อย่อย 100 คะแนน)
 
-รูปสำหรับใส่เล่ม (ยังเป็นรุ่น 0005 ยังไม่มีคอลัมน์ไฟล์เสียง จะสร้างใหม่พร้อม Part 4): [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
+รูปสำหรับใส่เล่ม (ยังเป็นรุ่น 0005 ยังไม่มีตาราง Part 3–4 ต้องสร้างใหม่): [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
 
 ```mermaid
 erDiagram
@@ -54,6 +54,62 @@ erDiagram
         uuid student_id FK
         uuid group_id FK
         int seq "ลำดับในรายชื่อ"
+        int final_team "คู่สอบปลายภาค (อาจารย์กรอก)"
+    }
+    rubrics {
+        uuid id PK
+        varchar name
+        int version UK
+        boolean is_active
+    }
+    rubric_criteria {
+        uuid id PK
+        uuid rubric_id FK
+        int number "1-12"
+        varchar section "เตรียม/นำเข้า/สอน/สรุป..."
+        varchar form "แบบ ก/ข/ค/ง"
+        varchar title
+        numeric max_score
+    }
+    rubric_items {
+        uuid id PK
+        uuid criterion_id FK
+        int position
+        varchar code "เช่น 3.4"
+        varchar title
+        numeric max_score
+    }
+    exam_committees {
+        uuid id PK
+        uuid group_id FK
+        enum kind "midterm | final"
+        uuid instructor_id FK "ไม่ใช่อาจารย์ประจำกลุ่ม"
+    }
+    evaluations {
+        uuid id PK
+        enum kind "midterm | final"
+        uuid enrollment_id FK
+        uuid evaluator_id FK
+        uuid rubric_id FK
+        enum status "draft | submitted"
+        varchar topic
+        date taught_on
+        jsonb criterion_comments
+        text comment
+        timestamptz submitted_at
+    }
+    evaluation_scores {
+        uuid evaluation_id PK,FK
+        uuid item_id PK,FK
+        numeric score "ทีละ 0.5"
+    }
+    weekly_feedback {
+        uuid id PK
+        uuid enrollment_id FK
+        uuid instructor_id FK
+        int week "1-20"
+        text comment
+        timestamptz updated_at
     }
     lesson_plans {
         uuid id PK
@@ -136,6 +192,17 @@ erDiagram
     analysis_jobs ||--o| transcripts : "ผลถอดเสียง"
     analysis_jobs ||--o| alignment_results : "ผลเทียบแผน"
     lesson_plan_versions |o--o{ alignment_results : "เทียบกับเวอร์ชัน"
+    rubrics ||--|{ rubric_criteria : "มีข้อประเมิน"
+    rubric_criteria ||--|{ rubric_items : "มีข้อย่อย"
+    student_groups ||--o{ exam_committees : "มีกรรมการ"
+    users ||--o{ exam_committees : "เป็นกรรมการ"
+    enrollments ||--o{ evaluations : "ถูกประเมิน"
+    users ||--o{ evaluations : "ประเมิน"
+    rubrics ||--o{ evaluations : "ใช้แบบประเมิน"
+    evaluations ||--o{ evaluation_scores : "คะแนนรายข้อย่อย"
+    rubric_items ||--o{ evaluation_scores : "ให้คะแนน"
+    enrollments ||--o{ weekly_feedback : "ได้รับ Feedback"
+    users ||--o{ weekly_feedback : "เขียน Feedback"
 ```
 
 ## คำอธิบายตาราง
@@ -154,6 +221,10 @@ erDiagram
 | `analysis_jobs` | งานวิเคราะห์แต่ละรอบ สถานะและความคืบหน้า | สั่งวิเคราะห์ซ้ำได้ จึงเป็น 1 ต่อหลาย |
 | `transcripts` | ข้อความถอดเสียงพร้อมเวลาแต่ละช่วง | งาน 1 งาน มีผลถอดเสียงได้ 1 ชุด |
 | `alignment_results` | ผล LLM เทียบคลิปกับแผน (เป็นข้อเสนอแนะ ผู้ประเมินตัดสิน) | ผูกกับเวอร์ชันแผนที่ใช้เทียบ |
+| `rubrics`, `rubric_criteria`, `rubric_items` | แบบประเมินการสอนของภาควิชาเก็บเป็นข้อมูล มีเวอร์ชัน (v1: 12 ข้อ 65 ข้อย่อย รวม 100) | ใช้ชุดเดียวกันทั้งกลางภาคและปลายภาค |
+| `exam_committees` | กรรมการสอบของแต่ละกลุ่ม แยกกลางภาค/ปลายภาค | ห้ามเป็นอาจารย์ประจำกลุ่มนั้น |
+| `evaluations`, `evaluation_scores` | ผลประเมิน 1 แถวต่อ (ครั้งสอบ × นักศึกษา × กรรมการ) + คะแนนรายข้อย่อย + ความคิดเห็น | นักศึกษาเห็นเมื่อกรรมการกดส่ง (`submitted`) · ปลายภาคสอนเป็นคู่ตาม `enrollments.final_team` แต่ให้คะแนนรายคน |
+| `weekly_feedback` | Feedback ซ้อมสอนรายสัปดาห์จากอาจารย์ประจำกลุ่ม (ไม่มีคะแนน) | 1 ข้อความต่อ (นักศึกษา × สัปดาห์ × อาจารย์) |
 
 ## หมายเหตุการลบข้อมูล
 - ลบผู้ใช้ → ลบ session แผนการสอน การลงทะเบียน และคลิปของผู้นั้นด้วย (CASCADE)

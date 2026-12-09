@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..auth import current_user, require_role
 from ..config import settings
 from ..db import get_session
-from ..models import Cohort, Course, Enrollment, StudentGroup, User, UserRole
+from ..models import Cohort, Course, Enrollment, ExamCommittee, StudentGroup, User, UserRole
 from ..schemas import (
     CohortOut, CourseDetail, CourseIn, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
     ImportCohortReport, ImportReport, UserOut,
@@ -198,6 +198,10 @@ def update_group(group_id: uuid.UUID, body: GroupPatch, _: Staff, session: DB):
         instructor = session.get(User, fields["instructor_id"])
         if instructor is None or instructor.role not in (UserRole.instructor, UserRole.admin):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ผู้ใช้นี้ไม่ใช่อาจารย์")
+        if session.scalar(select(ExamCommittee.id).where(
+                ExamCommittee.group_id == group.id, ExamCommittee.instructor_id == instructor.id).limit(1)):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                "อาจารย์ท่านนี้เป็นกรรมการสอบของกลุ่มนี้ ถอดออกจากกรรมการก่อนจึงเป็นอาจารย์ประจำกลุ่มได้")
     for key, value in fields.items():
         setattr(group, key, value.strip() if isinstance(value, str) else value)
     session.commit()

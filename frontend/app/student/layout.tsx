@@ -9,7 +9,7 @@ const nav: NavItem[] = [
   { href: "/student/dashboard", label: "หน้าหลัก" },
   { href: "/student/lesson-plans", label: "แผนการสอน" },
   { href: "/student/teaching-sessions", label: "ซ้อมสอนกับ AI" },
-  { href: "#performance", label: "คะแนน", soon: true },
+  { href: "/student/results", label: "ผลการประเมิน" },
   { href: "/student/profile", label: "โปรไฟล์" },
 ];
 
@@ -20,6 +20,7 @@ const titles = {
   "/student/lesson-plans": "แผนการสอน",
   "/student/teaching-sessions/upload": "เพิ่มการซ้อมสอน",
   "/student/teaching-sessions": "ซ้อมสอนกับ AI",
+  "/student/results": "ผลการประเมิน",
 };
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {

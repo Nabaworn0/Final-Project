@@ -158,3 +158,43 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
   }
   return response.status === 204 ? (undefined as T) : response.json();
 }
+
+// --- Part 4: evaluation ---------------------------------------------------------------------
+
+export type ExamKind = "midterm" | "final";
+export const EXAM_LABEL: Record<ExamKind, string> = { midterm: "สอบกลางภาค", final: "สอบปลายภาค" };
+export type Person = { id: string; full_name: string };
+export type RubricItem = { id: string; code: string; title: string; max_score: number };
+export type RubricCriterion = { number: number; section: string; form: string; title: string; max_score: number; items: RubricItem[] };
+export type Rubric = { id: string; name: string; version: number; criteria: RubricCriterion[] };
+export type EvaluationStatus = "draft" | "submitted";
+export const EVAL_STATUS_LABEL: Record<EvaluationStatus, string> = { draft: "ร่าง", submitted: "ส่งผลแล้ว" };
+export type ExamStudent = {
+  enrollment_id: string; seq: number; student_id: string; student_number: string | null; full_name: string;
+  final_team: number | null; my_evaluation_id: string | null; my_status: EvaluationStatus | null; my_total: number | null;
+  submitted_count: number;
+};
+export type ExamGroup = {
+  group_id: string; cohort: string; number: number; room: string | null; schedule: string | null;
+  instructor: Person | null; committee: Person[]; i_am_committee: boolean; students: ExamStudent[];
+};
+export type ExamBoard = { course_id: string; kind: ExamKind; groups: ExamGroup[]; instructors: Person[] };
+export type CriterionTotal = { number: number; score: number | null; max_score: number };
+export type Evaluation = {
+  id: string | null; kind: ExamKind; enrollment_id: string; student: Person; student_number: string | null;
+  group_number: number | null; cohort: string; final_team: number | null; teammates: Person[]; evaluator: Person;
+  status: EvaluationStatus | null; topic: string | null; taught_on: string | null; scores: Record<string, number>;
+  criterion_comments: Record<string, string>; comment: string | null; total: number | null; criteria: CriterionTotal[];
+  scored_items: number; item_count: number; updated_at: string | null; submitted_at: string | null;
+};
+export type ExamResult = {
+  kind: ExamKind; course: string; cohort: string; evaluations: Evaluation[];
+  average_total: number | null; average_criteria: CriterionTotal[];
+};
+export type WeeklyFeedback = { id: string; week: number; comment: string; instructor: Person; updated_at: string };
+export type WeeklyStudent = {
+  enrollment_id: string; course: string; cohort: string; group_number: number | null; seq: number;
+  student_number: string | null; full_name: string; feedback: WeeklyFeedback[];
+};
+export type MyWeeklyFeedback = { course: string; cohort: string; feedback: WeeklyFeedback[] };
+export const score = (n: number | null | undefined) => (n === null || n === undefined ? "–" : Number.isInteger(n) ? String(n) : n.toFixed(n * 10 % 1 === 0 ? 1 : 2));
