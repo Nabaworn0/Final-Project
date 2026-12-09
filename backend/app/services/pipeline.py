@@ -39,6 +39,36 @@ def _free_asr() -> None:
     gc.collect()
 
 
+def _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, engine_loader,
+                progress, last) -> list[dict]:
+    """Get the audio, transcribe it and save the Transcript. Progress 0-50."""
+    _update(job_id, status=JobStatus.downloading, progress=0, started_at=datetime.now(UTC), error=None)
+    if uploaded is None:
+        audio_path, _ = downloader(video_id, audio_dir, settings.max_video_minutes, progress(0, 15))
+    elif uploaded.is_file():
+        audio_path = uploaded
+    else:
+        raise DownloadError("ไม่พบไฟล์เสียงที่อัปโหลด")
+
+    _update(job_id, status=JobStatus.transcribing, progress=15)
+    last[0] = 15
+    engine = engine_loader(engine_name, settings.asr_threads)
+    audio = asr.load_audio(str(audio_path))
+    minutes = len(audio) / asr.SAMPLE_RATE / 60
+    if minutes > settings.max_video_minutes:
+        raise DownloadError(f"เสียงยาว {minutes:.0f} นาที เกินกำหนด {settings.max_video_minutes} นาที")
+    started = time.monotonic()
+    segments = [s.as_dict() for s in asr.transcribe(audio, engine, progress(15, 50))]
+    duration = round(len(audio) / asr.SAMPLE_RATE, 2)
+    del audio
+    with SessionLocal() as session:
+        job = session.get(AnalysisJob, job_id)
+        job.transcript = Transcript(engine=engine.name, duration_s=duration,
+                                    processing_s=round(time.monotonic() - started, 2), segments=segments)
+        session.commit()
+    return segments
+
+
 def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Callable = asr.get_engine,
             chat: llm.ChatFn = llm.ollama_chat) -> None:
     with SessionLocal() as session:
@@ -54,6 +84,9 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
                 select(LessonPlanVersion).where(LessonPlanVersion.plan_id == job.session.lesson_plan_id)
                 .order_by(LessonPlanVersion.version_no.desc()).limit(1)).first()
         plan = (plan_version.id, plan_version.structured) if plan_version else None
+        # a job the queue delivers again (the worker or the machine stopped mid-job) keeps what it saved
+        saved_segments = job.transcript.segments if job.transcript else None
+        has_alignment = job.alignment is not None
 
     audio_dir = settings.upload_dir / "audio" / str(job_id)
     last = [0]
@@ -67,33 +100,14 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
         return report
 
     try:
-        _update(job_id, status=JobStatus.downloading, progress=0, started_at=datetime.now(UTC), error=None)
-        if uploaded is None:
-            audio_path, _ = downloader(video_id, audio_dir, settings.max_video_minutes, progress(0, 15))
-        elif uploaded.is_file():
-            audio_path = uploaded
+        if saved_segments is None:
+            segments = _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, engine_loader,
+                                   progress, last)
         else:
-            raise DownloadError("ไม่พบไฟล์เสียงที่อัปโหลด")
+            log.info("job %s: reusing the saved transcript", job_id)
+            segments = saved_segments
 
-        _update(job_id, status=JobStatus.transcribing, progress=15)
-        last[0] = 15
-        engine = engine_loader(engine_name, settings.asr_threads)
-        audio = asr.load_audio(str(audio_path))
-        minutes = len(audio) / asr.SAMPLE_RATE / 60
-        if minutes > settings.max_video_minutes:
-            raise DownloadError(f"เสียงยาว {minutes:.0f} นาที เกินกำหนด {settings.max_video_minutes} นาที")
-        started = time.monotonic()
-        segments = [s.as_dict() for s in asr.transcribe(audio, engine, progress(15, 50))]
-        duration = round(len(audio) / asr.SAMPLE_RATE, 2)
-        del audio
-        with SessionLocal() as session:
-            job = session.get(AnalysisJob, job_id)
-            job.transcript = Transcript(engine=engine.name, duration_s=duration,
-                                        processing_s=round(time.monotonic() - started, 2), segments=segments)
-            session.commit()
-        del engine
-
-        if plan and segments:
+        if plan and segments and not has_alignment:
             _update(job_id, status=JobStatus.analyzing, progress=50)
             last[0] = 50
             _free_asr()

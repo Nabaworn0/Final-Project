@@ -2,7 +2,9 @@
 
 Two steps, so a 3-4B model can cope (see docs/results/llm-miap-compare-2026-12-08.md):
  1. label: each transcript segment -> M / I / A / P / O (other), 12 segments per call
- 2. review: per planned stage, what was taught vs. the plan -> alignment, taught, missing, comment
+ 2. review: per planned stage, what was taught vs. the plan -> alignment, taught, missing, comment.
+    A long stage is reviewed in pieces of at most REVIEW_PIECE_CHARS, then one more call merges the
+    pieces, so the prompt stays inside num_ctx (Thai transcript ~290 tokens per spoken minute).
 Stage time spans and minutes come from the labels by code, not from the LLM.
 """
 
@@ -20,6 +22,11 @@ STAGES = ("M", "I", "A", "P")
 STAGE_TH = {"M": "ขั้นนำ/สร้างแรงจูงใจ", "I": "ขั้นให้เนื้อหา", "A": "ขั้นฝึกปฏิบัติ/ประยุกต์", "P": "ขั้นสรุป/ตรวจสอบความก้าวหน้า"}
 ALIGNMENTS = ("high", "medium", "low", "none")
 CHUNK = 12
+NUM_CTX = 4096
+# ~0.56 tokens per Thai character (measured on typhoon2.5-qwen3): 4000 chars ~ 2250 tokens ~ 8 spoken
+# minutes, leaving room for the system prompt, the plan text and the answer
+REVIEW_PIECE_CHARS = 4000
+PLAN_CHARS = 1500
 
 LABEL_SCHEMA = {"type": "object", "properties": {"labels": {"type": "array", "items": {
     "type": "object", "properties": {"i": {"type": "integer"}, "stage": {"type": "string", "enum": ["M", "I", "A", "P", "O"]}},
@@ -34,6 +41,12 @@ REVIEW_SYSTEM = (
     "คุณเป็นผู้ช่วยอาจารย์นิเทศก์ เปรียบเทียบสิ่งที่นักศึกษาฝึกสอนวางแผนไว้ในขั้นหนึ่งกับสิ่งที่พูดจริงในห้อง\n"
     "ข้อความถอดเสียงอาจสะกดผิด ให้ตีความตามความหมาย ตอบเป็นภาษาไทย กระชับ เป็น JSON เท่านั้น\n"
     "alignment: high = ทำครบตามแผน, medium = ทำบางส่วน, low = ทำน้อยมาก, none = ไม่พบ"
+)
+MERGE_SYSTEM = (
+    "คุณเป็นผู้ช่วยอาจารย์นิเทศก์ ขั้นการสอนหนึ่งยาว จึงถูกเทียบกับแผนทีละท่อน ให้รวมผลทุกท่อนเป็นผลเดียวของทั้งขั้น\n"
+    "สิ่งที่สอนแล้วในท่อนใดท่อนหนึ่งถือว่าสอนแล้ว ห้ามใส่ใน missing; missing คือสิ่งในแผนที่ไม่พบในท่อนใดเลย\n"
+    "รวมข้อที่ซ้ำกัน ตอบเป็นภาษาไทย กระชับ เป็น JSON เท่านั้น\n"
+    "alignment ของทั้งขั้น: high = ทำครบตามแผน, medium = ทำบางส่วน, low = ทำน้อยมาก, none = ไม่พบ"
 )
 
 # chat(model, system, user, schema) -> dict
@@ -79,7 +92,7 @@ def ollama_chat(model: str, system: str, user: str, schema: dict) -> dict:
         "model": model, "stream": False, "format": "json",
         # stay loaded between the calls of one job (reloading took ~1m45s per call); unload() frees it after
         "keep_alive": "10m",
-        "options": {"temperature": 0, "num_ctx": 4096},
+        "options": {"temperature": 0, "num_ctx": NUM_CTX},
         "messages": [
             {"role": "system", "content": system + "\nรูปแบบ JSON ที่ต้องตอบ: " + json.dumps(schema, ensure_ascii=False)},
             {"role": "user", "content": user},
@@ -113,10 +126,16 @@ def mmss(s: float) -> str:
     return f"{int(s // 60):02d}:{int(s % 60):02d}"
 
 
+def _clip(text: str, limit: int) -> str:
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
 def _plan_text(plan: dict) -> str:
+    stages = [s for s in plan.get("stages", []) if s.get("code") in STAGE_TH]
+    each = PLAN_CHARS // max(len(stages), 1)
     return "\n".join(
-        f"{s['code']} ({STAGE_TH[s['code']]}, {s.get('minutes') or '?'} นาที): {s.get('content', '')}"
-        for s in plan.get("stages", []) if s.get("code") in STAGE_TH
+        f"{s['code']} ({STAGE_TH[s['code']]}, {s.get('minutes') or '?'} นาที): {_clip(s.get('content', ''), each)}"
+        for s in stages
     )
 
 
@@ -153,6 +172,54 @@ def _strings(value) -> list[str]:
     return []
 
 
+def _pieces(lines: list[str], limit: int = REVIEW_PIECE_CHARS) -> list[list[str]]:
+    """Group lines into pieces of at most limit characters (a longer single line is a piece of its own)."""
+    pieces: list[list[str]] = [[]]
+    size = 0
+    for line in lines:
+        if pieces[-1] and size + len(line) + 1 > limit:
+            pieces.append([])
+            size = 0
+        pieces[-1].append(line)
+        size += len(line) + 1
+    return pieces
+
+
+def _as_review(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _review_stage(stage: dict, segs: list[dict], chat: ChatFn, model: str) -> dict:
+    head = f"ขั้น {stage['code']} ({STAGE_TH[stage['code']]})\nแผน: {_clip(stage.get('content', ''), PLAN_CHARS)}"
+    lines = [f"({mmss(s['start'])}) {s['text']}" for s in segs]
+    pieces = _pieces(lines)
+    if len(pieces) == 1:
+        return _as_review(chat(model, REVIEW_SYSTEM, f"{head}\n\nคำพูดจริง:\n" + "\n".join(lines), REVIEW_SCHEMA))
+
+    parts = []
+    for k, piece in enumerate(pieces, 1):
+        user = f"{head}\n\nคำพูดจริง ท่อนที่ {k}/{len(pieces)} (เป็นแค่ส่วนหนึ่งของขั้นนี้):\n" + "\n".join(piece)
+        parts.append(_as_review(chat(model, REVIEW_SYSTEM, user, REVIEW_SCHEMA)))
+    summary = "\n\n".join(
+        f"ท่อนที่ {k}: alignment={p.get('alignment', '?')}\nสอนแล้ว: {'; '.join(_strings(p.get('taught'))) or '-'}\n"
+        f"ยังขาด: {'; '.join(_strings(p.get('missing'))) or '-'}\nความเห็น: {str(p.get('comment') or '-').strip()}"
+        for k, p in enumerate(parts, 1))
+    merged = _as_review(chat(model, MERGE_SYSTEM, f"{head}\n\nผลแยกตามท่อน:\n{summary}", REVIEW_SCHEMA))
+    return merged if merged.get("alignment") else _merge_fallback(parts)
+
+
+def _merge_fallback(parts: list[dict]) -> dict:
+    """If the merge call fails: best alignment, everything taught, missing that no piece reports as taught."""
+    rank = {a: n for n, a in enumerate(ALIGNMENTS)}
+    found = [str(p.get("alignment", "")).lower() for p in parts]
+    found = [a for a in found if a in rank]
+    taught = list(dict.fromkeys(t for p in parts for t in _strings(p.get("taught"))))
+    missing = [m for m in dict.fromkeys(m for p in parts for m in _strings(p.get("missing"))) if m not in taught]
+    comment = " ".join(str(p.get("comment") or "").strip() for p in parts).strip()
+    return {"alignment": min(found, key=rank.get) if found else "low", "taught": taught, "missing": missing,
+            "comment": comment}
+
+
 def review_stages(segments: list[dict], labels: list[str], plan: dict, chat: ChatFn, model: str,
                   on_progress: Callable[[float], None] | None = None) -> list[dict]:
     planned = [s for s in plan.get("stages", []) if s.get("code") in STAGE_TH]
@@ -166,11 +233,7 @@ def review_stages(segments: list[dict], labels: list[str], plan: dict, chat: Cha
             "segment_count": len(idx),
         }
         if idx:
-            spoken = "\n".join(f"({mmss(segments[i]['start'])}) {segments[i]['text']}" for i in idx)
-            review = chat(model, REVIEW_SYSTEM,
-                          f"ขั้น {s['code']} ({STAGE_TH[s['code']]})\nแผน: {s.get('content', '')}\n\nคำพูดจริง:\n{spoken}",
-                          REVIEW_SCHEMA)
-            review = review if isinstance(review, dict) else {}
+            review = _review_stage(s, [segments[i] for i in idx], chat, model)
             alignment = str(review.get("alignment", "")).lower()
             stage |= {"alignment": alignment if alignment in ALIGNMENTS else "low",
                       "taught": _strings(review.get("taught")), "missing": _strings(review.get("missing")),

@@ -202,6 +202,32 @@ def test_pipeline_llm_down_fails_job_but_keeps_transcript(client, queued):
     assert job["status"] == "failed" and "LLM" in job["error"]
 
 
+class WorkerDied(BaseException):
+    """Like the machine sleeping mid-job: not caught by the pipeline, the job stays active."""
+
+
+def test_redelivered_job_reuses_the_saved_transcript(client, queued):
+    plan_id = _student_plan([{"code": "M", "content": "ทักทาย", "minutes": 5}])
+    sid = client.post("/api/v1/teaching-sessions", json={"title": "คลิป", "youtube_url": URL, "lesson_plan_id": plan_id},
+                      headers=as_user(STUDENT)).json()["id"]
+
+    def dies(*_):
+        raise WorkerDied
+
+    with pytest.raises(WorkerDied):
+        pipeline.run_job(queued[-1], downloader=_fake_download, engine_loader=lambda *_: FakeEngine(), chat=dies)
+    job = client.get(f"/api/v1/teaching-sessions/{sid}", headers=as_user(STUDENT)).json()["latest_job"]
+    assert job["status"] == "analyzing"
+
+    def must_not_run(*_):
+        raise AssertionError("the transcript is saved: no download or ASR on redelivery")
+
+    pipeline.run_job(queued[-1], downloader=must_not_run, engine_loader=must_not_run, chat=FakeLLM())
+    job = client.get(f"/api/v1/teaching-sessions/{sid}", headers=as_user(STUDENT)).json()["latest_job"]
+    assert job["status"] == "done", job
+    assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).status_code == 200
+
+
 def _wav_bytes(seconds_on=(4, 6, 3)) -> bytes:
     out = subprocess.run(["ffmpeg", "-v", "error", "-f", "f32le", "-ar", "16000", "-ac", "1", "-i", "-", "-f", "wav", "-"],
                          input=tone_with_pauses(seconds_on).tobytes(), capture_output=True, check=True)
