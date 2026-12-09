@@ -45,8 +45,7 @@ function Comparison() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
-          <p className="card-label">EVALUATOR COMPARISON</p>
+        <div>
           <h2>เปรียบเทียบคะแนนระหว่างกรรมการ</h2>
           <p>เทียบคะแนนที่กรรมการแต่ละคนให้นักศึกษาคนเดียวกัน (เฉพาะผลที่ส่งแล้ว) เพื่อดูความสอดคล้องของการประเมิน</p>
         </div>
@@ -73,8 +72,7 @@ function Comparison() {
             <div><span>กรรมการ</span><strong>{data.evaluators.length}</strong><small>คนที่ส่งผลแล้ว</small></div>
           </section>
 
-          <section className="system-card">
-            <p className="card-label">EVALUATOR TENDENCY</p>
+          <section className="system-card">
             <h3>แนวโน้มการให้คะแนนของกรรมการ</h3>
             <p className="muted">ค่าเฉลี่ยที่กรรมการให้สูงหรือต่ำกว่าค่าเฉลี่ยของนักศึกษาคนเดียวกัน (นับเฉพาะนักศึกษาที่มีกรรมการ 2 คนขึ้นไป) · 0 = ให้คะแนนใกล้เคียงกรรมการคนอื่น</p>
             {data.evaluators.length === 0 && <p className="muted">ยังไม่มีผลที่ส่งแล้ว</p>}
@@ -99,7 +97,7 @@ function Comparison() {
 
           <section className="system-card">
             <div className="list-heading-row">
-              <div><p className="card-label">BY STUDENT</p><h3>รายนักศึกษา</h3></div>
+              <div><h3>รายนักศึกษา</h3></div>
               <label className="check-inline"><input type="checkbox" checked={onlyFlagged} onChange={(e) => setOnlyFlagged(e.target.checked)} /> แสดงเฉพาะที่ต่างกันมาก</label>
             </div>
             <div className="course-table-wrap"><table className="result-table compare-table">

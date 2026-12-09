@@ -18,7 +18,7 @@ export default function StudentsPage() {
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        <div><p className="card-label">STUDENT ACCOUNTS</p><h2>บัญชีนักศึกษา</h2><p>บัญชีถูกสร้างอัตโนมัติจากการนำเข้า Excel · รีเซ็ตรหัสผ่านจะกลับเป็นรหัสนักศึกษา 13 หลัก</p></div>
+        <div><h2>บัญชีนักศึกษา</h2><p>บัญชีถูกสร้างอัตโนมัติจากการนำเข้า Excel · รีเซ็ตรหัสผ่านจะกลับเป็นรหัสนักศึกษา 13 หลัก</p></div>
       </section>
       {error && <p className="form-message is-error" role="alert">โหลดข้อมูลไม่สำเร็จ: {error} <button type="button" className="danger-link" onClick={load}>ลองใหม่</button></p>}
       <section className="course-panel">

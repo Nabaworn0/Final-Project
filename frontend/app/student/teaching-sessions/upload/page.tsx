@@ -79,7 +79,6 @@ function AddPractice() {
   return (
     <div className="form-layout">
       <form className="system-card form-card clip-form" onSubmit={submit}>
-        <p className="card-label">PRACTICE WITH AI</p>
         <h2>ให้ AI ช่วยดูการสอน</h2>
         <p className="form-description">ส่งการซ้อมสอนของคุณเป็นลิงก์ YouTube หรือไฟล์เสียง ระบบจะถอดเสียงและบอกว่าการสอนตรงกับแผนแต่ละขั้นแค่ไหน ใช้ทบทวนตัวเอง ไม่ใช่การส่งงาน และมีแค่คุณที่เห็น</p>
         {error && <div className="login-error" role="alert">{error}</div>}

@@ -55,7 +55,7 @@ export function LessonPlanDetail({ plan, editable, onChange }: { plan: LessonPla
     <>
       <section className="system-card extraction-summary">
         <div>
-          <p className="card-label">LESSON PLAN · เวอร์ชัน {latest.version_no}</p>
+          <p className="card-label">เวอร์ชัน {latest.version_no}</p>
           <h2>{plan.title}</h2>
         </div>
         <dl>
@@ -70,7 +70,7 @@ export function LessonPlanDetail({ plan, editable, onChange }: { plan: LessonPla
 
       <section className="system-card plan-stages">
         <div className="list-heading">
-          <div><p className="card-label">M-I-A-P STAGES</p><h2>ขั้นการสอนตามแผน</h2></div>
+          <div><h2>ขั้นการสอนตามแผน</h2></div>
           {editable && !draft && <button type="button" className="solid-link" onClick={() => { setDraft(toDraft(plan)); setMessage(null); }}>ตรวจ / แก้ไขขั้นการสอน</button>}
         </div>
         {message && <p className={`form-message ${message.error ? "is-error" : ""}`} role={message.error ? "alert" : "status"}>{message.text}</p>}
@@ -120,7 +120,6 @@ export function LessonPlanDetail({ plan, editable, onChange }: { plan: LessonPla
       </section>
 
       <section className="system-card plan-versions">
-        <p className="card-label">FILE VERSIONS</p>
         <h2>ไฟล์ที่อัปโหลด</h2>
         {[...plan.versions].reverse().map((v) => (
           <div key={v.id} className="version-row">

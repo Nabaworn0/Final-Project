@@ -75,7 +75,6 @@ export default function RubricsPage() {
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
         <div>
-          <p className="card-label">RUBRIC</p>
           <h2>เกณฑ์รูบริก (แบบประเมินการสอน)</h2>
           <p>แบบประเมินที่กรรมการใช้ให้คะแนนสอบกลางภาคและปลายภาค แก้ไขโดยสร้างรุ่นใหม่แล้วเปิดใช้ ผลประเมินเดิมยังอ้างอิงรุ่นที่ใช้ตอนประเมิน</p>
         </div>
@@ -83,7 +82,6 @@ export default function RubricsPage() {
       {message && <p className={`form-message ${message.error ? "is-error" : ""}`} role="status">{message.text}</p>}
 
       <section className="system-card">
-        <p className="card-label">VERSIONS</p>
         <h3>รุ่นของแบบประเมิน</h3>
         <div className="course-table-wrap"><table className="result-table progress-table rubric-table">
           <thead><tr><th>รุ่น</th><th>ชื่อ</th><th>ข้อ / ข้อย่อย</th><th>คะแนนรวม</th><th>ใช้ประเมินแล้ว</th><th>สถานะ</th><th /></tr></thead>
@@ -119,7 +117,7 @@ export default function RubricsPage() {
 function RubricView({ rubric }: { rubric: Rubric }) {
   return (
     <section className="system-card">
-      <p className="card-label">VERSION {rubric.version}</p>
+      <p className="card-label">รุ่นที่ {rubric.version}</p>
       <h3>{rubric.name}</h3>
       {rubric.criteria.map((c, n) => (
         <div key={c.number} className="rubric-view-crit">
@@ -142,7 +140,6 @@ function RubricEditor({ initial, pending, onCancel, onSave }: {
 
   return (
     <section className="system-card rubric-editor">
-      <p className="card-label">NEW VERSION</p>
       <h3>สร้างแบบประเมินรุ่นใหม่</h3>
       <p className="muted">แก้ชื่อข้อ คะแนนเต็ม (ทีละ 0.5) เพิ่มหรือลบข้อย่อย คะแนนเต็มรวมต้องเป็น 100 หมายเลขข้อจะเรียงให้อัตโนมัติ</p>
       <label className="rubric-name">ชื่อแบบประเมิน<input value={d.name} maxLength={200} onChange={(e) => set((x) => { x.name = e.target.value; })} /></label>

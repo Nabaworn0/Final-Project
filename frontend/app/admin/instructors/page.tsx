@@ -28,10 +28,10 @@ export default function InstructorsPage() {
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        <div><p className="card-label">INSTRUCTOR ACCOUNTS</p><h2>บัญชีอาจารย์</h2><p>สร้างบัญชีให้อาจารย์นิเทศก์ รีเซ็ตรหัสผ่าน หรือระงับบัญชี</p></div>
+        <div><h2>บัญชีอาจารย์</h2><p>สร้างบัญชีให้อาจารย์นิเทศก์ รีเซ็ตรหัสผ่าน หรือระงับบัญชี</p></div>
       </section>
       <section className="course-sheet-editor">
-        <div className="course-editor-heading"><div><p className="card-label">NEW ACCOUNT</p><h3>เพิ่มอาจารย์</h3></div></div>
+        <div className="course-editor-heading"><div><h3>เพิ่มอาจารย์</h3></div></div>
         <form onSubmit={onSubmit}>
           <fieldset className="course-fields">
             <label>ชื่อ-สกุล<input name="full_name" required /></label>

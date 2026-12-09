@@ -25,7 +25,6 @@ export default function Page() {
     <div className="course-workspace results-page">
       <section className="course-sheet-heading">
         <div>
-          <p className="card-label">MY RESULTS</p>
           <h2>ผลการประเมินของฉัน</h2>
           <p>คะแนนสอบกลางภาค/ปลายภาคจากกรรมการแต่ละคน ค่าเฉลี่ย และ Feedback รายสัปดาห์จากอาจารย์ประจำกลุ่ม</p>
         </div>
@@ -35,7 +34,6 @@ export default function Page() {
       {results.map((r) => <ExamCard key={`${r.course}-${r.cohort}-${r.kind}`} result={r} rubric={rubrics[r.evaluations[0].rubric_id]} />)}
 
       <section className="system-card weekly-mine">
-        <p className="card-label">WEEKLY FEEDBACK</p>
         <h3>Feedback ซ้อมสอนรายสัปดาห์</h3>
         {feedback.length === 0 && <p className="muted">ยังไม่มี Feedback</p>}
         <div className="weekly-history">
@@ -63,7 +61,7 @@ function ExamCard({ result, rubric }: { result: ExamResult; rubric: Rubric }) {
       <div className="course-table-wrap"><table className="result-table">
         <thead><tr>
           <th>จุดประเมิน</th><th>เต็ม</th>
-          {result.evaluations.map((e) => <th key={e.id}>{e.evaluator.full_name}</th>)}
+          {result.evaluations.map((e) => <th key={e.id} className="col-evaluator">{e.evaluator.full_name}</th>)}
           <th>เฉลี่ย</th>
         </tr></thead>
         <tbody>
@@ -71,17 +69,18 @@ function ExamCard({ result, rubric }: { result: ExamResult; rubric: Rubric }) {
             <tr key={c.number}>
               <td>{c.number}. {c.title}</td>
               <td>{c.max_score}</td>
-              {result.evaluations.map((e) => <td key={e.id}>{score(e.criteria[n]?.score)}</td>)}
+              {result.evaluations.map((e) => <td key={e.id} className="col-evaluator">{score(e.criteria[n]?.score)}</td>)}
               <td><b>{score(result.average_criteria[n]?.score)}</b></td>
             </tr>
           ))}
           <tr className="result-total">
             <td>รวม</td><td>100</td>
-            {result.evaluations.map((e) => <td key={e.id}>{score(e.total)}</td>)}
+            {result.evaluations.map((e) => <td key={e.id} className="col-evaluator">{score(e.total)}</td>)}
             <td><b>{score(result.average_total)}</b></td>
           </tr>
         </tbody>
       </table></div>
+      <p className="muted mobile-only">คะแนนของกรรมการแต่ละคน กดดูที่ปุ่มด้านล่าง</p>
       <div className="exam-evaluators">
         {result.evaluations.map((e) => (
           <button key={e.id} type="button" className={open === e.id ? "is-on" : ""} onClick={() => setOpen(open === e.id ? null : e.id)}>

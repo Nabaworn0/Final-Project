@@ -39,7 +39,6 @@ function ResponsibleWorkspace() {
     <div className="course-workspace responsible-workspace">
       <section className="course-current">
         <div>
-          <p className="card-label">RESPONSIBLE INSTRUCTORS</p>
           <h2>{cohort ? `ห้องเรียน ${cohort.name}` : "เลือกห้องเรียน"}</h2>
           <p>{cohort ? "นักศึกษาแบ่งเป็นกลุ่มตามห้องฝึกสอน โดยมีอาจารย์ผู้รับผิดชอบกลุ่มละ 1 คน" : "เลือกห้องเรียนเพื่อดูการแบ่งกลุ่มและอาจารย์ผู้รับผิดชอบ"}</p>
         </div>
@@ -52,7 +51,6 @@ function ResponsibleWorkspace() {
       {course && !cohort && (
         <section className="classroom-picker" aria-labelledby="responsible-classroom-title">
           <div className="classroom-picker-heading">
-            <p className="card-label">SELECT CLASSROOM</p>
             <h3 id="responsible-classroom-title">ห้องเรียน · {course.code}</h3>
             <p>เลือกห้องเพื่อดูนักศึกษาแต่ละกลุ่มและอาจารย์ผู้รับผิดชอบ</p>
           </div>
@@ -116,7 +114,7 @@ function ClassroomGroups({ cohort, instructors, onChange, onError }: {
           return (
             <article className="teacher-group-card" key={group.id}>
               <header>
-                <div><span>GROUP {String(group.number).padStart(2, "0")}</span><h3>กลุ่มที่ {group.number}</h3></div>
+                <div><h3>กลุ่มที่ {group.number}</h3></div>
                 <InstructorSelect group={group} instructors={instructors} onChange={onChange} />
               </header>
               <GroupMeta group={group} empty={members.length === 0} onChange={onChange} />
@@ -146,7 +144,7 @@ function ClassroomGroups({ cohort, instructors, onChange, onError }: {
 
       {unassigned.length > 0 && (
         <section className="unassigned-students">
-          <div><p className="card-label">UNASSIGNED STUDENTS</p><h3>นักศึกษาที่ยังไม่จัดกลุ่ม ({unassigned.length})</h3></div>
+          <div><h3>นักศึกษาที่ยังไม่จัดกลุ่ม ({unassigned.length})</h3></div>
           <div className="course-table-wrap">
             <table>
               <thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ–นามสกุล</th><th>เลือกกลุ่ม</th></tr></thead>

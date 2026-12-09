@@ -25,7 +25,7 @@ export default function Overview() {
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        <div><p className="card-label">ADMIN BACK OFFICE</p><h2>หลังบ้านของระบบ</h2><p>จัดการรายวิชา บัญชีผู้ใช้ และการตั้งค่าที่ใช้ร่วมกันทั้งภาควิชา</p></div>
+        <div><h2>หลังบ้านของระบบ</h2><p>จัดการรายวิชา บัญชีผู้ใช้ และการตั้งค่าที่ใช้ร่วมกันทั้งภาควิชา</p></div>
       </section>
       {error && (
         <p className="form-message is-error" role="alert">
@@ -39,7 +39,7 @@ export default function Overview() {
         <span className={waiting ? "needs-attention" : ""}>ยังไม่เคยเข้าระบบ<strong>{count(waiting)}</strong></span>
       </section>
       <section className="classroom-picker">
-        <div className="classroom-picker-heading"><p className="card-label">QUICK ACTIONS</p><h3>งานของผู้ดูแลระบบ</h3></div>
+        <div className="classroom-picker-heading"><h3>งานของผู้ดูแลระบบ</h3></div>
         <div className="classroom-picker-grid">
           <Link className="classroom-choice-link" href="/admin/courses"><span style={{ fontSize: 34 }}>รายวิชา</span><small>สร้างรายวิชาและดูจำนวนนักศึกษา</small><b>เปิด →</b></Link>
           <Link className="classroom-choice-link" href="/admin/instructors"><span style={{ fontSize: 34 }}>อาจารย์</span><small>สร้างบัญชี รีเซ็ตรหัสผ่าน ระงับบัญชี</small><b>เปิด →</b></Link>

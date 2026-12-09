@@ -24,7 +24,6 @@ export default function Page() {
     <div className="course-workspace">
       <section className="course-sheet-heading">
         <div>
-          <p className="card-label">WEEKLY PRACTICE</p>
           <h2>ซ้อมสอนรายสัปดาห์</h2>
           <p>{canWrite ? "นักศึกษาในกลุ่มที่คุณเป็นอาจารย์ประจำ · กดชื่อเพื่อเขียน Feedback รายสัปดาห์ (ไม่มีคะแนน)" : "Feedback รายสัปดาห์ของทุกกลุ่ม (ผู้ดูแลระบบดูได้อย่างเดียว)"}</p>
         </div>
@@ -38,7 +37,7 @@ export default function Page() {
       )}
       {[...groups].map(([title, rows]) => (
         <section className="weekly-student-table" key={title} style={{ marginBottom: 22 }}>
-          <div className="weekly-table-heading"><div><p className="card-label">STUDENT LIST</p><h3>{title}</h3></div><span>{rows.length} คน</span></div>
+          <div className="weekly-table-heading"><div><h3>{title}</h3></div><span>{rows.length} คน</span></div>
           <div className="course-table-wrap"><table>
             <thead><tr><th>ลำดับที่</th><th>รหัสนักศึกษา</th><th>ชื่อ–นามสกุล</th><th>Feedback ล่าสุด</th><th>จำนวนสัปดาห์</th></tr></thead>
             <tbody>{rows.map((s) => {
@@ -113,7 +112,7 @@ function FeedbackDialog({ student, canWrite, onClose, onSaved }: {
     <div className="feedback-dialog-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget && !pending) onClose(); }}>
       <section className="feedback-dialog" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
         <header>
-          <div><p className="card-label">WEEKLY FEEDBACK</p><h3 id="feedback-title">{student.full_name}</h3><span>{student.student_number} · {student.cohort} กลุ่ม {student.group_number}</span></div>
+          <div><h3 id="feedback-title">{student.full_name}</h3><span>{student.student_number} · {student.cohort} กลุ่ม {student.group_number}</span></div>
           <button type="button" aria-label="ปิด" onClick={onClose} disabled={pending}>×</button>
         </header>
         {canWrite && (

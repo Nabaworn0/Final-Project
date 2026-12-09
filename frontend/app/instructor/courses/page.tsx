@@ -50,7 +50,6 @@ function CoursesWorkspace() {
     <div className="course-workspace">
       <section className="course-sheet-heading">
         <div>
-          <p className="card-label">CLASSROOM WORKSPACE</p>
           <h2>{course ? `${course.code} ${course.name}` : "รายวิชาและห้องเรียน"}</h2>
           <p>{course ? `ภาคเรียนที่ ${course.semester}/${course.academic_year} · นำเข้ารายชื่อจาก Excel แล้วเลือกห้องเรียนเพื่อจัดกลุ่ม` : "เลือกรายวิชาเพื่อดูและจัดการรายชื่อนักศึกษา"}</p>
         </div>
@@ -66,7 +65,7 @@ function CoursesWorkspace() {
       {creating && (
         <section className="course-sheet-editor">
           <div className="course-editor-heading">
-            <div><p className="card-label">NEW COURSE</p><h3>สร้างรายวิชา</h3></div>
+            <div><h3>สร้างรายวิชา</h3></div>
             <button type="button" className="course-editor-close" aria-label="ปิด" onClick={() => setCreating(false)}>×</button>
           </div>
           <form onSubmit={onCreate}>
@@ -111,7 +110,6 @@ function CoursesWorkspace() {
           {course.cohorts.length > 0 && (
             <section className="classroom-picker" aria-labelledby="classroom-title">
               <div className="classroom-picker-heading">
-                <p className="card-label">SELECT CLASSROOM</p>
                 <h3 id="classroom-title">เลือกห้องเรียน</h3>
                 <p>เลือกห้องเพื่อดูนักศึกษา จัดกลุ่ม และกำหนดอาจารย์ผู้รับผิดชอบ</p>
               </div>
@@ -163,7 +161,6 @@ function RosterImport({ courseId, onImported }: { courseId: string; onImported: 
     <section className="course-panel course-import-preview">
       <div className="course-editor-heading">
         <div>
-          <p className="card-label">IMPORT ROSTER</p>
           <h3>นำเข้ารายชื่อจาก Excel</h3>
           <p className="course-hint">
             ไฟล์ .xlsx ของภาควิชา: แผ่นงานรายชื่อ (เช่น CED-2DERA) และแผ่นงาน “แบ่งกลุ่ม …” · นักศึกษาใหม่ได้บัญชี s&lt;รหัส&gt;@email.kmutnb.ac.th

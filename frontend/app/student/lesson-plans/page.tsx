@@ -15,7 +15,7 @@ export default function Page() {
   return (
     <section className="system-card">
       <div className="list-heading">
-        <div><p className="card-label">LESSON PLAN REFERENCES</p><h2>แผนการสอนที่อัปโหลดไว้</h2></div>
+        <div><h2>แผนการสอนที่อัปโหลดไว้</h2></div>
         <Link className="solid-link" href="/student/lesson-plans/upload">+ อัปโหลดแผนใหม่</Link>
       </div>
       {error && <p className="form-message is-error" role="alert">{error}</p>}

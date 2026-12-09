@@ -6,6 +6,7 @@ import { api, type CourseSummary } from "@/lib/api";
 
 export default function AdminCourses() {
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
+  const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   const load = () => api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setMessage({ text: e.message, error: true }));
@@ -23,6 +24,7 @@ export default function AdminCourses() {
       });
       setMessage({ text: "สร้างรายวิชาแล้ว" });
       formEl.reset();
+      setCreating(false);
       load();
     } catch (e) {
       setMessage({ text: (e as Error).message, error: true });
@@ -32,10 +34,11 @@ export default function AdminCourses() {
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        <div><p className="card-label">COURSES</p><h2>รายวิชาทั้งหมด</h2><p>อาจารย์สร้างรายวิชาเองได้จากพื้นที่อาจารย์ ผู้ดูแลระบบเห็นทุกรายวิชา</p></div>
+        <div><h2>รายวิชาทั้งหมด</h2><p>อาจารย์สร้างรายวิชาเองได้จากพื้นที่อาจารย์ ผู้ดูแลระบบเห็นทุกรายวิชา</p></div>
+        <div className="course-sheet-actions"><button type="button" onClick={() => setCreating(!creating)}>{creating ? "ปิดฟอร์ม" : "+ สร้างรายวิชา"}</button></div>
       </section>
-      <section className="course-sheet-editor">
-        <div className="course-editor-heading"><div><p className="card-label">NEW COURSE</p><h3>สร้างรายวิชา</h3></div></div>
+      {creating && <section className="course-sheet-editor">
+        <div className="course-editor-heading"><div><h3>สร้างรายวิชา</h3></div></div>
         <form onSubmit={onCreate}>
           <fieldset className="course-fields">
             <label>รหัสวิชา<input name="code" required /></label>
@@ -45,7 +48,7 @@ export default function AdminCourses() {
             <div className="course-actions"><button type="submit">บันทึกรายวิชา</button></div>
           </fieldset>
         </form>
-      </section>
+      </section>}
       {message && <p className={`form-message ${message.error ? "is-error" : ""}`}>{message.text}</p>}
       <section className="weekly-student-table">
         <div className="weekly-table-heading"><h3>รายวิชา</h3><span>{courses ? courses.length : "—"} รายวิชา</span></div>

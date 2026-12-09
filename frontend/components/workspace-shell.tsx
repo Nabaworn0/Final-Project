@@ -50,6 +50,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
 
   const items = nav.filter((n) => !n.roles || n.roles.includes(user.role));
   const title = Object.entries(titles).find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "";
+  const area = portal === "ADMIN" ? "ผู้ดูแลระบบ" : portal === "INSTRUCTOR" ? "อาจารย์" : "นักศึกษา";
   const roleText = user.role === "admin" ? "ผู้ดูแลระบบ" : user.role === "instructor" ? "อาจารย์ผู้ประเมิน" : "นักศึกษาฝึกสอน";
 
   return (
@@ -60,7 +61,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
             <Image className="brand-logo brand-logo-sidebar" src="/ced-logo-mark.png" width={64} height={64} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" />
             <span className="brand-copy-web"><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
           </Link>
-          <p className="role-chip">{portal} PORTAL</p>
+          <p className="role-chip">สำหรับ{area}</p>
           <nav>
             {items.map((item, index) => {
               const number = <span>{String(index + 1).padStart(2, "0")}</span>;
@@ -74,12 +75,16 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
             <span>{user.full_name.trim().charAt(0) || "?"}</span>
             <div><strong>{user.full_name}</strong><small>{roleText}</small></div>
           </div>
+          <div className="system-user-links">
+            <Link href="/change-password">เปลี่ยนรหัสผ่าน</Link>
+            <button type="button" onClick={logout}>ออกจากระบบ</button>
+          </div>
         </aside>
         <section className="system-main">
           <header className="system-topbar">
             <button className="system-menu" type="button" aria-expanded={menuOpen} aria-label="เปิดเมนู" onClick={() => setMenuOpen(!menuOpen)}>☰</button>
-            <div><p>{portal} WORKSPACE</p><h1>{title}</h1></div>
-            <Link href="/change-password">{homeLabel}</Link>
+            <div><p>พื้นที่{area}</p><h1>{title}</h1></div>
+            <Link className="topbar-password" href="/change-password">{homeLabel}</Link>
             <div className="logout-form"><button type="button" onClick={logout}>ออกจากระบบ</button></div>
           </header>
           <div className="system-content">{children}</div>

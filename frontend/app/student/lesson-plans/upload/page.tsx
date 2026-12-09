@@ -32,7 +32,6 @@ export default function Page() {
   return (
     <div className="upload-first-layout">
       <form className="system-card upload-first-card" onSubmit={submit}>
-        <p className="card-label">LESSON PLAN REFERENCE</p>
         <h2>อัปโหลดแผนการสอน</h2>
         <p>ระบบจะอ่านไฟล์และแยกขั้นการสอน M-I-A-P พร้อมเวลาของแต่ละขั้นให้อัตโนมัติ จากนั้นให้ตรวจและแก้ไขให้ถูกต้องก่อนนำไปเทียบกับคลิปฝึกสอน</p>
         {error && <div className="login-error" role="alert">{error}</div>}

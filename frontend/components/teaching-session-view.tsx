@@ -98,7 +98,7 @@ export function TeachingSessionView({ id }: { id: string }) {
       {error && <p className="form-message is-error" role="alert">{error}</p>}
 
       <section className="system-card extraction-summary">
-        <div><p className="card-label">PRACTICE WITH AI · {SOURCE_LABEL[ts.source]}</p><h2>{ts.title}</h2></div>
+        <div><p className="card-label">{SOURCE_LABEL[ts.source]}</p><h2>{ts.title}</h2></div>
         <dl>
           <div><dt>ส่งเมื่อ</dt><dd>{thaiDate(ts.created_at)}</dd></div>
           <div><dt>แผนการสอน</dt><dd>{ts.lesson_plan_id ? <Link href={`${planBase}/${ts.lesson_plan_id}`}>{ts.lesson_plan_title} ↗</Link> : "ไม่ได้เลือก (ถอดเสียงอย่างเดียว)"}</dd></div>
@@ -129,7 +129,7 @@ export function TeachingSessionView({ id }: { id: string }) {
 
         <section className="system-card transcript-panel">
           <div className="transcript-head">
-            <div><p className="card-label">TRANSCRIPT</p><h2>ข้อความถอดเสียง</h2></div>
+            <div><h2>ข้อความถอดเสียง</h2></div>
             {segments.length > 0 && <label className="follow-toggle"><input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> เลื่อนตาม{ts.source === "audio" ? "เสียง" : "วิดีโอ"}</label>}
           </div>
           {!transcript && <p className="muted">{isActive(job) ? "จะแสดงเมื่อถอดเสียงเสร็จ" : "ยังไม่มีข้อความถอดเสียง"}</p>}
@@ -153,7 +153,6 @@ export function TeachingSessionView({ id }: { id: string }) {
 
       {(ts.lesson_plan_id || analysis) && (
         <section className="system-card analysis-panel">
-          <p className="card-label">PLAN–PRACTICE ALIGNMENT</p>
           <h2>เทียบการสอนจริงกับแผน (ขั้น M-I-A-P)</h2>
           <p className="ai-note">ผลนี้เป็นข้อเสนอแนะจาก AI ไม่ใช่คะแนน อาจารย์ผู้ประเมินเป็นผู้ตัดสิน</p>
           {!analysis && <p className="muted">{isActive(job) ? "จะแสดงเมื่อวิเคราะห์เสร็จ" : "ยังไม่มีผลวิเคราะห์"}</p>}

@@ -20,7 +20,7 @@ export default function Page() {
   return (
     <section className="system-card">
       <div className="list-heading">
-        <div><p className="card-label">STUDENT LESSON PLANS</p><h2>แผนการสอนของนักศึกษา</h2></div>
+        <div><h2>แผนการสอนของนักศึกษา</h2></div>
         <input className="plan-search" type="search" placeholder="ค้นหาชื่อแผน ชื่อ หรือรหัสนักศึกษา" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
       {error && <p className="form-message is-error" role="alert">{error}</p>}

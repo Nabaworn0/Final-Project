@@ -7,7 +7,7 @@ export default function ProfilePage() {
   const user = useUser();
   return (
     <div className="course-workspace">
-      <section className="course-sheet-heading"><div><p className="card-label">PROFILE</p><h2>{user.full_name}</h2></div></section>
+      <section className="course-sheet-heading"><div><h2>{user.full_name}</h2></div></section>
       <section className="responsible-summary">
         <span>รหัสนักศึกษา <strong>{user.student_number ?? "—"}</strong></span>
         <span>อีเมล <strong style={{ fontSize: 15 }}>{user.email}</strong></span>

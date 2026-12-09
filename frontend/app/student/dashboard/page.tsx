@@ -28,8 +28,7 @@ export default function StudentDashboard() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
-          <p className="card-label">MY PROGRESS</p>
+        <div>
           <h2>สวัสดี {user.full_name}</h2>
           <p>พัฒนาการจากคะแนนสอบกลางภาค–ปลายภาค และ Feedback รายสัปดาห์จากอาจารย์ประจำกลุ่ม</p>
         </div>
@@ -68,8 +67,7 @@ export default function StudentDashboard() {
               {mid && <Focus label="ควรพัฒนา" items={weakest(rubric, (fin ?? mid).average_criteria)} />}
             </section>
 
-            <section className="system-card weekly-mine">
-              <p className="card-label">WEEKLY FEEDBACK</p>
+            <section className="system-card weekly-mine">
               <h3>Feedback ล่าสุด</h3>
               {course.feedback.length === 0 && <p className="muted">ยังไม่มี Feedback</p>}
               <div className="weekly-history">

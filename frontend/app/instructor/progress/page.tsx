@@ -48,8 +48,7 @@ function Progress() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
-          <p className="card-label">PROGRESS & FEEDBACK</p>
+        <div>
           <h2>พัฒนาการและ Feedback</h2>
           <p>ภาพรวมนักศึกษาทุกกลุ่มในรายวิชา: Feedback รายสัปดาห์ คะแนนสอบกลางภาค–ปลายภาค (เฉลี่ยจากกรรมการที่ส่งผลแล้ว)</p>
         </div>
@@ -91,8 +90,7 @@ function Progress() {
             />
           </section>
 
-          <section className="system-card">
-            <p className="card-label">STUDENTS</p>
+          <section className="system-card">
             <h3>รายนักศึกษา</h3>
             <div className="course-table-wrap"><table className="result-table progress-table">
               <thead><tr>
