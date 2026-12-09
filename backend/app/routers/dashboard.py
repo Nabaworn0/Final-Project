@@ -22,7 +22,7 @@ from ..schemas import (
     ComparedStudent, CourseProgress, CriterionTotal, EvaluatorComparison, EvaluatorScore, EvaluatorTendency,
     ExamSummary, PersonOut, ProgressStudent, WeeklyFeedbackOut,
 )
-from .evaluations import _totals
+from .evaluations import _totals, active_rubric
 
 router = APIRouter(tags=["dashboard"])
 DB = Annotated[Session, Depends(get_session)]
@@ -53,17 +53,29 @@ def _submitted(session: Session, enrollment_ids: list[uuid.UUID], kind: ExamKind
         .order_by(Evaluation.submitted_at)))
 
 
+def _course_rubric(session: Session, evaluations: list[Evaluation]) -> uuid.UUID:
+    """The form most of these evaluations were scored on (per-point charts need one form);
+    the active form when there are none yet."""
+    counts: dict[uuid.UUID, int] = {}
+    for e in evaluations:
+        counts[e.rubric_id] = counts.get(e.rubric_id, 0) + 1
+    return max(counts, key=lambda k: counts[k]) if counts else active_rubric(session).id
+
+
 def _average(values: list[float]) -> float | None:
     return round(sum(values) / len(values), 2) if values else None
 
 
-def _summary(evaluations: list[Evaluation], committee: int) -> ExamSummary:
+def _summary(evaluations: list[Evaluation], committee: int, rubric_id: uuid.UUID) -> ExamSummary:
+    """Totals average every submitted evaluation; per-point averages only those on the course's form
+    (another version can have other points)."""
     if not evaluations:
         return ExamSummary(submitted=0, committee=committee, average_total=None, criteria=[])
     per = [_totals(e, e.rubric) for e in evaluations]
+    same = [p for e, p in zip(evaluations, per, strict=True) if e.rubric_id == rubric_id]
     criteria = [CriterionTotal(number=c.number, max_score=c.max_score,
-                               score=_average([p[1][i].score for p in per if p[1][i].score is not None]))
-                for i, c in enumerate(per[0][1])]
+                               score=_average([p[1][i].score for p in same if p[1][i].score is not None]))
+                for i, c in enumerate(same[0][1])] if same else []
     return ExamSummary(submitted=len(evaluations), committee=committee,
                        average_total=_average([p[0] for p in per if p[0] is not None]), criteria=criteria)
 
@@ -73,8 +85,10 @@ def course_progress(course_id: uuid.UUID, _: Staff, session: DB):
     """Every student of the course: weekly feedback so far and the midterm/final averages."""
     enrollments = _course_enrollments(session, course_id)
     ids = [e.id for e in enrollments]
+    submitted = _submitted(session, ids)
+    rubric_id = _course_rubric(session, submitted)
     by_student: dict[tuple[uuid.UUID, ExamKind], list[Evaluation]] = {}
-    for e in _submitted(session, ids):
+    for e in submitted:
         by_student.setdefault((e.enrollment_id, e.kind), []).append(e)
     committee: dict[tuple[uuid.UUID, ExamKind], int] = {}
     group_ids = {e.group_id for e in enrollments if e.group_id}
@@ -98,10 +112,10 @@ def course_progress(course_id: uuid.UUID, _: Staff, session: DB):
             latest_feedback=WeeklyFeedbackOut(id=latest.id, week=latest.week, comment=latest.comment,
                                               instructor=PersonOut.model_validate(latest.instructor),
                                               updated_at=latest.updated_at) if latest else None,
-            midterm=_summary(by_student.get((e.id, ExamKind.midterm), []), committee.get((e.group_id, ExamKind.midterm), 0)),
-            final=_summary(by_student.get((e.id, ExamKind.final), []), committee.get((e.group_id, ExamKind.final), 0)),
+            midterm=_summary(by_student.get((e.id, ExamKind.midterm), []), committee.get((e.group_id, ExamKind.midterm), 0), rubric_id),
+            final=_summary(by_student.get((e.id, ExamKind.final), []), committee.get((e.group_id, ExamKind.final), 0), rubric_id),
         ))
-    return CourseProgress(course_id=course_id, students=students)
+    return CourseProgress(course_id=course_id, rubric_id=rubric_id, students=students)
 
 
 @router.get("/courses/{course_id}/evaluator-comparison/{kind}", response_model=EvaluatorComparison)
@@ -109,8 +123,10 @@ def evaluator_comparison(course_id: uuid.UUID, kind: ExamKind, _: Staff, session
     """How committee members scored the same students: per-student spread and each evaluator's tendency
     (how far above or below the student's average they score, over students with two or more evaluators)."""
     enrollments = _course_enrollments(session, course_id)
+    submitted = _submitted(session, [e.id for e in enrollments], kind)
+    rubric_id = _course_rubric(session, submitted)
     evaluations: dict[uuid.UUID, list[Evaluation]] = {}
-    for e in _submitted(session, [e.id for e in enrollments], kind):
+    for e in submitted:
         evaluations.setdefault(e.enrollment_id, []).append(e)
 
     students = []
@@ -121,7 +137,7 @@ def evaluator_comparison(course_id: uuid.UUID, kind: ExamKind, _: Staff, session
         for ev in evaluations.get(enrollment.id, []):
             total, criteria, _ = _totals(ev, ev.rubric)
             scores.append(EvaluatorScore(evaluator=PersonOut.model_validate(ev.evaluator), total=total or 0,
-                                         criteria=criteria))
+                                         criteria=criteria if ev.rubric_id == rubric_id else []))
             given.setdefault(ev.evaluator_id, (ev.evaluator, []))[1].append(total or 0)
         if not scores:
             continue
@@ -142,5 +158,5 @@ def evaluator_comparison(course_id: uuid.UUID, kind: ExamKind, _: Staff, session
         mean_difference=_average(differences.get(person.id, [])), compared=len(differences.get(person.id, [])),
     ) for person, totals in given.values()]
     tendencies.sort(key=lambda t: t.evaluator.full_name)
-    return EvaluatorComparison(course_id=course_id, kind=kind.value, threshold=FLAG_DIFFERENCE,
+    return EvaluatorComparison(course_id=course_id, rubric_id=rubric_id, kind=kind.value, threshold=FLAG_DIFFERENCE,
                                students=students, evaluators=tendencies)

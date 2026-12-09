@@ -30,11 +30,12 @@ function Progress() {
   const courseId = params.get("course") ?? courses?.[0]?.id;
 
   useEffect(() => {
-    Promise.all([api<CourseSummary[]>("/courses"), api<Rubric>("/rubrics/active")])
-      .then(([c, r]) => { setCourses(c); setRubric(r); }).catch((e) => setError(e.message));
+    api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message));
   }, []);
   useEffect(() => {
-    if (courseId) api<CourseProgress>(`/courses/${courseId}/progress`).then(setProgress).catch((e) => setError(e.message));
+    if (courseId) api<CourseProgress>(`/courses/${courseId}/progress`)
+      .then(async (p) => { setRubric(await api<Rubric>(`/rubrics/${p.rubric_id}`)); setProgress(p); })
+      .catch((e) => setError(e.message));
   }, [courseId]);
 
   const groups = useMemo(() => [...new Set(progress?.students.map((s) => `${s.cohort} · กลุ่ม ${s.group_number ?? "–"}`))], [progress]);

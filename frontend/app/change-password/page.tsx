@@ -46,7 +46,7 @@ export default function ChangePasswordPage() {
         <h1>ตั้งรหัสผ่านใหม่</h1>
         {user?.must_change_password && <div className="login-error" role="status">เข้าใช้ครั้งแรก กรุณาตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งาน</div>}
         {error && <div className="login-error" role="alert">{error}</div>}
-        <form onSubmit={onSubmit}>
+        <form method="post" onSubmit={onSubmit}>
           <label>รหัสผ่านปัจจุบัน<input name="current_password" type="password" autoComplete="current-password" required /></label>
           <label>รหัสผ่านใหม่ (อย่างน้อย 8 ตัว ห้ามใช้รหัสนักศึกษา)<input name="new_password" type="password" minLength={8} autoComplete="new-password" required /></label>
           <label>ยืนยันรหัสผ่านใหม่<input name="confirm" type="password" minLength={8} autoComplete="new-password" required /></label>

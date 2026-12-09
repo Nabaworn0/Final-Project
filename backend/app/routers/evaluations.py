@@ -200,7 +200,7 @@ def _out(session: Session, kind: ExamKind, enrollment: Enrollment, evaluator: Us
          rubric: Rubric) -> EvaluationOut:
     total, criteria, scored = _totals(evaluation, rubric)
     return EvaluationOut(
-        id=evaluation.id if evaluation else None, kind=kind.value, enrollment_id=enrollment.id,
+        id=evaluation.id if evaluation else None, rubric_id=rubric.id, kind=kind.value, enrollment_id=enrollment.id,
         student=_person(enrollment.student), student_number=enrollment.student.student_number,
         group_number=enrollment.group.number if enrollment.group else None, cohort=enrollment.cohort.name,
         final_team=enrollment.final_team,

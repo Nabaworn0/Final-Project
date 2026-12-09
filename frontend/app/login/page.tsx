@@ -43,7 +43,7 @@ export default function LoginPage() {
       <section className="login-card">
         <h1>เข้าสู่ระบบ</h1>
         {error && <div className="login-error" role="alert">{error}</div>}
-        <form onSubmit={onSubmit}>
+        <form method="post" onSubmit={onSubmit}>
           <label>อีเมลมหาวิทยาลัย หรือรหัสนักศึกษา
             <input name="username" autoComplete="username" placeholder="s68xxxxxxxxxx@email.kmutnb.ac.th" required />
           </label>

@@ -32,8 +32,8 @@ export default function Page() {
   }
 
   useEffect(() => {
-    Promise.all([api<Rubric>("/rubrics/active"), api<Evaluation>(`/evaluations/${kind}/${enrollment}`)])
-      .then(([r, e]) => { setRubric(r); apply(e); })
+    api<Evaluation>(`/evaluations/${kind}/${enrollment}`)
+      .then(async (e) => { setRubric(await api<Rubric>(`/rubrics/${e.rubric_id}`)); apply(e); })
       .catch((e) => setError(e.message));
   }, [kind, enrollment]);
 

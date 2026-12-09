@@ -348,3 +348,19 @@ tr.is-flagged>td{background:#fff6ee}.flag-warn{color:#9a4a00;font-weight:800}
 .check-inline{white-space:nowrap}.check-inline input{width:18px;height:18px;min-height:0;margin:0;padding:0}
 .course-workspace .link-button{text-align:left}
 .compare-detail td:first-child{white-space:normal!important;min-width:180px}.compare-detail th{white-space:normal!important}
+/* Part 6: admin rubric + AI */
+.row-actions{display:flex;flex-wrap:wrap;gap:6px}.course-workspace .row-actions button{min-height:32px;padding:4px 10px;font-size:13px}.course-workspace button.danger{border-color:var(--course-pradoo);color:var(--course-pradoo);background:#fff}
+tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:block}
+.rubric-view-crit h5{display:flex;justify-content:space-between;gap:12px;margin:14px 0 6px;font-size:15px}.rubric-view-crit ul{margin:0;padding:0;list-style:none}.rubric-view-crit li{display:flex;justify-content:space-between;gap:12px;padding:5px 0 5px 14px;border-bottom:1px dashed var(--line);font-size:14px}
+.rubric-name{display:grid;gap:6px;margin:12px 0 16px;font-weight:700}.rubric-name input,.rubric-edit-head input,.rubric-edit-item input{padding:8px 10px;border:1px solid #afc4c4;font:inherit}
+.rubric-edit-crit{margin:0 0 14px;padding:12px 14px;border:1px solid var(--course-line);background:#fbfdfc}.rubric-edit-crit legend{display:flex;gap:8px;align-items:center;padding:0 6px;font-weight:800}.rubric-edit-crit legend span{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--course-accent);color:#fff;font-size:13px}
+.rubric-edit-head{display:grid;grid-template-columns:150px 70px 1fr auto;gap:8px;align-items:end;margin-bottom:8px}.rubric-edit-head label{display:grid;gap:4px;font-size:13px;font-weight:700}
+.rubric-edit-item{display:grid;grid-template-columns:44px 1fr 90px 40px;gap:8px;align-items:center;margin-top:6px}.course-workspace .rubric-edit-item button{min-height:36px;padding:4px}.course-workspace .add-item{margin-top:8px;min-height:34px;padding:4px 12px;font-size:13px}
+.eval-bar strong.is-off{color:var(--course-pradoo)}
+.status-ok{color:#17664f!important;font-size:22px!important}.status-bad{color:var(--course-pradoo)!important;font-size:22px!important}
+.ai-form{display:grid;gap:18px;max-width:720px}.ai-form label{display:grid;gap:6px;font-weight:700}.ai-form select,.ai-form input{max-width:420px;padding:10px 12px;border:1px solid #afc4c4;font:inherit;background:#fff}.ai-form small{font-weight:500;line-height:1.6}.ai-form code{padding:1px 5px;background:#eef2f1;font-size:12px}
+.job-counts{display:flex;flex-wrap:wrap;gap:8px}.job-counts span{display:flex;gap:8px;align-items:center;padding:6px 12px;border:1px solid var(--course-line);background:#fff;font-size:14px}.job-counts b{font:800 16px var(--font-manrope)}.job-counts .is-bad{border-color:#e7b9c2;background:#fff4f6;color:#8c1730}
+.ai-subhead{margin:18px 0 8px;font-size:15px}.failure-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}.failure-list li{display:grid;gap:2px;padding:8px 12px;border-left:3px solid #e7b9c2;background:#fffafb;font-size:13px;line-height:1.5;word-break:break-word}
+@media (max-width:760px){.rubric-edit-head{grid-template-columns:1fr 1fr}.rubric-edit-item{grid-template-columns:36px 1fr 70px 36px}}
+.stat-tiles strong.status-ok,.stat-tiles strong.status-bad{font-size:20px!important;line-height:1.3}
+.rubric-table th{white-space:nowrap!important}.rubric-table td:nth-child(2){min-width:220px}

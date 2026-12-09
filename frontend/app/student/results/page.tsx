@@ -2,23 +2,23 @@
 
 import { useEffect, useState } from "react";
 import {
-  api, EXAM_LABEL, score, thaiDate, type Evaluation, type ExamResult, type MyWeeklyFeedback, type Rubric,
+  api, EXAM_LABEL, loadRubrics, score, thaiDate, type Evaluation, type ExamResult, type MyWeeklyFeedback, type Rubric,
 } from "@/lib/api";
 
 export default function Page() {
   const [results, setResults] = useState<ExamResult[] | null>(null);
   const [weekly, setWeekly] = useState<MyWeeklyFeedback[] | null>(null);
-  const [rubric, setRubric] = useState<Rubric | null>(null);
+  const [rubrics, setRubrics] = useState<Record<string, Rubric> | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    Promise.all([api<ExamResult[]>("/me/exam-results"), api<MyWeeklyFeedback[]>("/me/weekly-feedback"), api<Rubric>("/rubrics/active")])
-      .then(([r, w, rb]) => { setResults(r); setWeekly(w); setRubric(rb); })
+    Promise.all([api<ExamResult[]>("/me/exam-results"), api<MyWeeklyFeedback[]>("/me/weekly-feedback")])
+      .then(async ([r, w]) => { setRubrics(await loadRubrics(r.map((x) => x.evaluations[0].rubric_id))); setResults(r); setWeekly(w); })
       .catch((e) => setError(e.message));
   }, []);
 
   if (error) return <div className="login-error" role="alert">{error}</div>;
-  if (!results || !weekly || !rubric) return <p className="muted">กำลังโหลด…</p>;
+  if (!results || !weekly || !rubrics) return <p className="muted">กำลังโหลด…</p>;
   const feedback = weekly.flatMap((c) => c.feedback.map((f) => ({ ...f, course: c.course })));
 
   return (
@@ -32,7 +32,7 @@ export default function Page() {
       </section>
 
       {results.length === 0 && <section className="system-card"><p className="muted">ยังไม่มีผลสอบ ผลจะขึ้นเมื่อกรรมการส่งผลการประเมิน</p></section>}
-      {results.map((r) => <ExamCard key={`${r.course}-${r.cohort}-${r.kind}`} result={r} rubric={rubric} />)}
+      {results.map((r) => <ExamCard key={`${r.course}-${r.cohort}-${r.kind}`} result={r} rubric={rubrics[r.evaluations[0].rubric_id]} />)}
 
       <section className="system-card weekly-mine">
         <p className="card-label">WEEKLY FEEDBACK</p>

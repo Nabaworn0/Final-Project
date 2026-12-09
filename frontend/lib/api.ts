@@ -181,7 +181,7 @@ export type ExamGroup = {
 export type ExamBoard = { course_id: string; kind: ExamKind; groups: ExamGroup[]; instructors: Person[] };
 export type CriterionTotal = { number: number; score: number | null; max_score: number };
 export type Evaluation = {
-  id: string | null; kind: ExamKind; enrollment_id: string; student: Person; student_number: string | null;
+  id: string | null; rubric_id: string; kind: ExamKind; enrollment_id: string; student: Person; student_number: string | null;
   group_number: number | null; cohort: string; final_team: number | null; teammates: Person[]; evaluator: Person;
   status: EvaluationStatus | null; topic: string | null; taught_on: string | null; scores: Record<string, number>;
   criterion_comments: Record<string, string>; comment: string | null; total: number | null; criteria: CriterionTotal[];
@@ -206,7 +206,7 @@ export type ProgressStudent = {
   student_number: string | null; full_name: string; final_team: number | null; feedback_weeks: number[];
   latest_feedback: WeeklyFeedback | null; midterm: ExamSummary; final: ExamSummary;
 };
-export type CourseProgress = { course_id: string; students: ProgressStudent[] };
+export type CourseProgress = { course_id: string; rubric_id: string; students: ProgressStudent[] };
 export type EvaluatorScore = { evaluator: Person; total: number; criteria: CriterionTotal[] };
 export type ComparedStudent = {
   enrollment_id: string; cohort: string; group_number: number | null; student_number: string | null; full_name: string;
@@ -214,7 +214,30 @@ export type ComparedStudent = {
 };
 export type EvaluatorTendency = { evaluator: Person; evaluated: number; mean_total: number; mean_difference: number | null; compared: number };
 export type EvaluatorComparison = {
-  course_id: string; kind: ExamKind; threshold: number; students: ComparedStudent[]; evaluators: EvaluatorTendency[];
+  course_id: string; rubric_id: string; kind: ExamKind; threshold: number; students: ComparedStudent[]; evaluators: EvaluatorTendency[];
 };
 /** Chart colours (validated for colour-blind separation): midterm blue, final orange. */
 export const EXAM_COLOR: Record<ExamKind, string> = { midterm: "#257de0", final: "#d4890a" };
+
+/** Rubrics by id (an evaluation is read against the version it was scored on). */
+export async function loadRubrics(ids: string[]): Promise<Record<string, Rubric>> {
+  const unique = [...new Set(ids)];
+  const list = await Promise.all(unique.map((id) => api<Rubric>(`/rubrics/${id}`)));
+  return Object.fromEntries(list.map((r) => [r.id, r]));
+}
+
+// --- admin (Part 6) ---
+export type RubricSummary = {
+  id: string; name: string; version: number; is_active: boolean; created_at: string;
+  criteria_count: number; item_count: number; total: number; evaluation_count: number;
+};
+export type RubricDraft = {
+  name: string;
+  criteria: { section: string; form: string; title: string; items: { title: string; max_score: number }[] }[];
+};
+export type AiSettings = { llm_model: string; max_video_minutes: number };
+export type AiStatus = {
+  ollama_ok: boolean; ollama_error: string | null; models: { name: string; size_gb: number }[]; worker_ok: boolean;
+  jobs: Record<string, number>; recent_failures: { finished_at: string | null; error: string | null }[];
+  settings: AiSettings; defaults: AiSettings; asr_engine: string;
+};

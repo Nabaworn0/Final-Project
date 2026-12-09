@@ -18,7 +18,7 @@ from sqlalchemy import select
 from ..config import settings
 from ..db import SessionLocal
 from ..models import AlignmentResult, AnalysisJob, ClipSource, JobStatus, LessonPlanVersion, Transcript
-from . import asr, llm
+from . import asr, llm, runtime_settings
 from .youtube import DownloadError, download_audio
 
 log = logging.getLogger(__name__)
@@ -40,11 +40,11 @@ def _free_asr() -> None:
 
 
 def _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, engine_loader,
-                progress, last) -> list[dict]:
+                progress, last, max_minutes: int) -> list[dict]:
     """Get the audio, transcribe it and save the Transcript. Progress 0-50."""
     _update(job_id, status=JobStatus.downloading, progress=0, started_at=datetime.now(UTC), error=None)
     if uploaded is None:
-        audio_path, _ = downloader(video_id, audio_dir, settings.max_video_minutes, progress(0, 15))
+        audio_path, _ = downloader(video_id, audio_dir, max_minutes, progress(0, 15))
     elif uploaded.is_file():
         audio_path = uploaded
     else:
@@ -55,8 +55,8 @@ def _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, 
     engine = engine_loader(engine_name, settings.asr_threads)
     audio = asr.load_audio(str(audio_path))
     minutes = len(audio) / asr.SAMPLE_RATE / 60
-    if minutes > settings.max_video_minutes:
-        raise DownloadError(f"เสียงยาว {minutes:.0f} นาที เกินกำหนด {settings.max_video_minutes} นาที")
+    if minutes > max_minutes:
+        raise DownloadError(f"เสียงยาว {minutes:.0f} นาที เกินกำหนด {max_minutes} นาที")
     started = time.monotonic()
     segments = [s.as_dict() for s in asr.transcribe(audio, engine, progress(15, 50))]
     duration = round(len(audio) / asr.SAMPLE_RATE, 2)
@@ -78,6 +78,7 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
         video_id = job.session.youtube_id
         uploaded = settings.upload_dir / job.session.audio_path if job.session.source == ClipSource.audio else None
         engine_name = job.engine
+        ai = runtime_settings.load(session)
         plan_version = None
         if job.session.lesson_plan_id:
             plan_version = session.scalars(
@@ -102,7 +103,7 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
     try:
         if saved_segments is None:
             segments = _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, engine_loader,
-                                   progress, last)
+                                   progress, last, ai["max_video_minutes"])
         else:
             log.info("job %s: reusing the saved transcript", job_id)
             segments = saved_segments
@@ -114,16 +115,16 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
             plan_version_id, structured = plan
             started = time.monotonic()
             try:
-                labels = llm.label_segments(segments, structured, chat, settings.llm_label_model, progress(50, 85))
-                stages = llm.review_stages(segments, labels, structured, chat, settings.llm_review_model, progress(85, 99))
+                model = ai["llm_model"]
+                labels = llm.label_segments(segments, structured, chat, model, progress(50, 85))
+                stages = llm.review_stages(segments, labels, structured, chat, model, progress(85, 99))
             finally:
                 if chat is llm.ollama_chat:
-                    for model in {settings.llm_label_model, settings.llm_review_model}:
-                        llm.unload(model)
+                    llm.unload(model)
             with SessionLocal() as session:
                 job = session.get(AnalysisJob, job_id)
                 job.alignment = AlignmentResult(
-                    plan_version_id=plan_version_id, model=settings.llm_label_model,
+                    plan_version_id=plan_version_id, model=model,
                     processing_s=round(time.monotonic() - started, 2), segment_stages=labels, stages=stages)
                 session.commit()
 
