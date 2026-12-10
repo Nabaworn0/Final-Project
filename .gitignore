@@ -12,6 +12,9 @@ __pycache__/
 .pytest_cache/
 backend/uploads/
 
+# data backups (real student data: never commit)
+backups/
+
 # env
 .env
 .env.*

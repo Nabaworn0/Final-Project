@@ -78,6 +78,25 @@ services:
     volumes:
       - ollama:/root/.ollama
 
+  # Backup / restore of the database and uploaded files (scripts/data.sh). Not started by "up":
+  #   docker compose run --rm data backup | list | restore <file>
+  data:
+    image: postgres:17
+    profiles: ["tools"]
+    environment:
+      PGHOST: db
+      PGUSER: ced
+      PGPASSWORD: ced
+      PGDATABASE: ced
+    volumes:
+      - uploads:/data/uploads
+      - ./backups:/backups
+      - ./scripts/data.sh:/data.sh:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    entrypoint: ["sh", "/data.sh"]
+
 volumes:
   pgdata:
   uploads:

@@ -133,6 +133,29 @@ npm run dev          # http://localhost:3000
 บัญชีนักศึกษาจริงสร้างจากการนำเข้ารายชื่อ Excel โดยอีเมลคือ `s<รหัส 13 หลัก>@email.kmutnb.ac.th`
 รหัสผ่านแรกคือรหัสนักศึกษา และระบบบังคับให้เปลี่ยนเมื่อเข้าครั้งแรก
 
+### สำรองและย้ายข้อมูลไปเครื่องอื่น
+
+ข้อมูลของระบบมี 2 ส่วน คือฐานข้อมูล PostgreSQL และไฟล์ที่อัปโหลด (แผนการสอน, ไฟล์เสียง)
+คำสั่งด้านล่างเก็บทั้งสองส่วนเป็นไฟล์เดียวในโฟลเดอร์ `backups/` ใช้ได้ทั้ง Windows และ Linux
+เพราะรันอยู่ใน container (`scripts/data.sh`) โมเดล AI ไม่ได้รวมอยู่ในไฟล์ เครื่องใหม่จะดาวน์โหลดเอง
+
+```bash
+# สำรองข้อมูล -> backups/ced-YYYYMMDD-HHMMSS.tar.gz
+docker compose run --rm data backup
+docker compose run --rm data list            # ดูไฟล์ที่มี
+
+# กู้ข้อมูล (บนเครื่องใหม่: clone repo, docker compose up -d, แล้วคัดลอกไฟล์ไปไว้ใน backups/)
+docker compose stop api worker
+docker compose run --rm data restore ced-YYYYMMDD-HHMMSS.tar.gz
+docker compose up -d
+```
+
+- **restore จะแทนที่ข้อมูลทั้งหมดของเครื่องนั้น** ก่อนแทนที่ สคริปต์จะสำรองข้อมูลเดิมไว้เป็น
+  `backups/before-restore-*.tar.gz` ให้อัตโนมัติ และจะไม่ทำงานถ้า api/worker ยังเปิดอยู่
+- ไฟล์ backup ที่มาจากระบบเวอร์ชันเก่าใช้ได้ เมื่อ `docker compose up -d` API จะอัปเดตโครงสร้างฐานข้อมูลให้
+- ไฟล์ใน `backups/` มีข้อมูลนักศึกษาจริง: git ไม่เก็บโฟลเดอร์นี้ (อยู่ใน `.gitignore`)
+  ห้ามส่งต่อหรืออัปโหลดขึ้นที่สาธารณะ ใช้ USB หรือไดรฟ์ของภาควิชาในการย้าย
+
 ---
 
 ## การทดสอบ
