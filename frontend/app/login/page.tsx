@@ -36,7 +36,7 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <div className="wordmark">
-        <Image className="brand-logo brand-logo-login" src="/ced-logo-mark.png" width={96} height={96} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" priority />
+        <Image className="brand-logo brand-logo-login" src="/ced-logo-mark.png" width={96} height={96} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
         <span className="brand-copy-web"><strong>Computer Education</strong><small>FTE · KMUTNB</small></span>
       </div>
       <Image className="login-watermark" src="/ced-logo-mark.png" width={820} height={820} alt="" aria-hidden="true" />

@@ -58,7 +58,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
       <main className={`system-shell ${portal !== "STUDENT" ? "instructor-shell" : ""} ${menuOpen ? "menu-open" : ""}`}>
         <aside className="system-sidebar">
           <Link className="wordmark system-brand" href={home}>
-            <Image className="brand-logo brand-logo-sidebar" src="/ced-logo-mark.png" width={64} height={64} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" />
+            <Image className="brand-logo brand-logo-sidebar" src="/ced-logo-mark.png" width={64} height={64} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
             <span className="brand-copy-web"><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
           </Link>
           <p className="role-chip">สำหรับ{area}</p>
