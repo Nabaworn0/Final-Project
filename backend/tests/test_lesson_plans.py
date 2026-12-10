@@ -153,3 +153,41 @@ def test_delete_plan_removes_files(client, upload_dir):
     assert client.delete(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT)).status_code == 204
     assert client.get(f"/api/v1/lesson-plans/{plan_id}", headers=as_user(STUDENT)).status_code == 404
     assert not list(upload_dir.rglob("*.docx"))
+
+
+def test_plan_with_only_an_introduction_reads_stages_from_attached_sheets():
+    """A plan that writes only the introduction out and attaches the rest as sheets
+    (made-up text; no student data)."""
+    from app.services.miap_mapping import structure_plan
+
+    text = "\n".join([
+        "แผนการสอน",
+        "เรื่อง การใช้ตารางคำนวณ วิชา คอมพิวเตอร์เบื้องต้น",
+        "เวลาในการสอน 30 นาที",
+        "วัตถุประสงค์เชิงพฤติกรรม",
+        "1. บอกความหมายของสูตรคำนวณได้",
+        "ความรู้พื้นฐานที่จำเป็น",
+        "ผู้เรียนเปิดโปรแกรมตารางคำนวณได้",
+        "การนำเข้าสู่บทเรียน",
+        "ผู้สอนถามคำถามว่าเคยรวมคะแนนสอบด้วยเครื่องคิดเลขหรือไม่ เพื่อกระตุ้นความสนใจ",
+        "ใบรายการถาม-ตอบ",
+        "1. สูตรคำนวณคืออะไร แนวคำตอบ คำสั่งที่ขึ้นต้นด้วยเครื่องหมายเท่ากับ",
+        "ใบเนื้อหา หน้าที่",
+        "1",
+        "แผ่นที่ :1/2",
+        "สูตรคำนวณหมายถึงคำสั่งที่ใช้คำนวณค่าในเซลล์ เช่น การรวมและการหาค่าเฉลี่ย",
+        "ใบงาน",
+        "ให้ผู้เรียนรวมคะแนนของนักเรียนห้าคนด้วยสูตร SUM แล้วหาค่าเฉลี่ย",
+        "เฉลยใบงาน",
+        "1. ก",
+    ])
+    plan = structure_plan(text, "plan.pdf", [])
+    stages = {s.code: s.content for s in plan.stages}
+
+    assert "กระตุ้นความสนใจ" in stages["M"]
+    assert "สูตรคำนวณหมายถึง" in stages["I"] and "แผ่นที่" not in stages["I"]
+    assert "สูตร SUM" in stages["A"]
+    assert "สูตรคำนวณคืออะไร" in stages["P"]
+    assert len(set(stages.values())) == 4  # no stage copies another's text
+    assert "ความรู้พื้นฐาน" not in plan.objectives and "เครื่องคิดเลข" not in plan.objectives
+    assert any("เอกสารแนบ" in w for w in plan.warnings)

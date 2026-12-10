@@ -18,12 +18,25 @@ STAGES = (
 NUM = r"^(?:\d+[.)]?\s*)?"
 HEADINGS = {
     "objectives": re.compile(NUM + r"(?:วัตถุประสงค์|จุดประสงค์|ผลลัพธ์การเรียนรู้)", re.I),
-    "motivation": re.compile(NUM + r"(?:m\s*[:.)-]?\s*)?(?:motivation|ขั้นนำ|นำเข้าสู่บทเรียน|สร้างแรงจูงใจ)", re.I),
+    "motivation": re.compile(NUM + r"(?:m\s*[:.)-]?\s*)?(?:motivation|ขั้นนำ|(?:ขั้น)?(?:การ)?นำเข้าสู่บทเรียน|สร้างแรงจูงใจ)", re.I),
     "information": re.compile(NUM + r"(?:i\s*[:.)-]?\s*)?(?:information|ขั้นสอน|สาระการเรียนรู้|เนื้อหา)", re.I),
     "application": re.compile(NUM + r"(?:a\s*[:.)-]?\s*)?(?:application|ขั้นปฏิบัติ|ฝึกปฏิบัติ|กิจกรรมผู้เรียน)", re.I),
     "progress": re.compile(NUM + r"(?:p\s*[:.)-]?\s*)?(?:progress|ขั้นสรุป|ตรวจสอบความก้าวหน้า|สะท้อนผล)", re.I),
     "assessment": re.compile(NUM + r"(?:การวัดและประเมินผล|การประเมินผล|เครื่องมือประเมิน|เกณฑ์การประเมิน)", re.I),
 }
+# Many plans only write the introduction out in full and attach the rest as sheets: a content
+# sheet is what the teacher presents (I), a worksheet is the students' practice (A), and a
+# question list / quiz / answer key checks progress (P). Used only when the plan has no heading
+# for that stage.
+ATTACHMENTS = {
+    "information": re.compile(r"^(?:ใบเนื้อหา|ใบความรู้)"),
+    "application": re.compile(r"^(?:ใบงาน|ใบกิจกรรม|ใบปฏิบัติงาน)"),
+    "progress": re.compile(r"^(?:ใบรายการถาม\s*-?\s*ตอบ|ใบถาม\s*-?\s*ตอบ|แบบทดสอบ|เฉลย)"),
+}
+SHEET_NOISE = re.compile(r"\d{1,3}|แผ่นที่\s*:?\s*\d+\s*/\s*\d+|หน้าที่\s*\d*")
+ATTACHMENT_NAMES = {"information": "ใบเนื้อหา/ใบความรู้", "application": "ใบงาน", "progress": "ใบถาม-ตอบ/แบบทดสอบ"}
+# Other plan sections: they end the section above them and are not part of any stage.
+OTHER_HEADING = re.compile(NUM + r"(?:ความรู้พื้นฐาน|ความรู้เดิม|สื่อการสอน|สื่อและแหล่งการเรียนรู้|สื่อการเรียนรู้|แหล่งการเรียนรู้|บันทึกหลังสอน)")
 SIGNALS = {
     "objectives": ["สามารถ", "วัตถุประสงค์", "จุดประสงค์", "ผลลัพธ์การเรียนรู้"],
     "motivation": ["กระตุ้น", "แรงจูงใจ", "คำถาม", "ความรู้เดิม", "นำเข้าสู่"],
@@ -48,8 +61,21 @@ def _signal_count(value: str, section: str) -> int:
     return sum(1 for signal in SIGNALS[section] if signal in value)
 
 
-def _best_paragraph(paragraphs: list[str], section: str) -> str:
-    ranked = sorted(paragraphs, key=lambda p: (_signal_count(p, section), len(p)), reverse=True)
+def _norm(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip()
+
+
+def _best_paragraph(paragraphs: list[str], section: str, used: str) -> str:
+    """The paragraph with the most signal words for this section, skipping text another
+    section already holds (one paragraph must not fill several stages)."""
+    taken = {_norm(line) for line in used.split("\n") if line.strip()}
+
+    def is_taken(paragraph: str) -> bool:
+        lines = [_norm(line) for line in paragraph.split("\n") if line.strip()]
+        return sum(line in taken for line in lines) * 2 > len(lines)
+
+    free = [p for p in paragraphs if not is_taken(p)]
+    ranked = sorted(free, key=lambda p: (_signal_count(p, section), len(p)), reverse=True)
     return ranked[0] if ranked and _signal_count(ranked[0], section) > 0 else ""
 
 
@@ -128,11 +154,24 @@ def structure_plan(text: str, filename: str, table_rows: list[list[str]]) -> Str
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if len(p.strip()) >= 20]
     buckets: dict[str, list[str]] = {section: [] for section in SECTIONS}
+    attached: dict[str, list[str]] = {section: [] for section in ATTACHMENTS}
     detected = 0
     active: str | None = None
+    sheet: str | None = None  # inside an attached sheet: its lines are not part of the plan body
 
     for line in lines:
         if " | " in line:  # a table row; tables are read separately below
+            continue
+        kind = next((k for k, pattern in ATTACHMENTS.items() if pattern.search(line)), None)
+        if kind:
+            sheet, active = kind, None
+            continue
+        if sheet:
+            if not SHEET_NOISE.fullmatch(line):  # page numbers of the sheet
+                attached[sheet].append(line)
+            continue
+        if OTHER_HEADING.search(line):
+            active = None
             continue
         found = next((s for s in SECTIONS if HEADINGS[s].search(line)), None)
         if found:
@@ -153,12 +192,18 @@ def structure_plan(text: str, filename: str, table_rows: list[list[str]]) -> Str
             buckets[section] = values
     detected += table_stages
 
+    warnings: list[str] = []
+    for key, _, name in STAGES:
+        if len(" ".join(buckets[key])) < 20 and len(" ".join(attached.get(key, []))) >= 20:
+            buckets[key] = attached[key]
+            warnings.append(f"ขั้น {name} อ่านจากเอกสารแนบ ({ATTACHMENT_NAMES[key]}) เพราะแผนไม่มีหัวข้อขั้นนี้ กรุณาตรวจ")
+
     for section in SECTIONS:
         if len(" ".join(buckets[section])) < 20:
-            best = _best_paragraph(paragraphs, section)
+            used = "\n".join("\n".join(v) for k, v in buckets.items() if k != section)
+            best = _best_paragraph(paragraphs, section, used)
             buckets[section] = [best] if best else []
 
-    warnings: list[str] = []
     duration_match = re.search(r"(?:ระยะเวลา|เวลา(?:ที่ใช้)?)[^\d]{0,20}(\d{1,3})\s*(นาที|ชั่วโมง)", text)
     if duration_match:
         duration = int(duration_match.group(1)) * (60 if duration_match.group(2) == "ชั่วโมง" else 1)
