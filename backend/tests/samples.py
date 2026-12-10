@@ -57,3 +57,45 @@ def simple_pdf(lines: list[str]) -> bytes:
         out.write(f"{offset:010d} 00000 n \n".encode())
     out.write(f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode())
     return out.getvalue()
+
+
+def form_grid_docx() -> bytes:
+    """A plan on the department form: the introduction in a paragraph, the minute grid
+    ("แผนปฏิบัติการ") with shaded cells, and I/A/P in the attached sheets. Made-up content."""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+
+    document = Document()
+    for line in ["แผนการสอน", "เรื่อง การใช้สูตรคำนวณ วิชา คอมพิวเตอร์เบื้องต้น", "เวลาในการสอน 10 นาที",
+                 "วัตถุประสงค์เชิงพฤติกรรม", "1. บอกความหมายของสูตรคำนวณได้",
+                 "การนำเข้าสู่บทเรียน", "ผู้สอนถามว่าเคยรวมคะแนนด้วยเครื่องคิดเลขไหม เพื่อกระตุ้นความสนใจ",
+                 "รูปแบบการสอนที่เลือก 1-2-3-4", "แผนปฏิบัติการ"]:
+        document.add_paragraph(line)
+    # rows: label, activity, shaded minutes
+    rows = [
+        ("เวลา (นาที)", "", None), ("วัตถุประสงค์", "", []),
+        ("ขั้นสนใจปัญหา (M)", "", [1, 2]),
+        ("ขั้นบอกกล่าว (I)", "บรรยาย", [3, 4]), ("ขั้นบอกกล่าว (I)", "สาธิต", [5]),
+        ("ขั้นพยายาม(A)", "แบบฝึกหัด", [6, 7, 8]),
+        ("ขั้นสำเร็จผล (P)", "", [9, 10]),
+        ("ระดับกิจกรรม / ผู้เรียน", "สูง", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]),
+    ]
+    table = document.add_table(rows=len(rows), cols=12)
+    for (label, activity, shaded), row in zip(rows, table.rows):
+        row.cells[0].text, row.cells[1].text = label, activity
+        for minute in range(1, 11):
+            cell = row.cells[minute + 1]
+            if shaded is None:
+                cell.text = str(minute)
+            elif minute in shaded:
+                shd = OxmlElement("w:shd")
+                shd.set(qn("w:val"), "clear")
+                shd.set(qn("w:fill"), "BFBFBF")
+                cell._tc.get_or_add_tcPr().append(shd)
+    for line in ["ใบรายการถาม-ตอบ", "1. สูตรคืออะไร แนวคำตอบ คำสั่งที่ขึ้นต้นด้วยเครื่องหมายเท่ากับ",
+                 "ใบเนื้อหา หน้าที่", "สูตรคำนวณคือคำสั่งที่ใช้คำนวณค่าในเซลล์ เช่น SUM และ AVERAGE",
+                 "ใบงาน", "ให้ผู้เรียนรวมคะแนนของเพื่อนห้าคนด้วยสูตร SUM แล้วหาค่าเฉลี่ย"]:
+        document.add_paragraph(line)
+    buffer = io.BytesIO()
+    document.save(buffer)
+    return buffer.getvalue()

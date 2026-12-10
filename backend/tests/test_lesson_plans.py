@@ -5,7 +5,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import LessonPlanVersion
 from tests.conftest import INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
-from tests.samples import miap_docx, simple_pdf
+from tests.samples import form_grid_docx, miap_docx, simple_pdf
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 PDF_LINES = [
@@ -191,3 +191,21 @@ def test_plan_with_only_an_introduction_reads_stages_from_attached_sheets():
     assert len(set(stages.values())) == 4  # no stage copies another's text
     assert "ความรู้พื้นฐาน" not in plan.objectives and "เครื่องคิดเลข" not in plan.objectives
     assert any("เอกสารแนบ" in w for w in plan.warnings)
+
+
+def test_department_form_minute_grid_gives_stage_times(client):
+    response = upload(client, data=form_grid_docx())
+    assert response.status_code == 201, response.text
+    version = response.json()["versions"][0]
+    structured = version["structured"]
+    stages = {s["code"]: s for s in structured["stages"]}
+
+    assert {code: s["minutes"] for code, s in stages.items()} == {"M": 2, "I": 3, "A": 3, "P": 2}
+    assert structured["time_source"] == "stage-table"
+    assert "บรรยาย นาทีที่ 3–4, สาธิต นาทีที่ 5" in stages["I"]["content"]
+    assert "กระตุ้นความสนใจ" in stages["M"]["content"] and "รูปแบบการสอน" not in stages["M"]["content"]
+    assert "SUM และ AVERAGE" in stages["I"]["content"]
+    assert "สูตร SUM แล้วหาค่าเฉลี่ย" in stages["A"]["content"]
+    assert "สูตรคืออะไร" in stages["P"]["content"]
+    assert structured["warnings"] == []
+    # P stays 2 minutes: the activity-level row below it (all 10 minutes shaded) is not a stage

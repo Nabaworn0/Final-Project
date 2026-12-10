@@ -36,7 +36,8 @@ ATTACHMENTS = {
 SHEET_NOISE = re.compile(r"\d{1,3}|แผ่นที่\s*:?\s*\d+\s*/\s*\d+|หน้าที่\s*\d*")
 ATTACHMENT_NAMES = {"information": "ใบเนื้อหา/ใบความรู้", "application": "ใบงาน", "progress": "ใบถาม-ตอบ/แบบทดสอบ"}
 # Other plan sections: they end the section above them and are not part of any stage.
-OTHER_HEADING = re.compile(NUM + r"(?:ความรู้พื้นฐาน|ความรู้เดิม|สื่อการสอน|สื่อและแหล่งการเรียนรู้|สื่อการเรียนรู้|แหล่งการเรียนรู้|บันทึกหลังสอน)")
+OTHER_HEADING = re.compile(NUM + r"(?:ความรู้พื้นฐาน|ความรู้เดิม|สื่อการสอน|สื่อและแหล่งการเรียนรู้|สื่อการเรียนรู้|แหล่งการเรียนรู้|บันทึกหลังสอน"
+    r"|รูปแบบการสอน|แผนปฏิบัติการ|ปฏิบัติการ\s*$|โครงสร้างการสอน|สิ่งที่แนบมาด้วย)")
 SIGNALS = {
     "objectives": ["สามารถ", "วัตถุประสงค์", "จุดประสงค์", "ผลลัพธ์การเรียนรู้"],
     "motivation": ["กระตุ้น", "แรงจูงใจ", "คำถาม", "ความรู้เดิม", "นำเข้าสู่"],
@@ -150,7 +151,35 @@ def _table_data(rows: list[list[str]]):
     return buckets, minutes, len(found_stages), total
 
 
-def structure_plan(text: str, filename: str, table_rows: list[list[str]]) -> StructuredPlan:
+def _spans(minutes: list[int]) -> str:
+    """[1, 2, 3, 7] -> "1–3, 7"."""
+    parts: list[str] = []
+    for minute in sorted(set(minutes)):
+        if parts and parts[-1][1] == minute - 1:
+            parts[-1][1] = minute
+        else:
+            parts.append([minute, minute])
+    return ", ".join(f"{a}–{b}" if a != b else str(a) for a, b in parts)
+
+
+def _grid_schedule(stage_grid: list[dict]) -> tuple[dict[str, float], dict[str, str]]:
+    """Minutes per stage and a readable schedule line, from the form's shaded minute grid."""
+    minutes: dict[str, float] = {}
+    schedule: dict[str, list[str]] = {}
+    by_code = {code: key for key, code, _ in STAGES}
+    for row in stage_grid:
+        key = by_code.get(row.get("stage", ""))
+        marked = row.get("minutes") or []
+        if not key or not marked:
+            continue
+        minutes[key] = minutes.get(key, 0) + len(set(marked))
+        label = f"{row['activity']} " if row.get("activity") else ""
+        schedule.setdefault(key, []).append(f"{label}นาทีที่ {_spans(marked)}")
+    return minutes, {k: "ตามแผนปฏิบัติการ: " + ", ".join(v) for k, v in schedule.items()}
+
+
+def structure_plan(text: str, filename: str, table_rows: list[list[str]],
+                   stage_grid: list[dict] | None = None) -> StructuredPlan:
     lines = [line.strip() for line in text.split("\n") if line.strip()]
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if len(p.strip()) >= 20]
     buckets: dict[str, list[str]] = {section: [] for section in SECTIONS}
@@ -160,7 +189,7 @@ def structure_plan(text: str, filename: str, table_rows: list[list[str]]) -> Str
     sheet: str | None = None  # inside an attached sheet: its lines are not part of the plan body
 
     for line in lines:
-        if " | " in line:  # a table row; tables are read separately below
+        if " | " in line or line.endswith(" |"):  # a table row; tables are read separately below
             continue
         kind = next((k for k, pattern in ATTACHMENTS.items() if pattern.search(line)), None)
         if kind:
@@ -192,11 +221,20 @@ def structure_plan(text: str, filename: str, table_rows: list[list[str]]) -> Str
             buckets[section] = values
     detected += table_stages
 
+    # the department form's minute grid is the most exact source of stage times
+    grid_minutes, grid_lines = _grid_schedule(stage_grid or [])
+    if grid_minutes:
+        stage_minutes = grid_minutes
+        detected += len(grid_minutes)
+        if not table_total:
+            table_total = max(m for row in stage_grid or [] for m in row.get("minutes") or [0])
+
     warnings: list[str] = []
     for key, _, name in STAGES:
         if len(" ".join(buckets[key])) < 20 and len(" ".join(attached.get(key, []))) >= 20:
             buckets[key] = attached[key]
-            warnings.append(f"ขั้น {name} อ่านจากเอกสารแนบ ({ATTACHMENT_NAMES[key]}) เพราะแผนไม่มีหัวข้อขั้นนี้ กรุณาตรวจ")
+            if not grid_minutes:  # the department form puts I/A/P in these sheets by design
+                warnings.append(f"ขั้น {name} อ่านจากเอกสารแนบ ({ATTACHMENT_NAMES[key]}) เพราะแผนไม่มีหัวข้อขั้นนี้ กรุณาตรวจ")
 
     for section in SECTIONS:
         if len(" ".join(buckets[section])) < 20:
@@ -213,6 +251,9 @@ def structure_plan(text: str, filename: str, table_rows: list[list[str]]) -> Str
         duration = DEFAULT_MINUTES
         warnings.append(f"ไม่พบระยะเวลารวมที่ชัดเจน ระบบใช้ค่าเริ่มต้น {DEFAULT_MINUTES} นาที")
 
+    if grid_minutes and len(grid_minutes) < 4:
+        unmarked = [name for key, _, name in STAGES if key not in grid_minutes]
+        warnings.append(f"ตารางแผนปฏิบัติการยังไม่ได้ระบายช่องนาทีของขั้น: {', '.join(unmarked)}")
     if len(stage_minutes) == 4:
         time_source = "stage-table"
     elif duration_match or table_total:
@@ -240,7 +281,10 @@ def structure_plan(text: str, filename: str, table_rows: list[list[str]]) -> Str
         duration_minutes=min(600, max(15, duration)),
         objectives=joined("objectives", 4000),
         stages=[
-            MiapStage(code=code, name=name, content=joined(key, 6000), minutes=stage_minutes.get(key))
+            MiapStage(
+                code=code, name=name, minutes=stage_minutes.get(key),
+                content=(grid_lines[key] + "\n" if key in grid_lines else "") + joined(key, 6000),
+            )
             for key, code, name in STAGES
         ],
         assessment=joined("assessment", 4000),

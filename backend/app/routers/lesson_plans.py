@@ -45,7 +45,7 @@ async def _build_version(user: User, file: UploadFile, version_no: int) -> Lesso
     except ExtractionError as error:
         code = status.HTTP_415_UNSUPPORTED_MEDIA_TYPE if error.code == "unsupported" else status.HTTP_422_UNPROCESSABLE_ENTITY
         raise HTTPException(code, {"code": error.code, "message": str(error)}) from error
-    structured = structure_plan(extraction.text, filename, extraction.table_rows)
+    structured = structure_plan(extraction.text, filename, extraction.table_rows, extraction.stage_grid)
     path, digest = save_upload(user.id, extraction.file_format, data)
     return LessonPlanVersion(
         version_no=version_no,
@@ -60,6 +60,7 @@ async def _build_version(user: User, file: UploadFile, version_no: int) -> Lesso
             "confidence": extraction.confidence,
             "warnings": extraction.warnings,
             "table_rows": extraction.table_rows,
+            "stage_grid": extraction.stage_grid,
         },
         structured=structured.model_dump(),
     )
