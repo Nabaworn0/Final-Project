@@ -268,6 +268,14 @@ def test_audio_upload_is_kept_and_transcribed(client, queued, upload_dir):
     assert client.get(f"/api/v1/teaching-sessions/{sid}/audio", headers=as_user(OTHER_STUDENT)).status_code == 404
     assert list(upload_dir.rglob("*.wav"))
 
+    # a recording lost in a crash (0 bytes on disk) says so instead of a broken player
+    [saved] = upload_dir.rglob("*.wav")
+    content = saved.read_bytes()
+    saved.write_bytes(b"")
+    lost = client.get(f"/api/v1/teaching-sessions/{sid}/audio", headers=as_user(STUDENT))
+    assert lost.status_code == 404 and "อัปโหลดใหม่" in lost.json()["detail"]
+    saved.write_bytes(content)
+
     assert client.delete(f"/api/v1/teaching-sessions/{sid}", headers=as_user(STUDENT)).status_code == 204
     assert not list(upload_dir.rglob("*.wav"))  # file removed with the recording
 

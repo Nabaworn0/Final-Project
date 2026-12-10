@@ -18,7 +18,7 @@ from ..config import settings
 from ..db import get_session
 from ..models import AnalysisJob, ClipSource, JobStatus, LessonPlan, TeachingSession, User, UserRole
 from ..schemas import AnalysisOut, JobOut, TeachingSessionIn, TeachingSessionOut, TranscriptOut
-from ..services.storage import delete_upload
+from ..services.storage import delete_upload, sync_to_disk
 from ..services.youtube import youtube_id
 
 router = APIRouter(prefix="/teaching-sessions", tags=["teaching sessions"])
@@ -105,6 +105,7 @@ async def submit_audio(user: Student, session: DB, file: UploadFile, title: Anno
                 out.write(chunk)
         if size == 0:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ไฟล์ว่าง")
+        sync_to_disk(target)  # on disk before the row that points at it
         ts = TeachingSession(student_id=user.id, title=title.strip(), source=ClipSource.audio,
                              audio_path=relative.as_posix(), audio_filename=filename, audio_size=size,
                              lesson_plan_id=lesson_plan_id)
@@ -138,6 +139,8 @@ def audio(session_id: uuid.UUID, user: Student, session: DB) -> FileResponse:
     path = settings.upload_dir / ts.audio_path if ts.audio_path else None
     if path is None or not path.is_file():
         raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่มีไฟล์เสียง")
+    if path.stat().st_size == 0:  # lost in a crash before it reached the disk
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไฟล์เสียงเสียหาย กรุณาอัปโหลดใหม่")
     return FileResponse(path, media_type=AUDIO_TYPES.get(path.suffix.lstrip("."), "application/octet-stream"),
                         filename=ts.audio_filename, content_disposition_type="inline")
 
