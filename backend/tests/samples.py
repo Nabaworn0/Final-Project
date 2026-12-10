@@ -33,11 +33,12 @@ def miap_docx() -> bytes:
     return buffer.getvalue()
 
 
-def simple_pdf(lines: list[str]) -> bytes:
-    """A one-page PDF with Latin text (built by hand, no extra library)."""
+def simple_pdf(lines: list[str], drawing: str = "") -> bytes:
+    """A one-page PDF with Latin text (built by hand, no extra library). `drawing` adds raw
+    page operators, e.g. a table."""
     text_ops = "BT /F1 12 Tf 50 750 Td 16 TL " + " ".join(
         f"({line.replace('(', '[').replace(')', ']')}) Tj T*" for line in lines
-    ) + " ET"
+    ) + " ET" + (" " + drawing if drawing else "")
     objects = [
         "<< /Type /Catalog /Pages 2 0 R >>",
         "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -99,3 +100,27 @@ def form_grid_docx() -> bytes:
     buffer = io.BytesIO()
     document.save(buffer)
     return buffer.getvalue()
+
+
+def grid_pdf() -> bytes:
+    """A PDF like one exported from Word: the minute grid drawn as ruled cells, the planned
+    minutes as grey-filled cells. Latin labels, because the hand-built PDF has no Thai font."""
+    rows = [("Time (min)", None), ("(M)", [1, 2]), ("(I)", [3, 4, 5]), ("(A)", [6, 7, 8]),
+            ("(P)", [9, 10]), ("Level", list(range(1, 11)))]
+    left, label_w, cell_w, row_h, top = 50, 120, 30, 20, 560
+    ops: list[str] = []
+    for r, (label, shaded) in enumerate(rows):
+        y = top - (r + 1) * row_h
+        ops.append(f"0 G 0.5 w {left} {y} {label_w} {row_h} re S")
+        ops.append(f"BT /F1 9 Tf {left + 4} {y + 6} Td ({label}) Tj ET")
+        for minute in range(1, 11):
+            x = left + label_w + (minute - 1) * cell_w
+            if shaded and minute in shaded:
+                ops.append(f"0.75 g {x} {y} {cell_w} {row_h} re f 0 g")
+            ops.append(f"0 G 0.5 w {x} {y} {cell_w} {row_h} re S")
+            if shaded is None:
+                ops.append(f"BT /F1 9 Tf {x + 10} {y + 6} Td ({minute}) Tj ET")
+    lines = ["Lesson plan: spreadsheet formulas for first-year vocational students.",
+             "Motivation: ask how they add up test scores today, to raise interest.",
+             "Teaching plan grid below."]
+    return simple_pdf(lines, " ".join(ops))

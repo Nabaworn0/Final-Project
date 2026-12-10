@@ -5,7 +5,7 @@ from sqlalchemy import select
 from app.db import SessionLocal
 from app.models import LessonPlanVersion
 from tests.conftest import INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
-from tests.samples import form_grid_docx, miap_docx, simple_pdf
+from tests.samples import form_grid_docx, grid_pdf, miap_docx, simple_pdf
 
 DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 PDF_LINES = [
@@ -209,3 +209,13 @@ def test_department_form_minute_grid_gives_stage_times(client):
     assert "สูตรคืออะไร" in stages["P"]["content"]
     assert structured["warnings"] == []
     # P stays 2 minutes: the activity-level row below it (all 10 minutes shaded) is not a stage
+
+
+def test_pdf_minute_grid_gives_stage_times(client):
+    response = upload(client, name="plan.pdf", data=grid_pdf(), media="application/pdf")
+    assert response.status_code == 201, response.text
+    structured = response.json()["versions"][0]["structured"]
+    minutes = {s["code"]: s["minutes"] for s in structured["stages"]}
+    assert minutes == {"M": 2, "I": 3, "A": 3, "P": 2}
+    assert structured["time_source"] == "stage-table"
+    assert structured["duration_minutes"] == 15  # the 10-minute grid, raised to the 15-minute floor
