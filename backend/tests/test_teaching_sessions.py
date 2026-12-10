@@ -222,6 +222,11 @@ def test_redelivered_job_reuses_the_saved_transcript(client, queued):
     def must_not_run(*_):
         raise AssertionError("the transcript is saved: no download or ASR on redelivery")
 
+    # a restarted worker queues the interrupted job again at once
+    queued.clear()
+    worker.resume_interrupted()
+    assert queued == [uuid.UUID(str(job["id"]))]
+
     pipeline.run_job(queued[-1], downloader=must_not_run, engine_loader=must_not_run, chat=FakeLLM())
     job = client.get(f"/api/v1/teaching-sessions/{sid}", headers=as_user(STUDENT)).json()["latest_job"]
     assert job["status"] == "done", job

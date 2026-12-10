@@ -69,6 +69,15 @@ def _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, 
     return segments
 
 
+def interrupted_jobs() -> list:
+    """Jobs a stopped worker left mid-way. The queue would deliver them again only after its
+    visibility timeout (an hour), so a freshly started worker queues them at once; a job that is
+    then delivered twice runs once (run_job skips finished jobs)."""
+    active = (JobStatus.downloading, JobStatus.transcribing, JobStatus.analyzing)
+    with SessionLocal() as session:
+        return list(session.scalars(select(AnalysisJob.id).where(AnalysisJob.status.in_(active))))
+
+
 def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Callable = asr.get_engine,
             chat: llm.ChatFn = llm.ollama_chat) -> None:
     with SessionLocal() as session:

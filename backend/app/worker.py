@@ -4,6 +4,7 @@ One job at a time: the ASR model already uses several CPU threads.
 """
 
 from celery import Celery
+from celery.signals import worker_ready
 
 from .config import settings
 
@@ -25,3 +26,12 @@ def run_analysis(job_id: str) -> None:
 
 def enqueue(job_id) -> None:
     run_analysis.delay(str(job_id))
+
+
+@worker_ready.connect
+def resume_interrupted(**_) -> None:
+    """After a restart (e.g. Docker stopped mid-job), carry on with the jobs left mid-way."""
+    from .services.pipeline import interrupted_jobs
+
+    for job_id in interrupted_jobs():
+        enqueue(job_id)
