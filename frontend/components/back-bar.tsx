@@ -26,7 +26,16 @@ function parentOf(pathname: string, search: URLSearchParams, roots: string[]): s
   return parent.split("/").length > 2 ? parent : null;
 }
 
-/** "← ย้อนกลับ" above every page: back to the page this tab came from, else one level up. */
+/** The menu item a page belongs to: the longest menu address the page's path starts with. */
+function sectionOf(url: string, roots: string[]): string | null {
+  const path = url.split("?")[0];
+  return roots.filter((r) => path === r || path.startsWith(`${r}/`)).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+/**
+ * "← ย้อนกลับ" inside a menu item only: never on the menu's own page, and it only goes back to
+ * pages of the same menu item (the page this tab came from, else one level up).
+ */
 export function BackBar({ roots, titleFor }: { roots: string[]; titleFor: (url: string) => string | null }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -45,13 +54,15 @@ export function BackBar({ roots, titleFor }: { roots: string[]; titleFor: (url: 
   }, [url]);
 
   const parent = parentOf(pathname, search, roots);
-  const target = previous ?? parent;
-  if (!target) return null;
+  if (!parent) return null; // a menu's own page: arriving from another menu is not "going back"
+  const section = sectionOf(url, roots);
+  const sameMenu = previous && section && sectionOf(previous, roots) === section ? previous : null;
+  const target = sameMenu ?? parent;
   const label = titleFor(target);
 
   return (
     <nav className="page-back" aria-label="ย้อนกลับ">
-      <button type="button" onClick={() => (previous ? router.back() : router.push(target))}>
+      <button type="button" onClick={() => (sameMenu ? router.back() : router.push(target))}>
         <span aria-hidden="true">←</span> ย้อนกลับ{label ? <small>{label}</small> : null}
       </button>
     </nav>
