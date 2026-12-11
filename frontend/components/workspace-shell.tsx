@@ -3,7 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { BackBar } from "@/components/back-bar";
 import { homeFor, SessionContext } from "@/components/session";
 import { api, type Role, type User } from "@/lib/api";
 
@@ -89,6 +90,13 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
   const items = nav.filter((n) => !n.roles || n.roles.includes(user.role));
   const title = Object.entries(titles).find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "";
   const area = portal === "ADMIN" ? "ผู้ดูแลระบบ" : portal === "INSTRUCTOR" ? "อาจารย์" : "นักศึกษา";
+  // the name of a page in this area, for the back button ("ย้อนกลับ · รายวิชาและรายชื่อ")
+  const titleFor = (url: string) => {
+    const path = url.split("?")[0];
+    const named = [...Object.entries(titles), ...nav.map((n) => [n.href, n.label] as [string, string])]
+      .filter(([prefix]) => path.startsWith(prefix)).sort((a, b) => b[0].length - a[0].length);
+    return named[0]?.[1] ?? null;
+  };
   const roleText = user.role === "admin" ? "ผู้ดูแลระบบ" : user.role === "instructor" ? "อาจารย์ผู้ประเมิน" : "นักศึกษาฝึกสอน";
 
   return (
@@ -128,7 +136,10 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
           <header className="system-topbar top-page-title">
             <div><p>พื้นที่{area}</p><h1>{title}</h1></div>
           </header>
-          <div className="system-content">{children}</div>
+          <div className="system-content">
+            <Suspense><BackBar roots={items.map((i) => i.href)} titleFor={titleFor} /></Suspense>
+            {children}
+          </div>
         </section>
         {menuOpen && <button className="system-scrim" aria-label="ปิดเมนู" onClick={() => setMenuOpen(false)} />}
       </main>

@@ -89,7 +89,6 @@ export function TeachingSessionView({ id }: { id: string }) {
   return (
     <div className="plan-detail session-detail">
       <div className="plan-detail-bar">
-        <Link className="back-to-upload" href={listHref}>← การซ้อมทั้งหมด</Link>
         <div>
           {!isActive(job) && <button type="button" className="solid-link" onClick={reanalyze}>{job?.status === "failed" ? "ลองวิเคราะห์ใหม่" : "วิเคราะห์ใหม่"}</button>}
           <button type="button" className="danger-link" onClick={remove}>ลบ</button>

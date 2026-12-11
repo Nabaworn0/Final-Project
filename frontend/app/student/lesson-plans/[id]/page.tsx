@@ -53,7 +53,6 @@ function StudentPlan() {
   return (
     <div className="plan-detail">
       <div className="plan-detail-bar">
-        <Link className="back-to-upload" href="/student/lesson-plans">← แผนการสอนทั้งหมด</Link>
         {plan && <div>
           <Link className="solid-link" href={`/student/teaching-sessions/upload?plan=${plan.id}`}>ซ้อมสอนกับแผนนี้ →</Link>
           <label className="solid-link file-button">{busy ? "กำลังอ่านไฟล์…" : "อัปโหลดไฟล์เวอร์ชันใหม่"}

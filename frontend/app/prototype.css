@@ -461,3 +461,11 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 }
 @media (min-width:901px) and (max-width:1400px){.top-tabs{gap:6px}.top-tabs a{padding-left:clamp(8px,.8vw,12px);padding-right:clamp(8px,.8vw,12px)}}
 .top-tabs .top-tabs-account a{padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#c9d3d6;font-size:14px}
+/* back button above every page (shell): back to the page this tab came from, else one level up */
+.page-back{margin:-14px 0 22px}
+.page-back button{display:inline-flex;align-items:center;gap:10px;padding:9px 16px 9px 12px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 1px 3px rgba(16,47,61,.08);transition:border-color .15s,background .15s}
+.page-back button span{font-size:18px;line-height:1}
+.page-back button small{padding-left:10px;border-left:1px solid var(--line);color:#5d6d74;font-size:14px;font-weight:400}
+.page-back button:hover{border-color:var(--ink);background:#eef4f3}
+.plan-detail-bar>div:only-child{margin-left:auto}
+@media (max-width:620px){.page-back{margin:-6px 0 16px}.page-back button small{display:none}}

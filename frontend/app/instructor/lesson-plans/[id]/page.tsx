@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LessonPlanDetail } from "@/components/lesson-plan-detail";
@@ -17,7 +16,6 @@ export default function Page() {
 
   return (
     <div className="plan-detail">
-      <div className="plan-detail-bar"><Link className="back-to-upload" href="/instructor/lesson-plans">← แผนการสอนทั้งหมด</Link></div>
       {error && <p className="form-message is-error" role="alert">{error}</p>}
       {!plan && !error && <p>กำลังโหลด…</p>}
       {plan && <LessonPlanDetail plan={plan} editable={false} />}

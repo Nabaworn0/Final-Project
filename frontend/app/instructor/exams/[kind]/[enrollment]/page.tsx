@@ -95,7 +95,6 @@ export default function Page() {
 
   return (
     <div className="course-workspace eval-page">
-      <Link className="back-link" href={`/instructor/exams/${kind}`}>← {EXAM_LABEL[kind]}</Link>
       <section className="course-sheet-heading">
         <div>
           <p className="card-label">{EXAM_LABEL[kind]} · {rubric.name}</p>
