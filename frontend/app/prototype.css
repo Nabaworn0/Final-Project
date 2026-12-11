@@ -445,3 +445,19 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 /* the active tab already says where you are, so the extra title band is kept for screen readers only */
 .top-page-title{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 @media (max-width:900px){.top-nav-row{padding-top:10px;padding-bottom:10px}.top-brand-logo{width:42px;height:42px}.top-brand strong{font-size:18px}.top-tabs a{font-size:16px}.top-shell .system-content{padding-top:24px}}
+/* tabs as rounded boxes: faint box for each item, solid fill for the current page, a line between rows and a shadow under the bar */
+.top-nav{box-shadow:0 6px 18px rgba(16,47,61,.28)}
+.top-nav-row{border-bottom:1px solid rgba(255,255,255,.1)}
+.top-tabs{gap:8px;padding-top:10px;padding-bottom:12px}
+.top-tabs a{padding:9px clamp(10px,1vw,18px);border:1px solid rgba(255,255,255,.14);border-bottom:1px solid rgba(255,255,255,.14);border-radius:10px;background:rgba(255,255,255,.06);transition:background .15s,border-color .15s}
+.top-tabs a:hover{border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.14);color:white}
+.top-tabs a.active{border-color:var(--lime);background:var(--lime);color:var(--ink);font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+.instructor-shell .top-tabs a.active{border-color:#f1cf55;background:#f1cf55;color:#173c39}
+@media (max-width:900px){
+  .top-tabs{gap:6px;padding:12px 16px 14px}
+  .top-tabs a,.top-tabs a.active{padding:12px 14px;border:1px solid rgba(255,255,255,.14);border-left-width:1px}
+  .top-tabs a.active{border-color:var(--lime)}
+  .instructor-shell .top-tabs a.active{border-color:#f1cf55}
+}
+@media (min-width:901px) and (max-width:1400px){.top-tabs{gap:6px}.top-tabs a{padding-left:clamp(8px,.8vw,12px);padding-right:clamp(8px,.8vw,12px)}}
+.top-tabs .top-tabs-account a{padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:#c9d3d6;font-size:14px}
