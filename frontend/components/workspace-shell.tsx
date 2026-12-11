@@ -93,37 +93,40 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
 
   return (
     <SessionContext.Provider value={user}>
-      <main className={`system-shell ${portal !== "STUDENT" ? "instructor-shell" : ""} ${menuOpen ? "menu-open" : ""}`}>
-        <aside className="system-sidebar">
-          <Link className="wordmark system-brand" href={home}>
-            <Image className="brand-logo brand-logo-sidebar" src="/ced-logo-mark.png" width={64} height={64} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
-            <span className="brand-copy-web"><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
-          </Link>
-          <p className="role-chip">สำหรับ{area}</p>
-          <nav>
-            {items.map((item, index) => {
-              const number = <span>{String(index + 1).padStart(2, "0")}</span>;
+      <main className={`system-shell top-shell ${portal !== "STUDENT" ? "instructor-shell" : ""} ${menuOpen ? "menu-open" : ""}`}>
+        {/* menu across the top: account row, then the section tabs (a drop-down list on phones) */}
+        <header className="top-nav">
+          <div className="top-nav-row">
+            <Link className="wordmark top-brand" href={home} onClick={() => setMenuOpen(false)}>
+              <Image className="brand-logo top-brand-logo" src="/ced-logo-mark.png" width={40} height={40} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
+              <span><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
+            </Link>
+            <span className="top-area">สำหรับ{area}</span>
+            <div className="top-account">
+              <span className="top-avatar" aria-hidden="true">{user.full_name.trim().charAt(0) || "?"}</span>
+              <div className="top-user"><strong>{user.full_name}</strong><small>{roleText}</small></div>
+              <Link className="top-password" href="/change-password">{homeLabel.replace(" ↗", "")}</Link>
+              <button type="button" className="top-logout" onClick={logout}>ออกจากระบบ</button>
+              <button className="top-menu-button" type="button" aria-expanded={menuOpen} aria-controls="top-tabs" aria-label="เปิดเมนู" onClick={() => setMenuOpen(!menuOpen)}>☰</button>
+            </div>
+          </div>
+          <nav id="top-tabs" className="top-tabs" aria-label={`เมนู${area}`}>
+            {items.map((item) => {
               if (item.soon) {
-                return <a key={item.label} className="nav-soon" aria-disabled="true" title="จะเปิดใช้ในส่วนถัดไป">{number}{item.label}<small>เร็ว ๆ นี้</small></a>;
+                return <a key={item.label} className="nav-soon" aria-disabled="true" title="จะเปิดใช้ในส่วนถัดไป">{item.label}<small>เร็ว ๆ นี้</small></a>;
               }
-              return <Link key={item.href} href={item.href} className={pathname.startsWith(item.href) ? "active" : ""} onClick={() => setMenuOpen(false)}>{number}{item.label}</Link>;
+              const active = pathname.startsWith(item.href);
+              return <Link key={item.href} href={item.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>{item.label}</Link>;
             })}
+            <div className="top-tabs-account">
+              <Link href="/change-password" onClick={() => setMenuOpen(false)}>เปลี่ยนรหัสผ่าน</Link>
+              <button type="button" onClick={logout}>ออกจากระบบ</button>
+            </div>
           </nav>
-          <div className="system-user">
-            <span>{user.full_name.trim().charAt(0) || "?"}</span>
-            <div><strong>{user.full_name}</strong><small>{roleText}</small></div>
-          </div>
-          <div className="system-user-links">
-            <Link href="/change-password">เปลี่ยนรหัสผ่าน</Link>
-            <button type="button" onClick={logout}>ออกจากระบบ</button>
-          </div>
-        </aside>
+        </header>
         <section className="system-main">
-          <header className="system-topbar">
-            <button className="system-menu" type="button" aria-expanded={menuOpen} aria-label="เปิดเมนู" onClick={() => setMenuOpen(!menuOpen)}>☰</button>
+          <header className="system-topbar top-page-title">
             <div><p>พื้นที่{area}</p><h1>{title}</h1></div>
-            <Link className="topbar-password" href="/change-password">{homeLabel}</Link>
-            <div className="logout-form"><button type="button" onClick={logout}>ออกจากระบบ</button></div>
           </header>
           <div className="system-content">{children}</div>
         </section>
