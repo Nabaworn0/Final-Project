@@ -33,6 +33,24 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
     }).catch((e) => setLoadError(e.message)); // a 401 already sent the browser to /login
   }, [router, roles, attempt]);
 
+  // One browser keeps one login per address: signing in to another account in a second tab
+  // replaces this tab's account too. Check again whenever the tab comes back into view, so a
+  // stale page explains the switch instead of failing with "ไม่มีสิทธิ์ใช้งานส่วนนี้".
+  const [switchedTo, setSwitchedTo] = useState<User | null>(null);
+  useEffect(() => {
+    if (!user) return;
+    function recheck() {
+      if (document.visibilityState !== "visible") return;
+      api<User>("/auth/me").then((me) => { if (me.id !== user?.id) setSwitchedTo(me); }).catch(() => {});
+    }
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [user]);
+
   async function logout() {
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     router.replace("/login");
@@ -44,6 +62,26 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
         {loadError
           ? <>ติดต่อเซิร์ฟเวอร์ไม่ได้ ({loadError}) <button type="button" className="danger-link" onClick={() => setAttempt((n) => n + 1)}>ลองใหม่</button></>
           : "กำลังโหลด…"}
+      </div>
+    );
+  }
+
+  if (switchedTo) {
+    const name = switchedTo.role === "admin" ? "ผู้ดูแลระบบ" : switchedTo.role === "instructor" ? "อาจารย์" : "นักศึกษา";
+    return (
+      <div className="loading-screen" role="alert">
+        <p>
+          เบราว์เซอร์นี้เข้าสู่ระบบเป็น <strong>{switchedTo.full_name}</strong> ({name}) จากอีกแท็บแล้ว
+          หน้านี้ของ {user.full_name} จึงใช้งานต่อไม่ได้
+        </p>
+        <p>
+          <button type="button" className="danger-link" onClick={() => { window.location.href = homeFor(switchedTo); }}>
+            ไปหน้าของ{name}
+          </button>
+          {" · "}
+          <button type="button" className="danger-link" onClick={logout}>เข้าสู่ระบบใหม่</button>
+        </p>
+        <small>ถ้าต้องการเปิดหลายบัญชีพร้อมกัน ให้ใช้คนละที่อยู่ เช่น localhost, 127.0.0.1 และ 127.0.0.2</small>
       </div>
     );
   }
