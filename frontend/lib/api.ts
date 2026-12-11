@@ -7,6 +7,7 @@ export type User = {
   role: Role;
   student_number: string | null;
   must_change_password: boolean;
+  sso?: boolean; // signed in through KMUTNB SSO
   is_active: boolean;
 };
 

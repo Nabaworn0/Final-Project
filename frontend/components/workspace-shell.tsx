@@ -97,7 +97,10 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
       .filter(([prefix]) => path.startsWith(prefix)).sort((a, b) => b[0].length - a[0].length);
     return named[0]?.[1] ?? null;
   };
-  const roleText = user.role === "admin" ? "ผู้ดูแลระบบ" : user.role === "instructor" ? "อาจารย์ผู้ประเมิน" : "นักศึกษาฝึกสอน";
+  // top-right account label: only the role for local accounts; the person's name with the role
+  // in brackets under it once they sign in through KMUTNB SSO
+  const roleText = user.role === "admin" ? "Admin" : user.role === "instructor" ? "บุคลากร" : "นักศึกษา";
+  const shownName = user.sso ? user.full_name : roleText;
 
   return (
     <SessionContext.Provider value={user}>
@@ -109,10 +112,9 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
               <Image className="brand-logo top-brand-logo" src="/ced-logo-mark.png" width={40} height={40} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
               <span><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
             </Link>
-            <span className="top-area">สำหรับ{area}</span>
             <div className="top-account">
-              <span className="top-avatar" aria-hidden="true">{user.full_name.trim().charAt(0) || "?"}</span>
-              <div className="top-user"><strong>{user.full_name}</strong><small>{roleText}</small></div>
+              <span className="top-avatar" aria-hidden="true">{shownName.trim().charAt(0).toUpperCase() || "?"}</span>
+              <div className="top-user"><strong>{shownName}</strong>{user.sso && <small>({roleText})</small>}</div>
               <Link className="top-password" href="/change-password">{homeLabel.replace(" ↗", "")}</Link>
               <button type="button" className="top-logout" onClick={logout}>ออกจากระบบ</button>
               <button className="top-menu-button" type="button" aria-expanded={menuOpen} aria-controls="top-tabs" aria-label="เปิดเมนู" onClick={() => setMenuOpen(!menuOpen)}>☰</button>

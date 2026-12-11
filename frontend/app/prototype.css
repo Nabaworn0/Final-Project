@@ -409,7 +409,8 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .top-page-title>div{width:100%;max-width:1400px;margin:auto}
 .top-page-title h1{font-size:25px}
 .top-shell .system-scrim{display:none}
-@media (max-width:1100px){.top-user{display:none}}
+@media (max-width:900px){.top-user{display:none}}
+.top-user strong{max-width:260px}
 @media (max-width:900px){.top-password{display:none}}
 @media (max-width:900px){
   .top-area,.top-logout{display:none}

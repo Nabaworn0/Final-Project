@@ -158,3 +158,10 @@ def test_admin_resets_password_and_disables_account(client):
     assert s.post("/api/v1/auth/login", json={"username": inst["email"], "password": "temp-pass-2"}).status_code == 401
     me = client.get("/api/v1/auth/me", headers=as_user(ADMIN)).json()
     assert client.patch(f"/api/v1/users/{me['id']}", json={"is_active": False}, headers=as_user(ADMIN)).status_code == 400
+
+
+def test_me_says_whether_the_account_signs_in_through_sso(client):
+    """The top bar shows only the role for local accounts and the person's name for SSO ones."""
+    me = client.get("/api/v1/auth/me", headers=as_user(STUDENT))
+    assert me.status_code == 200
+    assert me.json()["sso"] is False and "sso_subject" not in me.json()

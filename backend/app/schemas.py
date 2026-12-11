@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 Confidence = Literal["low", "medium", "high"]
 
@@ -120,6 +120,13 @@ class UserOut(BaseModel):
     student_number: str | None
     must_change_password: bool
     is_active: bool
+    # signed in through KMUTNB SSO: the top bar then shows the person's name
+    sso_subject: str | None = Field(default=None, exclude=True)
+
+    @computed_field
+    @property
+    def sso(self) -> bool:
+        return self.sso_subject is not None
 
 
 class CourseIn(BaseModel):
