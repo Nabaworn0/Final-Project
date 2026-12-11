@@ -428,3 +428,20 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 @media (max-width:620px){.top-brand small{display:none}.top-page-title p{display:none}.top-page-title h1{margin:0;font-size:19px}}
 /* with the sidebar gone, audio + transcript fit side by side from 1100px */
 @media (min-width:1101px){.top-shell .session-grid{grid-template-columns:minmax(0,1.35fr) minmax(320px,1fr)}}
+/* larger, fuller top bar: bigger logo, text and tabs that grow with the screen; content uses the same width */
+.top-nav-row,.top-tabs{max-width:1640px}
+.top-nav-row{padding-top:14px;padding-bottom:14px;gap:22px}
+.top-brand-logo{width:52px;height:52px}
+.top-brand strong{font-size:20px}
+.top-brand small{font-size:11px}
+.top-area{padding:6px 12px;font-size:14px}
+.top-avatar{width:42px;height:42px;font-size:17px}
+.top-user strong{font-size:15px}
+.top-user small{font-size:12px}
+.top-password,.top-logout{font-size:15px}
+.top-tabs{gap:4px}
+.top-tabs a{padding:14px clamp(10px,1vw,20px) 15px;font-size:clamp(14.5px,1.05vw,17.5px)}
+.top-shell .system-content{max-width:1640px;padding-top:40px}
+/* the active tab already says where you are, so the extra title band is kept for screen readers only */
+.top-page-title{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+@media (max-width:900px){.top-nav-row{padding-top:10px;padding-bottom:10px}.top-brand-logo{width:42px;height:42px}.top-brand strong{font-size:18px}.top-tabs a{font-size:16px}.top-shell .system-content{padding-top:24px}}
