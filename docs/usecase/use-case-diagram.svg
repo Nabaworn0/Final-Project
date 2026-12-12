@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1640 1280" width="1640" height="1280" role="img" aria-label="Use Case Diagram ของระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน: ผู้ใช้งาน 3 บทบาท (นักศึกษา อาจารย์ ผู้ดูแลระบบ) กับ 23 ฟังก์ชัน และระบบภายนอก 3 ระบบ" font-family="Tahoma, 'TH Sarabun New', Sarabun, sans-serif">
+<defs>
+<marker id="open" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="12" markerHeight="12" orient="auto-start-reverse"><path d="M1 1 L11 6 L1 11" fill="none" stroke="#000" stroke-width="1.4"/></marker>
+<marker id="gen" viewBox="0 0 20 20" refX="19" refY="10" markerWidth="18" markerHeight="18" orient="auto-start-reverse"><path d="M1 1 L19 10 L1 19 Z" fill="#fff" stroke="#000" stroke-width="1.4"/></marker>
+</defs>
+<rect width="1640" height="1280" fill="#fff"/>
+<rect x="235" y="60" width="1035" height="1170" fill="none" stroke="#000" stroke-width="1.6"/>
+<text x="250" y="92" font-size="18" font-weight="700" fill="#000">ระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน</text>
+<g stroke="#000" stroke-width="1.6" fill="none">
+<circle cx="110" cy="130" r="14" fill="#fff"/>
+<line x1="110" y1="144" x2="110" y2="182"/>
+<line x1="88" y1="158" x2="132" y2="158"/>
+<line x1="110" y1="182" x2="92" y2="212"/>
+<line x1="110" y1="182" x2="128" y2="212"/>
+</g>
+<text x="110" y="234" font-size="15" font-weight="700" text-anchor="middle" fill="#000">ผู้ใช้งาน</text>
+<g stroke="#000" stroke-width="1.6" fill="none">
+<circle cx="110" cy="480" r="14" fill="#fff"/>
+<line x1="110" y1="494" x2="110" y2="532"/>
+<line x1="88" y1="508" x2="132" y2="508"/>
+<line x1="110" y1="532" x2="92" y2="562"/>
+<line x1="110" y1="532" x2="128" y2="562"/>
+</g>
+<text x="110" y="584" font-size="15" font-weight="700" text-anchor="middle" fill="#000">นักศึกษา</text>
+<g stroke="#000" stroke-width="1.6" fill="none">
+<circle cx="1530" cy="480" r="14" fill="#fff"/>
+<line x1="1530" y1="494" x2="1530" y2="532"/>
+<line x1="1508" y1="508" x2="1552" y2="508"/>
+<line x1="1530" y1="532" x2="1512" y2="562"/>
+<line x1="1530" y1="532" x2="1548" y2="562"/>
+</g>
+<text x="1530" y="584" font-size="15" font-weight="700" text-anchor="middle" fill="#000">อาจารย์</text>
+<g stroke="#000" stroke-width="1.6" fill="none">
+<circle cx="1530" cy="960" r="14" fill="#fff"/>
+<line x1="1530" y1="974" x2="1530" y2="1012"/>
+<line x1="1508" y1="988" x2="1552" y2="988"/>
+<line x1="1530" y1="1012" x2="1512" y2="1042"/>
+<line x1="1530" y1="1012" x2="1548" y2="1042"/>
+</g>
+<text x="1530" y="1064" font-size="15" font-weight="700" text-anchor="middle" fill="#000">ผู้ดูแลระบบ</text>
+<rect x="1300" y="125" width="170" height="66" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1385" y="145" font-size="12" text-anchor="middle" fill="#000">«ระบบภายนอก»</text>
+<text x="1385" y="165" font-size="14" font-weight="700" text-anchor="middle" fill="#000">KMUTNB SSO</text>
+<rect x="20" y="760" width="180" height="66" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="110" y="780" font-size="12" text-anchor="middle" fill="#000">«ระบบภายนอก»</text>
+<text x="110" y="800" font-size="14" font-weight="700" text-anchor="middle" fill="#000">YouTube</text>
+<rect x="20" y="1060" width="200" height="100" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="120" y="1080" font-size="12" text-anchor="middle" fill="#000">«ระบบภายนอก»</text>
+<text x="120" y="1100" font-size="14" font-weight="700" text-anchor="middle" fill="#000">ระบบ AI</text>
+<text x="120" y="1117" font-size="14" font-weight="700" text-anchor="middle" fill="#000">OpenThai ASR</text>
+<text x="120" y="1134" font-size="14" font-weight="700" text-anchor="middle" fill="#000">Typhoon LLM</text>
+<line x1="134" y1="158" x2="660" y2="159.7" stroke="#000" stroke-width="1.2"/>
+<line x1="134" y1="158" x2="668.4" y2="228" stroke="#000" stroke-width="1.2"/>
+<line x1="134" y1="508" x2="383.3" y2="318.7" stroke="#000" stroke-width="1.2"/>
+<line x1="134" y1="508" x2="384.2" y2="406" stroke="#000" stroke-width="1.2"/>
+<line x1="134" y1="508" x2="359.4" y2="482.9" stroke="#000" stroke-width="1.2"/>
+<line x1="134" y1="508" x2="370.4" y2="543.7" stroke="#000" stroke-width="1.2"/>
+<line x1="134" y1="508" x2="391.7" y2="623.4" stroke="#000" stroke-width="1.2"/>
+<line x1="134" y1="508" x2="388" y2="711.2" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="508" x2="1107" y2="297.4" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="508" x2="1104.7" y2="374.5" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="508" x2="1113.5" y2="446.6" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="508" x2="1111" y2="509.5" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="508" x2="1106.2" y2="572.9" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="508" x2="1098.1" y2="645.4" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="508" x2="1100.8" y2="722.6" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="988" x2="1106" y2="873.2" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="988" x2="1115.4" y2="939.1" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="988" x2="1107.4" y2="997.1" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="988" x2="1105.5" y2="1057.2" stroke="#000" stroke-width="1.2"/>
+<line x1="1506" y1="988" x2="1098.1" y2="1125.4" stroke="#000" stroke-width="1.2"/>
+<line x1="1300" y1="158" x2="860" y2="159.6" stroke="#000" stroke-width="1.2"/>
+<line x1="200" y1="783" x2="325" y2="759" stroke="#000" stroke-width="1.2"/>
+<line x1="220" y1="1080" x2="400" y2="908.6" stroke="#000" stroke-width="1.2"/>
+<line x1="220" y1="1110" x2="702.4" y2="904.5" stroke="#000" stroke-width="1.2"/>
+<line x1="535.3" y1="303.5" x2="666.9" y2="319" stroke="#000" stroke-width="1.2" stroke-dasharray="7 5" marker-end="url(#open)"/>
+<text x="601.1" y="301.3" font-size="12" text-anchor="middle" fill="#000">«include»</text>
+<line x1="425.3" y1="770" x2="428.7" y2="850" stroke="#000" stroke-width="1.2" stroke-dasharray="7 5" marker-end="url(#open)"/>
+<text x="391" y="810" font-size="12" text-anchor="middle" fill="#000">«include»</text>
+<line x1="486.8" y1="766.1" x2="701.6" y2="855.7" stroke="#000" stroke-width="1.2" stroke-dasharray="7 5" marker-end="url(#open)"/>
+<text x="624.2" y="800.9" font-size="12" text-anchor="middle" fill="#000">«include»</text>
+<line x1="110" y1="464" x2="110" y2="242" stroke="#000" stroke-width="1.2" marker-end="url(#gen)"/>
+<polyline points="1530,464 1530,30 110,30 110,114" fill="none" stroke="#000" stroke-width="1.2" marker-end="url(#gen)"/>
+<line x1="1530" y1="944" x2="1530" y2="592" stroke="#000" stroke-width="1.2" marker-end="url(#gen)"/>
+<ellipse cx="760" cy="160" rx="100" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="760" y="156.5" font-size="14" text-anchor="middle" fill="#000">เข้าสู่ระบบ</text>
+<text x="760" y="173.5" font-size="12.5" text-anchor="middle" fill="#000">(บัญชีระบบ / SSO)</text>
+<ellipse cx="760" cy="240" rx="100" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="760" y="245" font-size="14" text-anchor="middle" fill="#000">เปลี่ยนรหัสผ่าน</text>
+<ellipse cx="760" cy="330" rx="100" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="760" y="326.5" font-size="14" text-anchor="middle" fill="#000">สกัดขั้นตอนการสอน</text>
+<text x="760" y="343.5" font-size="12.5" text-anchor="middle" fill="#000">M-I-A-P จากแผน</text>
+<ellipse cx="430" cy="880" rx="100" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="430" y="876.5" font-size="14" text-anchor="middle" fill="#000">ถอดเสียงการสอน</text>
+<text x="430" y="893.5" font-size="12.5" text-anchor="middle" fill="#000">(ASR)</text>
+<ellipse cx="760" cy="880" rx="100" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="760" y="876.5" font-size="14" text-anchor="middle" fill="#000">วิเคราะห์การสอน</text>
+<text x="760" y="893.5" font-size="12.5" text-anchor="middle" fill="#000">เทียบกับแผน (LLM)</text>
+<ellipse cx="421" cy="290" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="421" y="286.5" font-size="14" text-anchor="middle" fill="#000">อัปโหลดแผนการสอน</text>
+<text x="421" y="303.5" font-size="12.5" text-anchor="middle" fill="#000">(DOCX / PDF)</text>
+<ellipse cx="448" cy="380" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="448" y="376.5" font-size="14" text-anchor="middle" fill="#000">ดูและจัดการ</text>
+<text x="448" y="393.5" font-size="12.5" text-anchor="middle" fill="#000">เวอร์ชันแผนการสอน</text>
+<ellipse cx="475" cy="470" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="475" y="466.5" font-size="14" text-anchor="middle" fill="#000">ดูผลการประเมิน</text>
+<text x="475" y="483.5" font-size="12.5" text-anchor="middle" fill="#000">(คะแนนแยกรายกรรมการ)</text>
+<ellipse cx="478" cy="560" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="478" y="556.5" font-size="14" text-anchor="middle" fill="#000">ดูแดชบอร์ด</text>
+<text x="478" y="573.5" font-size="12.5" text-anchor="middle" fill="#000">พัฒนาการของตนเอง</text>
+<ellipse cx="451" cy="650" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="451" y="646.5" font-size="14" text-anchor="middle" fill="#000">ดูผลวิเคราะห์การซ้อมสอน</text>
+<text x="451" y="663.5" font-size="12.5" text-anchor="middle" fill="#000">(ถอดเสียง / จุดที่ต้องปรับ)</text>
+<ellipse cx="424" cy="740" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="424" y="736.5" font-size="14" text-anchor="middle" fill="#000">ส่งคลิปการซ้อมสอน</text>
+<text x="424" y="753.5" font-size="12.5" text-anchor="middle" fill="#000">(ลิงก์ YouTube / ไฟล์เสียง)</text>
+<ellipse cx="1055" cy="270" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1055" y="266.5" font-size="14" text-anchor="middle" fill="#000">นำเข้ารายชื่อนักศึกษา</text>
+<text x="1055" y="283.5" font-size="12.5" text-anchor="middle" fill="#000">จากไฟล์ Excel</text>
+<ellipse cx="1031" cy="350" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1031" y="346.5" font-size="14" text-anchor="middle" fill="#000">จัดกลุ่มและกำหนด</text>
+<text x="1031" y="363.5" font-size="12.5" text-anchor="middle" fill="#000">อาจารย์ประจำกลุ่ม</text>
+<ellipse cx="1007" cy="430" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1007" y="426.5" font-size="14" text-anchor="middle" fill="#000">บันทึก Feedback</text>
+<text x="1007" y="443.5" font-size="12.5" text-anchor="middle" fill="#000">การซ้อมสอนรายสัปดาห์</text>
+<ellipse cx="983" cy="510" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="983" y="506.5" font-size="14" text-anchor="middle" fill="#000">กำหนดกรรมการสอบ</text>
+<text x="983" y="523.5" font-size="12.5" text-anchor="middle" fill="#000">และคู่สอบปลายภาค</text>
+<ellipse cx="1001" cy="590" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1001" y="586.5" font-size="14" text-anchor="middle" fill="#000">ประเมินสอบกลางภาค /</text>
+<text x="1001" y="603.5" font-size="12.5" text-anchor="middle" fill="#000">ปลายภาคตามรูบริก</text>
+<ellipse cx="1025" cy="670" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1025" y="666.5" font-size="14" text-anchor="middle" fill="#000">ดูพัฒนาการและ</text>
+<text x="1025" y="683.5" font-size="12.5" text-anchor="middle" fill="#000">Feedback ของนักศึกษา</text>
+<ellipse cx="1049" cy="750" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1049" y="746.5" font-size="14" text-anchor="middle" fill="#000">เปรียบเทียบคะแนน</text>
+<text x="1049" y="763.5" font-size="12.5" text-anchor="middle" fill="#000">ระหว่างกรรมการ</text>
+<ellipse cx="1025" cy="850" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1025" y="855" font-size="14" text-anchor="middle" fill="#000">จัดการรายวิชา</text>
+<ellipse cx="1002.5" cy="925" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1002.5" y="921.5" font-size="14" text-anchor="middle" fill="#000">จัดการบัญชีผู้ใช้</text>
+<text x="1002.5" y="938.5" font-size="12.5" text-anchor="middle" fill="#000">(สร้าง / รีเซ็ต / ระงับ)</text>
+<ellipse cx="980" cy="1000" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="980" y="996.5" font-size="14" text-anchor="middle" fill="#000">จัดการเกณฑ์รูบริก</text>
+<text x="980" y="1013.5" font-size="12.5" text-anchor="middle" fill="#000">และเวอร์ชัน</text>
+<ellipse cx="1002.5" cy="1075" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1002.5" y="1071.5" font-size="14" text-anchor="middle" fill="#000">ตั้งค่าระบบ AI</text>
+<text x="1002.5" y="1088.5" font-size="12.5" text-anchor="middle" fill="#000">(โมเดล / สถานะ)</text>
+<ellipse cx="1025" cy="1150" rx="128" ry="30" fill="#fff" stroke="#000" stroke-width="1.4"/>
+<text x="1025" y="1155" font-size="14" text-anchor="middle" fill="#000">ดูภาพรวมระบบ</text>
+</svg>
