@@ -7,8 +7,10 @@ services:
       POSTGRES_USER: ced
       POSTGRES_PASSWORD: ced
       POSTGRES_DB: ced
+    # 127.0.0.1: reachable from this computer only (a DB tool here), never from the Wi-Fi.
+    # Only the API (8000) is open to the local network, for a laptop that edits the code.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/scripts/create-test-db.sql:/docker-entrypoint-initdb.d/create-test-db.sql:ro
@@ -20,7 +22,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
 
   api:
     build: ./backend
@@ -74,7 +76,7 @@ services:
       # the 5 GB VM out of memory and killed the runner. Off; the slot still reuses the system prompt.
       LLAMA_ARG_CACHE_RAM: 0
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama:/root/.ollama
 
