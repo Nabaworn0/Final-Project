@@ -152,7 +152,7 @@ export async function api<T>(path: string, init: RequestInit & { json?: unknown 
       else if (typeof data.detail?.message === "string") message = data.detail.message;
       else if (Array.isArray(data.detail)) message = "ข้อมูลไม่ถูกต้อง: " + data.detail.map((d: { msg: string }) => d.msg).join(", ");
     } catch {}
-    if (response.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/login")) {
+    if (response.status === 401 && typeof window !== "undefined" && !path.startsWith("/auth/login") && !path.startsWith("/auth/dev-handoff")) {
       window.location.href = "/login";
     }
     throw new ApiError(response.status, message);

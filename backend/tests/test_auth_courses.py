@@ -165,3 +165,26 @@ def test_me_says_whether_the_account_signs_in_through_sso(client):
     me = client.get("/api/v1/auth/me", headers=as_user(STUDENT))
     assert me.status_code == 200
     assert me.json()["sso"] is False and "sso_subject" not in me.json()
+
+
+def test_dev_handoff_moves_the_login_to_another_address():
+    """Login on one address, session on the role's own address; the token works once only."""
+    here = TestClient(app)
+    bad = here.post("/api/v1/auth/dev-handoff", json={"username": INSTRUCTOR, "password": "wrong"})
+    assert bad.status_code == 401
+    handoff = here.post("/api/v1/auth/dev-handoff", json={"username": INSTRUCTOR, "password": PASSWORD})
+    assert handoff.status_code == 200 and handoff.json()["user"]["role"] == "instructor"
+    assert "ced_session" not in handoff.cookies  # the address you typed on keeps its own login
+    there = TestClient(app)
+    redeemed = there.post("/api/v1/auth/dev-handoff/redeem", json={"token": handoff.json()["token"]})
+    assert redeemed.status_code == 200 and "ced_session" in redeemed.cookies
+    assert there.get("/api/v1/auth/me").json()["email"] == INSTRUCTOR
+    again = TestClient(app).post("/api/v1/auth/dev-handoff/redeem", json={"token": handoff.json()["token"]})
+    assert again.status_code == 401
+
+
+def test_dev_handoff_is_off_on_a_server(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "auth_mode", "local")
+    off = TestClient(app).post("/api/v1/auth/dev-handoff", json={"username": INSTRUCTOR, "password": PASSWORD})
+    assert off.status_code == 404
