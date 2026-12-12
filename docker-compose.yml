@@ -3,6 +3,9 @@
 services:
   db:
     image: postgres:17
+    # every long-running service comes back by itself after a reboot / Docker Desktop restart,
+    # so the home machine keeps serving the laptop; "docker compose stop" still keeps them stopped
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ced
       POSTGRES_PASSWORD: ced
@@ -21,11 +24,13 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
 
   api:
     build: ./backend
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://ced:ced@db:5432/ced
       TEST_DATABASE_URL: postgresql+psycopg://ced:ced@db:5432/ced_test
@@ -47,6 +52,7 @@ services:
   # Background jobs: download YouTube audio and transcribe it (OpenThai2.1 ASR Edge).
   worker:
     build: ./backend
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://ced:ced@db:5432/ced
       UPLOAD_DIR: /data/uploads
@@ -70,6 +76,7 @@ services:
   # Needs Docker memory >= 5 GB: %USERPROFILE%/.wslconfig with [wsl2] memory=5GB.
   ollama:
     image: ollama/ollama
+    restart: unless-stopped
     environment:
       OLLAMA_KEEP_ALIVE: 0
       # llama-server's prompt cache keeps ~370 MB per request in RAM (limit 8 GB): on a long clip it ran

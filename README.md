@@ -186,6 +186,19 @@ npm run dev                                  # เปิด http://localhost:300
 - ระบบตอนนี้อยู่ในโหมด dev (`AUTH_MODE: dev`) ซึ่งใครอยู่ในวง LAN เดียวกันก็เรียก API ในชื่อผู้ใช้ใดก็ได้
   ผ่าน header `X-Dev-User` ใช้วิธีนี้เฉพาะเน็ตที่บ้านหรือเครือข่ายที่ไว้ใจได้ ไม่ใช้กับ Wi-Fi สาธารณะ
 
+#### โน้ตบุ๊กอยู่คนละที่ (เช่นที่มหาวิทยาลัย) ผ่าน Tailscale
+
+Tailscale ต่อเครื่องของเราเข้าหากันเป็นเครือข่ายส่วนตัวที่เข้ารหัส เห็นกันเฉพาะเครื่องที่ล็อกอินบัญชีเดียวกัน
+**ห้ามเปิดพอร์ตบนเราเตอร์ (port forwarding)** เพราะโหมด dev จะให้คนทั้งอินเทอร์เน็ตเข้าถึงข้อมูลนักศึกษาได้
+
+1. ติดตั้ง Tailscale ทั้งสองเครื่อง (`winget install --id Tailscale.Tailscale --exact`) แล้วล็อกอินบัญชีเดียวกัน
+2. ดู IP ของเครื่องหลักในแอป Tailscale (ขึ้นต้นด้วย `100.`) หรือรัน `tailscale ip -4` บนเครื่องหลัก
+3. บนโน้ตบุ๊กใช้ IP นั้นแทน IP วง LAN: `$env:API_URL = "http://100.x.x.x:8000"; npm run dev`
+
+เครื่องหลักต้องเปิดทิ้งไว้: ตั้ง Sleep = Never (Settings → System → Power) และเปิด
+Docker Desktop → Settings → General → *Start Docker Desktop when you sign in* —
+container ทุกตัวตั้ง `restart: unless-stopped` ไว้ จึงกลับมาเองเมื่อ Docker เริ่มทำงาน
+
 ---
 
 ## การทดสอบ
