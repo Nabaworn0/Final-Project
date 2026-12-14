@@ -225,9 +225,9 @@ def test_redelivered_job_reuses_the_saved_transcript(client, queued):
     # a restarted worker queues the interrupted job again at once
     queued.clear()
     worker.resume_interrupted()
-    assert queued == [uuid.UUID(str(job["id"]))]
+    assert uuid.UUID(str(job["id"])) in queued  # with any queued jobs other tests left
 
-    pipeline.run_job(queued[-1], downloader=must_not_run, engine_loader=must_not_run, chat=FakeLLM())
+    pipeline.run_job(uuid.UUID(str(job["id"])), downloader=must_not_run, engine_loader=must_not_run, chat=FakeLLM())
     job = client.get(f"/api/v1/teaching-sessions/{sid}", headers=as_user(STUDENT)).json()["latest_job"]
     assert job["status"] == "done", job
     assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).status_code == 200
@@ -284,3 +284,38 @@ def test_list_is_owner_only(client, queued):
     client.post("/api/v1/teaching-sessions", json={"title": "ของฉัน", "youtube_url": URL}, headers=as_user(STUDENT))
     assert client.get("/api/v1/teaching-sessions", headers=as_user(OTHER_STUDENT)).json() == []
     assert client.get("/api/v1/teaching-sessions", headers=as_user(INSTRUCTOR)).status_code == 403
+
+
+def test_queue_down_keeps_the_recording_and_retry_works(client, upload_dir, monkeypatch):
+    """Redis unreachable when a recording is added: the file and row are kept, the job says so,
+    and "วิเคราะห์ใหม่" queues it once the queue is back."""
+    def down(_):
+        raise ConnectionError("redis down")
+    monkeypatch.setattr(worker, "enqueue", down)
+    r = client.post("/api/v1/teaching-sessions/audio", headers=as_user(STUDENT), data={"title": "คิวล่ม"},
+                    files={"file": ("a.wav", _wav_bytes(), "audio/wav")})
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["latest_job"]["status"] == "failed" and "คิว" in body["latest_job"]["error"]
+    assert len(list(upload_dir.rglob("*.wav"))) == 1  # kept
+    r = client.post("/api/v1/teaching-sessions", json={"title": "ลิงก์ คิวล่ม", "youtube_url": URL}, headers=as_user(STUDENT))
+    assert r.status_code == 201 and r.json()["latest_job"]["status"] == "failed"
+
+    jobs: list = []
+    monkeypatch.setattr(worker, "enqueue", lambda job_id: jobs.append(job_id))
+    again = client.post(f"/api/v1/teaching-sessions/{body['id']}/analyze", headers=as_user(STUDENT)).json()
+    assert again["latest_job"]["status"] == "queued" and len(jobs) == 1
+    played = client.get(f"/api/v1/teaching-sessions/{body['id']}/audio", headers=as_user(STUDENT))
+    assert played.status_code == 200 and played.content[:4] == b"RIFF"
+
+
+def test_a_restarted_worker_requeues_queued_jobs(client, queued):
+    """A queued job whose message Redis lost (restarted without saving) is sent again when the worker starts."""
+    r = client.post("/api/v1/teaching-sessions", json={"title": "รอคิว", "youtube_url": URL}, headers=as_user(STUDENT))
+    job_id = queued[-1]
+    assert r.json()["latest_job"]["status"] == "queued"
+    assert job_id in pipeline.interrupted_jobs()
+    with SessionLocal() as s:
+        s.get(AnalysisJob, job_id).status = JobStatus.done
+        s.commit()
+    assert job_id not in pipeline.interrupted_jobs()

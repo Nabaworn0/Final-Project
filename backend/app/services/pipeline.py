@@ -70,10 +70,11 @@ def _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, 
 
 
 def interrupted_jobs() -> list:
-    """Jobs a stopped worker left mid-way. The queue would deliver them again only after its
-    visibility timeout (an hour), so a freshly started worker queues them at once; a job that is
-    then delivered twice runs once (run_job skips finished jobs)."""
-    active = (JobStatus.downloading, JobStatus.transcribing, JobStatus.analyzing)
+    """Jobs a stopped worker left mid-way, and queued jobs whose message the queue may have lost (Redis
+    restarted). The queue would deliver mid-way ones again only after its visibility timeout (an hour),
+    so a freshly started worker queues them all at once; a job that is then delivered twice runs once
+    (one job at a time, and run_job skips finished jobs)."""
+    active = (JobStatus.queued, JobStatus.downloading, JobStatus.transcribing, JobStatus.analyzing)
     with SessionLocal() as session:
         return list(session.scalars(select(AnalysisJob.id).where(AnalysisJob.status.in_(active))))
 

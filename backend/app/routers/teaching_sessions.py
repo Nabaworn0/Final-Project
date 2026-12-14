@@ -3,6 +3,7 @@
 Not a submission: only the owning student can see a recording and its results (decided 2026-12-08).
 """
 
+import logging
 import uuid
 from pathlib import Path
 from typing import Annotated
@@ -21,6 +22,7 @@ from ..schemas import AnalysisOut, JobOut, TeachingSessionIn, TeachingSessionOut
 from ..services.storage import delete_upload, sync_to_disk
 from ..services.youtube import youtube_id
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/teaching-sessions", tags=["teaching sessions"])
 DB = Annotated[Session, Depends(get_session)]
 Student = Annotated[User, Depends(require_role(UserRole.student))]
@@ -61,7 +63,14 @@ def _start_job(session: Session, ts: TeachingSession) -> None:
     job = AnalysisJob(session_id=ts.id, engine=settings.asr_engine, status=JobStatus.queued, progress=0)
     session.add(job)
     session.commit()
-    worker.enqueue(job.id)
+    try:
+        worker.enqueue(job.id)
+    except Exception:
+        # the recording is saved: keep it, and let the student press "วิเคราะห์ใหม่" once the queue is back
+        logger.exception("could not queue analysis job %s", job.id)
+        job.status = JobStatus.failed
+        job.error = "ส่งงานเข้าคิววิเคราะห์ไม่สำเร็จ (ระบบคิวไม่พร้อม) กด “ลองวิเคราะห์ใหม่” อีกครั้งภายหลัง ไฟล์ของคุณยังอยู่"
+        session.commit()
     session.refresh(ts)
 
 
@@ -95,6 +104,7 @@ async def submit_audio(user: Student, session: DB, file: UploadFile, title: Anno
     target = settings.upload_dir / relative
     target.parent.mkdir(parents=True, exist_ok=True)
     size = 0
+    ts_id = None
     try:
         with target.open("wb") as out:  # stream to disk; never hold a 300 MB file in memory
             while chunk := await file.read(CHUNK):
@@ -111,12 +121,15 @@ async def submit_audio(user: Student, session: DB, file: UploadFile, title: Anno
                              lesson_plan_id=lesson_plan_id)
         session.add(ts)
         session.flush()
+        ts_id = ts.id
         _start_job(session, ts)
     except BaseException:
         session.rollback()
-        target.unlink(missing_ok=True)
+        # remove the file only if no saved row points at it (once committed, the recording is kept)
+        if ts_id is None or session.get(TeachingSession, ts_id) is None:
+            target.unlink(missing_ok=True)
         raise
-    return _out(_load(session, user, ts.id))
+    return _out(_load(session, user, ts_id))
 
 
 @router.get("", response_model=list[TeachingSessionOut])
