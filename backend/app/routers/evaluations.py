@@ -50,6 +50,19 @@ def active_rubric(session: Session) -> Rubric:
     return rubric
 
 
+def round_rubric(session: Session, course_id: uuid.UUID, kind: ExamKind) -> Rubric:
+    """The form of one exam round (a course's midterm or final). The first evaluation started in the round
+    fixes it, so every committee member scores the same items even if admin activates a new version
+    mid-way; a round nobody has started uses the active version."""
+    first = session.scalar(
+        select(Evaluation).join(Enrollment, Enrollment.id == Evaluation.enrollment_id)
+        .join(Cohort, Cohort.id == Enrollment.cohort_id)
+        .where(Cohort.course_id == course_id, Evaluation.kind == kind)
+        .order_by(Evaluation.created_at, Evaluation.id).limit(1)
+    )
+    return first.rubric if first else active_rubric(session)
+
+
 @router.get("/rubrics/active", response_model=RubricOut)
 def get_active_rubric(_: Annotated[User, Depends(current_user)], session: DB):
     """The form itself is not secret: students read it to see what their scores refer to."""
@@ -87,7 +100,7 @@ def exam_board(course_id: uuid.UUID, kind: ExamKind, user: Staff, session: DB):
     ))
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบรายวิชา")
-    rubric = active_rubric(session)
+    rubric = round_rubric(session, course_id, kind)
     enrollment_ids = [e.id for c in course.cohorts for e in c.enrollments]
     evaluations = list(session.scalars(
         select(Evaluation).where(Evaluation.kind == kind, Evaluation.enrollment_id.in_(enrollment_ids))
@@ -112,7 +125,7 @@ def exam_board(course_id: uuid.UUID, kind: ExamKind, user: Staff, session: DB):
                     enrollment_id=e.id, seq=e.seq, student_id=e.student_id, student_number=e.student.student_number,
                     full_name=e.student.full_name, final_team=e.final_team,
                     my_evaluation_id=own.id if own else None, my_status=own.status.value if own else None,
-                    my_total=_totals(own, rubric)[0] if own else None, submitted_count=submitted.get(e.id, 0),
+                    my_total=_totals(own, own.rubric)[0] if own else None, submitted_count=submitted.get(e.id, 0),
                 ))
             groups.append(ExamGroup(
                 group_id=group.id, cohort=cohort.name, number=group.number, room=group.room,
@@ -222,7 +235,7 @@ def get_evaluation(kind: ExamKind, enrollment_id: uuid.UUID, user: Instructor, s
     enrollment = _enrollment(session, enrollment_id)
     _require_committee(session, enrollment, kind, user)
     evaluation = _find(session, kind, enrollment_id, user.id)
-    rubric = evaluation.rubric if evaluation else active_rubric(session)
+    rubric = evaluation.rubric if evaluation else round_rubric(session, enrollment.cohort.course_id, kind)
     return _out(session, kind, enrollment, user, evaluation, rubric)
 
 
@@ -234,7 +247,7 @@ def save_evaluation(kind: ExamKind, enrollment_id: uuid.UUID, body: EvaluationIn
     evaluation = _find(session, kind, enrollment_id, user.id)
     if evaluation and evaluation.status == EvaluationStatus.submitted:
         raise HTTPException(status.HTTP_409_CONFLICT, "ส่งผลแล้ว ถ้าจะแก้ให้ดึงกลับเป็นร่างก่อน")
-    rubric = evaluation.rubric if evaluation else active_rubric(session)
+    rubric = evaluation.rubric if evaluation else round_rubric(session, enrollment.cohort.course_id, kind)
     items = {i.id: i for c in rubric.criteria for i in c.items}
     numbers = {str(c.number) for c in rubric.criteria}
     for s in body.scores:
@@ -318,9 +331,12 @@ def my_exam_results(user: Student, session: DB):
             if not submitted:
                 continue
             outs = [_out(session, kind, enrollment, e.evaluator, e, e.rubric) for e in submitted]
+            # per-point averages only over evaluations on the first one's form: another version can have
+            # other points (older data from before rounds were fixed to one form); totals are all out of 100
+            same = [o for o in outs if o.rubric_id == outs[0].rubric_id]
             avg_criteria = []
             for i, c in enumerate(outs[0].criteria):
-                values = [o.criteria[i].score for o in outs if o.criteria[i].score is not None]
+                values = [o.criteria[i].score for o in same if o.criteria[i].score is not None]
                 avg_criteria.append(CriterionTotal(number=c.number, max_score=c.max_score,
                                                    score=round(sum(values) / len(values), 2) if values else None))
             totals = [o.total for o in outs if o.total is not None]

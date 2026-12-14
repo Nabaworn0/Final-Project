@@ -13,7 +13,7 @@ export default function Page() {
 
   useEffect(() => {
     Promise.all([api<ExamResult[]>("/me/exam-results"), api<MyWeeklyFeedback[]>("/me/weekly-feedback")])
-      .then(async ([r, w]) => { setRubrics(await loadRubrics(r.map((x) => x.evaluations[0].rubric_id))); setResults(r); setWeekly(w); })
+      .then(async ([r, w]) => { setRubrics(await loadRubrics(r.flatMap((x) => x.evaluations.map((e) => e.rubric_id)))); setResults(r); setWeekly(w); })
       .catch((e) => setError(e.message));
   }, []);
 
@@ -31,7 +31,7 @@ export default function Page() {
       </section>
 
       {results.length === 0 && <section className="system-card"><p className="muted">ยังไม่มีผลสอบ ผลจะขึ้นเมื่อกรรมการส่งผลการประเมิน</p></section>}
-      {results.map((r) => <ExamCard key={`${r.course}-${r.cohort}-${r.kind}`} result={r} rubric={rubrics[r.evaluations[0].rubric_id]} />)}
+      {results.map((r) => <ExamCard key={`${r.course}-${r.cohort}-${r.kind}`} result={r} rubrics={rubrics} />)}
 
       <section className="system-card weekly-mine">
         <h3>Feedback ซ้อมสอนรายสัปดาห์</h3>
@@ -49,8 +49,11 @@ export default function Page() {
   );
 }
 
-function ExamCard({ result, rubric }: { result: ExamResult; rubric: Rubric }) {
+function ExamCard({ result, rubrics }: { result: ExamResult; rubrics: Record<string, Rubric> }) {
   const [open, setOpen] = useState<string | null>(null);
+  // the table follows the first evaluator's form; one scored on another version shows its total only
+  const rubric = rubrics[result.evaluations[0].rubric_id];
+  const onForm = (e: Evaluation) => e.rubric_id === rubric.id;
   const shown = result.evaluations.find((e) => e.id === open) ?? null;
   return (
     <section className="system-card exam-result">
@@ -69,7 +72,7 @@ function ExamCard({ result, rubric }: { result: ExamResult; rubric: Rubric }) {
             <tr key={c.number}>
               <td>{c.number}. {c.title}</td>
               <td>{c.max_score}</td>
-              {result.evaluations.map((e) => <td key={e.id} className="col-evaluator">{score(e.criteria[n]?.score)}</td>)}
+              {result.evaluations.map((e) => <td key={e.id} className="col-evaluator">{onForm(e) ? score(e.criteria[n]?.score) : "–"}</td>)}
               <td><b>{score(result.average_criteria[n]?.score)}</b></td>
             </tr>
           ))}
@@ -80,6 +83,9 @@ function ExamCard({ result, rubric }: { result: ExamResult; rubric: Rubric }) {
           </tr>
         </tbody>
       </table></div>
+      {result.evaluations.some((e) => !onForm(e)) && (
+        <p className="muted">กรรมการบางคนใช้แบบประเมินอีกฉบับ ตารางนี้แสดงเฉพาะคะแนนรวมของท่าน ดูรายข้อได้จากปุ่มด้านล่าง</p>
+      )}
       <p className="muted mobile-only">คะแนนของกรรมการแต่ละคน กดดูที่ปุ่มด้านล่าง</p>
       <div className="exam-evaluators">
         {result.evaluations.map((e) => (
@@ -88,7 +94,7 @@ function ExamCard({ result, rubric }: { result: ExamResult; rubric: Rubric }) {
           </button>
         ))}
       </div>
-      {shown && <EvaluationDetail evaluation={shown} rubric={rubric} />}
+      {shown && <EvaluationDetail evaluation={shown} rubric={rubrics[shown.rubric_id]} />}
     </section>
   );
 }

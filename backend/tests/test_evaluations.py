@@ -1,12 +1,15 @@
 """Part 4: rubric evaluation (midterm / final) and weekly feedback."""
 
 import uuid
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import select
 
 from app.db import SessionLocal
-from app.models import Cohort, Course, Enrollment, StudentGroup, User, UserRole
+from app.models import (
+    Cohort, Course, Enrollment, Evaluation, EvaluationScore, EvaluationStatus, ExamKind, StudentGroup, User, UserRole,
+)
 from tests.conftest import ADMIN, INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
 
 
@@ -162,3 +165,72 @@ def test_weekly_feedback_by_the_group_instructor(client, setup):
     seen = client.get("/api/v1/me/weekly-feedback", headers=as_user(STUDENT)).json()
     assert any(f["comment"] == "แก้ไขแล้ว" for c in seen for f in c["feedback"])
     assert client.delete(url, headers=as_user(INSTRUCTOR)).status_code == 204
+
+
+@pytest.fixture
+def eleven_points(client):
+    """A new form version with 11 points (point 12 folded into point 11), activated for the test."""
+    original = _rubric(client)
+    body = {"name": original["name"], "criteria": [
+        {"section": c["section"], "form": c["form"], "title": c["title"],
+         "items": [{"title": i["title"], "max_score": i["max_score"]} for i in c["items"]]}
+        for c in original["criteria"][:11]]}
+    body["criteria"][10]["items"].append({"title": "รวมจากข้อ 12", "max_score": original["criteria"][11]["max_score"]})
+    new = client.post("/api/v1/rubrics", json=body, headers=as_user(ADMIN)).json()
+    yield {"original": original, "new": new}
+    client.post(f"/api/v1/rubrics/{original['id']}/activate", headers=as_user(ADMIN))
+
+
+def test_a_new_form_mid_round_does_not_split_the_committee(client, setup, eleven_points):
+    original, new = eleven_points["original"], eleven_points["new"]
+    client.put(f"/api/v1/groups/{setup['g1']}/committee/midterm", json={"instructor_ids": setup["judges"]},
+               headers=as_user(ADMIN))
+    first, second = setup["judge_emails"]
+    items = [i for c in original["criteria"] for i in c["items"]]
+    url = f"/api/v1/evaluations/midterm/{setup['e1']}"
+    client.put(url, json={"scores": [{"item_id": i["id"], "score": i["max_score"]} for i in items]}, headers=as_user(first))
+
+    # admin activates the 11-point form after the first judge has started the round
+    client.post(f"/api/v1/rubrics/{new['id']}/activate", headers=as_user(ADMIN))
+    for judge in (second,):  # the other judge, and another student of the same round, stay on the round's form
+        assert client.get(url, headers=as_user(judge)).json()["rubric_id"] == original["id"]
+        assert client.get(f"/api/v1/evaluations/midterm/{setup['e2']}", headers=as_user(judge)).json()["rubric_id"] == original["id"]
+    new_item = new["criteria"][0]["items"][0]["id"]
+    r = client.put(url, json={"scores": [{"item_id": new_item, "score": 0}]}, headers=as_user(second))
+    assert r.status_code == 422  # an item of the other form is refused
+    client.put(url, json={"scores": [{"item_id": i["id"], "score": 0} for i in items]}, headers=as_user(second))
+    for judge in (first, second):
+        assert client.post(f"{url}/submit", headers=as_user(judge)).status_code == 200
+
+    results = client.get("/api/v1/me/exam-results", headers=as_user(STUDENT)).json()
+    midterm = next(r for r in results if r["kind"] == "midterm" and r["evaluations"][0]["enrollment_id"] == setup["e1"])
+    assert {e["rubric_id"] for e in midterm["evaluations"]} == {original["id"]}
+    assert midterm["average_total"] == 50 and len(midterm["average_criteria"]) == 12
+    assert midterm["average_criteria"][11]["score"] == original["criteria"][11]["max_score"] / 2
+
+    # the final has not started, so it uses the newly active form
+    client.put(f"/api/v1/groups/{setup['g1']}/committee/final", json={"instructor_ids": setup["judges"]},
+               headers=as_user(ADMIN))
+    assert client.get(f"/api/v1/evaluations/final/{setup['e1']}", headers=as_user(first)).json()["rubric_id"] == new["id"]
+
+
+def test_results_survive_evaluations_on_two_forms(client, setup, eleven_points):
+    """Rounds scored before forms were fixed per round can mix versions: the page must still load,
+    with per-point averages taken only over the first evaluator's form."""
+    original, new = eleven_points["original"], eleven_points["new"]
+    with SessionLocal() as s:
+        for judge, rubric, take in ((setup["judges"][0], original, 0), (setup["judges"][1], new, 1)):
+            items = [i for c in rubric["criteria"] for i in c["items"]]
+            s.add(Evaluation(kind=ExamKind.midterm, enrollment_id=uuid.UUID(setup["e2"]), evaluator_id=uuid.UUID(judge),
+                             rubric_id=uuid.UUID(rubric["id"]), status=EvaluationStatus.submitted,
+                             submitted_at=datetime.now(UTC) + timedelta(seconds=take),
+                             scores=[EvaluationScore(item_id=uuid.UUID(i["id"]), score=max(i["max_score"] - take, 0))
+                                     for i in items]))
+        s.commit()
+    r = client.get("/api/v1/me/exam-results", headers=as_user(OTHER_STUDENT))
+    assert r.status_code == 200
+    midterm = next(x for x in r.json() if x["kind"] == "midterm" and x["evaluations"][0]["enrollment_id"] == setup["e2"])
+    assert [e["rubric_id"] for e in midterm["evaluations"]] == [original["id"], new["id"]]
+    assert len(midterm["average_criteria"]) == 12
+    assert [c["score"] for c in midterm["average_criteria"]] == [c["max_score"] for c in original["criteria"]]
+    assert midterm["average_total"] == round((100 + midterm["evaluations"][1]["total"]) / 2, 2)
