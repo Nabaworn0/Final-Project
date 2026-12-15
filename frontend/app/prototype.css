@@ -470,3 +470,21 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .page-back button:hover{border-color:var(--ink);background:#eef4f3}
 .plan-detail-bar>div:only-child{margin-left:auto}
 @media (max-width:620px){.page-back{margin:-6px 0 16px}.page-back button small{display:none}}
+.stage-timing{margin:18px 0 22px;padding:18px;border:1px solid #e3e8e6;border-radius:14px;background:#fbfcfb}
+.stage-timing-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.stage-timing-head h3{margin:0;font-size:18px}.stage-timing-head p{margin:0;font-size:15px}.stage-timing-head b{font-size:24px;margin:0 2px}
+.timing-strip-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center;margin:8px 0}
+.timing-strip-row strong{display:block;font-size:14px}.timing-strip-row small{color:#5d6b70;font-size:12px}
+.timing-strip{display:flex;gap:2px;height:40px;border-radius:8px;overflow:hidden;background:#eef1ef}
+.timing-strip span{display:flex;align-items:center;justify-content:center;color:#14262d;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;min-width:4px}
+.timing-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:16px 0 10px}
+.timing-card{border-radius:12px;padding:12px 14px;border:1px solid #e3e8e6;background:#f1f3f2}
+.timing-card header{display:flex;align-items:center;gap:8px;font-size:14px}
+.timing-code{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#14262d;font-weight:700;font-size:13px}
+.timing-card strong{display:block;font-size:22px;margin:8px 0 2px}.timing-card p{margin:0;font-size:13px}
+.timing-card .link-button{margin-top:6px;font-size:13px}
+.timing-card.is-on_time{background:#e6f1d8;border-color:#c5dca3}.timing-card.is-on_time strong{color:#44621a}
+.timing-card.is-over{background:#fbe3df;border-color:#f0bcb2}.timing-card.is-over strong{color:#a3301c}
+.timing-card.is-under{background:#fbf0d6;border-color:#efd69a}.timing-card.is-under strong{color:#7a5312}
+.timing-card.is-missing strong,.timing-card.is-no_plan strong{color:#5d6b70}
+@media(max-width:600px){.timing-strip-row{grid-template-columns:64px minmax(0,1fr)}.timing-card strong{font-size:19px}}

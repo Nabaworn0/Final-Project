@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioPlayer } from "@/components/audio-player";
 import { JobStatus } from "@/components/job-status";
+import { StageTimingView } from "@/components/stage-timing";
 import { YouTubePlayer, type PlayerHandle } from "@/components/youtube-player";
 import {
   ALIGNMENT_LABEL, api, ApiError, clock, isActive, SOURCE_LABEL, STAGE_INFO, thaiDate,
@@ -155,6 +156,7 @@ export function TeachingSessionView({ id }: { id: string }) {
           <h2>เทียบการสอนจริงกับแผน (ขั้น M-I-A-P)</h2>
           <p className="ai-note">ผลนี้เป็นข้อเสนอแนะจาก AI ไม่ใช่คะแนน อาจารย์ผู้ประเมินเป็นผู้ตัดสิน</p>
           {!analysis && <p className="muted">{isActive(job) ? "จะแสดงเมื่อวิเคราะห์เสร็จ" : "ยังไม่มีผลวิเคราะห์"}</p>}
+          {analysis && <StageTimingView timing={analysis.timing} onSeek={(s) => player.current?.seek(s)} />}
           {analysis && (
             <div className="stage-results">
               {analysis.stages.map((st) => (
@@ -162,7 +164,7 @@ export function TeachingSessionView({ id }: { id: string }) {
                   <header>
                     <span className={`stage-code tl-${st.code}`}>{st.code}</span>
                     <div><strong>{STAGE_INFO[st.code]}</strong>
-                      <small>แผน {st.planned_min ?? "—"} นาที · พูดจริงราว {st.actual_min} นาที
+                      <small>แผน {st.planned_min ?? "—"} นาที · ใช้จริง {analysis.timing.find((t) => t.code === st.code)?.actual_min ?? st.actual_min} นาที
                         {st.start_s != null && <> · <button type="button" className="link-button" onClick={() => player.current?.seek(st.start_s!)}>{clock(st.start_s)}–{clock(st.end_s ?? st.start_s)}</button></>}
                       </small>
                     </div>

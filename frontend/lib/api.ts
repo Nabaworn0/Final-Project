@@ -105,9 +105,14 @@ export type StageResult = {
   code: StageCode; planned_min: number | null; actual_min: number; start_s: number | null; end_s: number | null;
   segment_count: number; alignment: Alignment; taught: string[]; missing: string[]; comment: string;
 };
+export type TimingStatus = "on_time" | "over" | "under" | "missing" | "no_plan";
+export type StageTiming = {
+  code: StageCode; planned_min: number | null; actual_min: number; diff_min: number | null;
+  status: TimingStatus; start_s: number | null;
+};
 export type Analysis = {
   job_id: string; plan_version_id: string | null; model: string; processing_s: number;
-  segment_stages: (StageCode | "O")[]; stages: StageResult[]; created_at: string;
+  segment_stages: (StageCode | "O")[]; stages: StageResult[]; timing: StageTiming[]; created_at: string;
 };
 
 export const SOURCE_LABEL: Record<ClipSource, string> = { youtube: "คลิป YouTube", audio: "ไฟล์เสียง" };

@@ -184,6 +184,9 @@ def test_pipeline_with_plan_saves_llm_analysis(client, queued):
     assert i["segment_count"] == n - 1 and i["actual_min"] > 0
     assert app_["alignment"] == "none" and app_["missing"] == ["ฝึกทำ"] and app_["segment_count"] == 0
     assert len(fake.calls) == 1 + 2  # one label chunk, two reviews (A had nothing to review)
+    timing = {t["code"]: t for t in a["timing"]}
+    assert list(timing) == ["M", "I", "A"] and timing["M"]["planned_min"] == 5 and timing["M"]["start_s"] == 0
+    assert timing["A"]["status"] == "missing" and timing["A"]["actual_min"] == 0 and timing["I"]["actual_min"] > 0
     assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(INSTRUCTOR)).status_code == 403
     assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(OTHER_STUDENT)).status_code == 404
 
@@ -319,3 +322,26 @@ def test_a_restarted_worker_requeues_queued_jobs(client, queued):
         s.get(AnalysisJob, job_id).status = JobStatus.done
         s.commit()
     assert job_id not in pipeline.interrupted_jobs()
+
+
+def test_stage_time_counts_pauses_and_compares_with_the_plan():
+    from app.services import timing
+
+    # M is heard 0-60 s and 150-170 s; the pauses after each segment belong to its stage
+    segments = [{"start": 0, "end": 60}, {"start": 90, "end": 120}, {"start": 150, "end": 170},
+                {"start": 300, "end": 900}, {"start": 905, "end": 960}]
+    labels = ["M", "O", "M", "I", "A"]
+    seconds, first = timing.stage_seconds(segments, labels)
+    assert seconds == {"M": 90 + 150, "I": 605, "A": 55, "P": 0} and first == {"M": 0, "I": 300, "A": 905}
+
+    rows = timing.stage_timing([{"code": c, "planned_min": p} for c, p in (("M", 3), ("I", 10), ("A", 5), ("P", 5))],
+                               segments, labels)
+    assert [(r["code"], r["actual_min"], r["diff_min"], r["status"]) for r in rows] == [
+        ("M", 4.0, 1.0, "on_time"),   # a short stage may be a minute off
+        ("I", 10.1, 0.1, "on_time"),
+        ("A", 0.9, -4.1, "under"),
+        ("P", 0.0, -5.0, "missing"),
+    ]
+    # the advisor's example: 3 minutes planned, 5 taught
+    assert timing.status(3, 5) == "over" and timing.status(20, 23.9) == "on_time" and timing.status(20, 24.5) == "over"
+    assert timing.status(None, 4) == "no_plan"

@@ -18,8 +18,9 @@ from ..auth import require_role
 from ..config import settings
 from ..db import get_session
 from ..models import AnalysisJob, ClipSource, JobStatus, LessonPlan, TeachingSession, User, UserRole
-from ..schemas import AnalysisOut, JobOut, TeachingSessionIn, TeachingSessionOut, TranscriptOut
+from ..schemas import AnalysisOut, JobOut, StageTiming, TeachingSessionIn, TeachingSessionOut, TranscriptOut
 from ..services.storage import delete_upload, sync_to_disk
+from ..services.timing import stage_timing
 from ..services.youtube import youtube_id
 
 logger = logging.getLogger(__name__)
@@ -185,7 +186,11 @@ def analysis(session_id: uuid.UUID, user: Student, session: DB):
     done = [j for j in ts.jobs if j.status == JobStatus.done and j.alignment is not None]
     if not done:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "ยังไม่มีผลวิเคราะห์เทียบแผน")
-    return done[-1].alignment
+    job = done[-1]
+    out = AnalysisOut.model_validate(job.alignment)
+    segments = job.transcript.segments if job.transcript else []
+    out.timing = [StageTiming(**t) for t in stage_timing(job.alignment.stages, segments, job.alignment.segment_stages)]
+    return out
 
 
 @router.delete("/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -266,6 +266,17 @@ class StageAlignment(BaseModel):
     comment: str
 
 
+class StageTiming(BaseModel):
+    """Time in a stage against the plan (computed from the stored labels, see services/timing.py)."""
+
+    code: Literal["M", "I", "A", "P"]
+    planned_min: float | None
+    actual_min: float
+    diff_min: float | None
+    status: Literal["on_time", "over", "under", "missing", "no_plan"]
+    start_s: float | None
+
+
 class AnalysisOut(BaseModel):
     """LLM advice only: the evaluator makes the decision."""
 
@@ -277,6 +288,7 @@ class AnalysisOut(BaseModel):
     processing_s: float
     segment_stages: list[Literal["M", "I", "A", "P", "O"]]
     stages: list[StageAlignment]
+    timing: list[StageTiming] = []
     created_at: datetime
 
 
