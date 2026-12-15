@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { STAGE_INFO, type StageTiming, type TimingStatus } from "@/lib/api";
 
 const STATUS: Record<TimingStatus, { label: string; icon: string }> = {
@@ -19,7 +20,7 @@ function headline(t: StageTiming) {
 }
 
 /** Plan vs. taught time per M-I-A-P stage: two aligned strips, then one card per stage. */
-export function StageTimingView({ timing, onSeek }: { timing: StageTiming[]; onSeek: (s: number) => void }) {
+export function StageTimingView({ timing, onSeek, planHref }: { timing: StageTiming[]; onSeek: (s: number) => void; planHref?: string }) {
   if (timing.length === 0) return null;
   const planned = timing.reduce((s, t) => s + (t.planned_min ?? 0), 0);
   const actual = timing.reduce((s, t) => s + t.actual_min, 0);
@@ -49,7 +50,12 @@ export function StageTimingView({ timing, onSeek }: { timing: StageTiming[]; onS
         <h3>เวลาสอนเทียบกับแผน</h3>
         {withPlan.length > 0 && <p>สอนตรงเวลา <b>{onTime}</b> จาก {withPlan.length} ขั้น</p>}
       </div>
-      {strip("ตามแผน", planned, (t) => t.planned_min ?? 0)}
+      {planned > 0 ? strip("ตามแผน", planned, (t) => t.planned_min ?? 0) : (
+        <p className="timing-no-plan">
+          แผนการสอนนี้ยังไม่ได้ระบุเวลาของแต่ละขั้น จึงยังเทียบกับแผนไม่ได้ ด้านล่างเป็นเวลาที่สอนจริง
+          {planHref && <> · <Link href={planHref}>กรอกนาทีของแต่ละขั้นในแผน →</Link></>}
+        </p>
+      )}
       {strip("สอนจริง", actual, (t) => t.actual_min)}
       <div className="timing-cards">
         {timing.map((t) => (

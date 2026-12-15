@@ -17,7 +17,7 @@ from .. import worker
 from ..auth import require_role
 from ..config import settings
 from ..db import get_session
-from ..models import AnalysisJob, ClipSource, JobStatus, LessonPlan, TeachingSession, User, UserRole
+from ..models import AnalysisJob, ClipSource, JobStatus, LessonPlan, LessonPlanVersion, TeachingSession, User, UserRole
 from ..schemas import AnalysisOut, JobOut, StageTiming, TeachingSessionIn, TeachingSessionOut, TranscriptOut
 from ..services.storage import delete_upload, sync_to_disk
 from ..services.timing import stage_timing
@@ -189,7 +189,14 @@ def analysis(session_id: uuid.UUID, user: Student, session: DB):
     job = done[-1]
     out = AnalysisOut.model_validate(job.alignment)
     segments = job.transcript.segments if job.transcript else []
-    out.timing = [StageTiming(**t) for t in stage_timing(job.alignment.stages, segments, job.alignment.segment_stages)]
+    # minutes as the plan version now says: a student who adds the minutes afterwards sees the
+    # comparison without analysing the clip again
+    stages = job.alignment.stages
+    version = session.get(LessonPlanVersion, job.alignment.plan_version_id) if job.alignment.plan_version_id else None
+    if version is not None:
+        minutes = {s.get("code"): s.get("minutes") for s in (version.structured or {}).get("stages", [])}
+        stages = [{**s, "planned_min": minutes.get(s["code"], s.get("planned_min"))} for s in stages]
+    out.timing = [StageTiming(**t) for t in stage_timing(stages, segments, job.alignment.segment_stages)]
     return out
 
 

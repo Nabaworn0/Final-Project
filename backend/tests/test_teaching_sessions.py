@@ -187,6 +187,17 @@ def test_pipeline_with_plan_saves_llm_analysis(client, queued):
     timing = {t["code"]: t for t in a["timing"]}
     assert list(timing) == ["M", "I", "A"] and timing["M"]["planned_min"] == 5 and timing["M"]["start_s"] == 0
     assert timing["A"]["status"] == "missing" and timing["A"]["actual_min"] == 0 and timing["I"]["actual_min"] > 0
+
+    # minutes added to the plan afterwards show at once, without analysing the clip again
+    from app.models import LessonPlanVersion
+    with SessionLocal() as db:  # what PUT /lesson-plans/{id}/structure stores
+        version = db.get(LessonPlanVersion, uuid.UUID(a["plan_version_id"]))
+        version.structured = {**version.structured, "stages": [
+            {"code": "M", "content": "ทักทาย", "minutes": 9}, {"code": "I", "content": "อธิบาย", "minutes": None},
+            {"code": "A", "content": "ฝึกทำ", "minutes": 20}]}
+        db.commit()
+    again = {t["code"]: t for t in client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).json()["timing"]}
+    assert again["M"]["planned_min"] == 9 and again["I"]["planned_min"] is None and again["I"]["status"] == "no_plan"
     assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(INSTRUCTOR)).status_code == 403
     assert client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(OTHER_STUDENT)).status_code == 404
 

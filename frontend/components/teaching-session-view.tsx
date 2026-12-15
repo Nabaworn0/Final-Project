@@ -156,7 +156,8 @@ export function TeachingSessionView({ id }: { id: string }) {
           <h2>เทียบการสอนจริงกับแผน (ขั้น M-I-A-P)</h2>
           <p className="ai-note">ผลนี้เป็นข้อเสนอแนะจาก AI ไม่ใช่คะแนน อาจารย์ผู้ประเมินเป็นผู้ตัดสิน</p>
           {!analysis && <p className="muted">{isActive(job) ? "จะแสดงเมื่อวิเคราะห์เสร็จ" : "ยังไม่มีผลวิเคราะห์"}</p>}
-          {analysis && <StageTimingView timing={analysis.timing} onSeek={(s) => player.current?.seek(s)} />}
+          {analysis && <StageTimingView timing={analysis.timing} onSeek={(s) => player.current?.seek(s)}
+            planHref={ts.lesson_plan_id ? `${planBase}/${ts.lesson_plan_id}` : undefined} />}
           {analysis && (
             <div className="stage-results">
               {analysis.stages.map((st) => (
