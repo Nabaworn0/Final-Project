@@ -219,3 +219,29 @@ def test_pdf_minute_grid_gives_stage_times(client):
     assert minutes == {"M": 2, "I": 3, "A": 3, "P": 2}
     assert structured["time_source"] == "stage-table"
     assert structured["duration_minutes"] == 15  # the 10-minute grid, raised to the 15-minute floor
+
+
+def test_grid_text_does_not_reopen_the_objectives_and_minutes_count_once():
+    """A PDF of the department form: its minute grid comes out as text lines after the plan body,
+    with an "objectives" row; the grid shades I's question-and-answer in the minutes of M too."""
+    from app.services.miap_mapping import structure_plan
+
+    text = "\n".join([
+        "เรื่อง ตัวอย่าง วิชา ทดสอบ", "เวลาในการสอน 30 นาที",
+        "วัตถุประสงค์เชิงพฤติกรรม", "1. บอกความหมายของสิ่งทดสอบได้", "2. เขียนตัวอย่างตามเงื่อนไขที่กำหนดได้",
+        "ความรู้พื้นฐานที่จำเป็น", "คอมพิวเตอร์เบื้องต้น",
+        "การนำเข้าสู่บทเรียน", "ครูทักทายนักเรียนและถามคำถามนำเข้าสู่เรื่องที่จะเรียนวันนี้",
+        "สิ่งที่แนบมาด้วย",
+        "เวลา (นาที) 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30",
+        "วัตถุประสงค์ M 1 2 3 4 1-4", "ขั้นสนใจปัญหา (M)", "ขั้นบอกกล่าว (I) บรรยาย", "ถาม-ตอบ", "สาธิต",
+        "ระดับกิจกรรม", "ผู้เรียน สูง", "ปานกลาง",
+    ])
+    grid = [{"stage": "M", "activity": "", "minutes": [1, 2, 3]},
+            {"stage": "I", "activity": "บรรยาย", "minutes": list(range(4, 10))},
+            {"stage": "I", "activity": "ถาม-ตอบ", "minutes": [1, 2, 3, 9, 10, 11]},
+            {"stage": "P", "activity": "", "minutes": [28, 29, 30]}]
+    plan = structure_plan(text, "plan.pdf", [], grid)
+    assert "ขั้นสนใจปัญหา" not in plan.objectives and "1-4" not in plan.objectives
+    assert "บอกความหมาย" in plan.objectives and "เขียนตัวอย่าง" in plan.objectives
+    minutes = {s.code: s.minutes for s in plan.stages}
+    assert minutes == {"M": 3, "I": 8, "A": None, "P": 3}  # I: 4-11, not M's 1-3 again

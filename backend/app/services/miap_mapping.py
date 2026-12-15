@@ -37,7 +37,11 @@ SHEET_NOISE = re.compile(r"\d{1,3}|แผ่นที่\s*:?\s*\d+\s*/\s*\d+|�
 ATTACHMENT_NAMES = {"information": "ใบเนื้อหา/ใบความรู้", "application": "ใบงาน", "progress": "ใบถาม-ตอบ/แบบทดสอบ"}
 # Other plan sections: they end the section above them and are not part of any stage.
 OTHER_HEADING = re.compile(NUM + r"(?:ความรู้พื้นฐาน|ความรู้เดิม|สื่อการสอน|สื่อและแหล่งการเรียนรู้|สื่อการเรียนรู้|แหล่งการเรียนรู้|บันทึกหลังสอน"
-    r"|รูปแบบการสอน|แผนปฏิบัติการ|ปฏิบัติการ\s*$|โครงสร้างการสอน|สิ่งที่แนบมาด้วย)")
+    r"|รูปแบบการสอน|แผนปฏิบัติการ|ปฏิบัติการ\s*$|โครงสร้างการสอน|สิ่งที่แนบมาด้วย"
+    # the minute grid read as text: its header, and its "objectives" row of stage letters and
+    # objective numbers ("วัตถุประสงค์ M 1 2 3 4 1-4"), which must not reopen the objectives
+    r"|เวลา\s*\(?นาที\)?(?:\s+\d{1,3})+\s*$"
+    r"|(?:วัตถุประสงค์|จุดประสงค์)(?:\s+(?:[MIAP]|\d{1,3}(?:\s*[-–]\s*\d{1,3})?))+\s*$)")
 SIGNALS = {
     "objectives": ["สามารถ", "วัตถุประสงค์", "จุดประสงค์", "ผลลัพธ์การเรียนรู้"],
     "motivation": ["กระตุ้น", "แรงจูงใจ", "คำถาม", "ความรู้เดิม", "นำเข้าสู่"],
@@ -163,18 +167,25 @@ def _spans(minutes: list[int]) -> str:
 
 
 def _grid_schedule(stage_grid: list[dict]) -> tuple[dict[str, float], dict[str, str]]:
-    """Minutes per stage and a readable schedule line, from the form's shaded minute grid."""
-    minutes: dict[str, float] = {}
+    """Minutes per stage and a readable schedule line, from the form's shaded minute grid.
+
+    A minute counts once, for the first stage (in M-I-A-P order) that marks it: forms shade the
+    activity used inside a stage too (M taught by question and answer marks "ถาม-ตอบ" of I in the
+    same minutes), and two activities of one stage can share a minute."""
+    claimed: dict[str, set[int]] = {}
     schedule: dict[str, list[str]] = {}
     by_code = {code: key for key, code, _ in STAGES}
-    for row in stage_grid:
+    order = [key for key, _, _ in STAGES]
+    for row in sorted(stage_grid, key=lambda r: order.index(by_code[r["stage"]]) if r.get("stage") in by_code else 9):
         key = by_code.get(row.get("stage", ""))
         marked = row.get("minutes") or []
         if not key or not marked:
             continue
-        minutes[key] = minutes.get(key, 0) + len(set(marked))
+        taken = set().union(*(m for k, m in claimed.items() if k != key))
+        claimed.setdefault(key, set()).update(set(marked) - taken)
         label = f"{row['activity']} " if row.get("activity") else ""
         schedule.setdefault(key, []).append(f"{label}นาทีที่ {_spans(marked)}")
+    minutes = {k: float(len(m)) for k, m in claimed.items() if m}
     return minutes, {k: "ตามแผนปฏิบัติการ: " + ", ".join(v) for k, v in schedule.items()}
 
 
