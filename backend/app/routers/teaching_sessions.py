@@ -61,7 +61,11 @@ def _check_plan(session: Session, user: User, plan_id: uuid.UUID | None) -> None
 
 
 def _start_job(session: Session, ts: TeachingSession) -> None:
-    job = AnalysisJob(session_id=ts.id, engine=settings.asr_engine, status=JobStatus.queued, progress=0)
+    plan_version_id = session.scalar(
+        select(LessonPlanVersion.id).where(LessonPlanVersion.plan_id == ts.lesson_plan_id)
+        .order_by(LessonPlanVersion.version_no.desc()).limit(1)) if ts.lesson_plan_id else None
+    job = AnalysisJob(session_id=ts.id, engine=settings.asr_engine, status=JobStatus.queued, progress=0,
+                      plan_version_id=plan_version_id)
     session.add(job)
     session.commit()
     try:
@@ -188,14 +192,18 @@ def analysis(session_id: uuid.UUID, user: Student, session: DB):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "ยังไม่มีผลวิเคราะห์เทียบแผน")
     job = done[-1]
     out = AnalysisOut.model_validate(job.alignment)
+    out.analyzed_at = job.finished_at or job.alignment.created_at
     segments = job.transcript.segments if job.transcript else []
     # minutes as the plan version now says: a student who adds the minutes afterwards sees the
     # comparison without analysing the clip again
     stages = job.alignment.stages
     version = session.get(LessonPlanVersion, job.alignment.plan_version_id) if job.alignment.plan_version_id else None
     if version is not None:
+        out.plan_version_no = version.version_no
         minutes = {s.get("code"): s.get("minutes") for s in (version.structured or {}).get("stages", [])}
         stages = [{**s, "planned_min": minutes.get(s["code"], s.get("planned_min"))} for s in stages]
+        # the stage details show the same minutes as the timing summary
+        out.stages = [st.model_copy(update={"planned_min": minutes.get(st.code, st.planned_min)}) for st in out.stages]
     out.timing = [StageTiming(**t) for t in stage_timing(stages, segments, job.alignment.segment_stages)]
     return out
 

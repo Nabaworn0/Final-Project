@@ -83,6 +83,10 @@ export function TeachingSessionView({ id }: { id: string }) {
   if (!ts) return <div className="plan-detail">{error ? <p className="form-message is-error" role="alert">{error}</p> : <p>กำลังโหลด…</p>}</div>;
 
   const job = ts.latest_job;
+  // the result is from an earlier run when the latest one failed or is still running
+  const previous = analysis !== null && job !== null && job.id !== analysis.job_id;
+  // stage colours line up with the transcript only when both come from the same run
+  const labels = analysis && transcript && analysis.job_id === transcript.job_id ? analysis.segment_stages : null;
   const segments = transcript?.segments ?? [];
   const current = segments.findIndex((s) => now >= s.start && now < s.end);
   const duration = transcript?.duration_s || segments.at(-1)?.end || 0;
@@ -116,7 +120,7 @@ export function TeachingSessionView({ id }: { id: string }) {
           {duration > 0 && (
             <div className="stage-timeline" aria-label="ช่วงเวลาของแต่ละขั้นในคลิป">
               {segments.map((s, i) => {
-                const stage = analysis?.segment_stages[i] ?? "O";
+                const stage = labels?.[i] ?? "O";
                 return <button key={i} type="button" className={`tl-seg tl-${stage}`} title={`${clock(s.start)} · ${stage === "O" ? "อื่น ๆ" : STAGE_INFO[stage]}`}
                   style={{ left: `${(s.start / duration) * 100}%`, width: `${((s.end - s.start) / duration) * 100}%` }}
                   onClick={() => player.current?.seek(s.start)} />;
@@ -136,7 +140,7 @@ export function TeachingSessionView({ id }: { id: string }) {
           {transcript && (
             <ol className="transcript-list">
               {segments.map((s, i) => {
-                const stage = analysis?.segment_stages[i];
+                const stage = labels?.[i];
                 return (
                   <li key={i} className={i === current ? "is-now" : ""} ref={i === current && follow ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }) : undefined}>
                     <button type="button" onClick={() => player.current?.seek(s.start)}>{clock(s.start)}</button>
@@ -155,6 +159,13 @@ export function TeachingSessionView({ id }: { id: string }) {
         <section className="system-card analysis-panel">
           <h2>เทียบการสอนจริงกับแผน (ขั้น M-I-A-P)</h2>
           <p className="ai-note">ผลนี้เป็นข้อเสนอแนะจาก AI ไม่ใช่คะแนน อาจารย์ผู้ประเมินเป็นผู้ตัดสิน</p>
+          {analysis && (
+            <p className="analysis-meta">
+              {previous && <span className="result-old">ผลครั้งก่อน · ครั้งล่าสุด{job?.status === "failed" ? "ไม่สำเร็จ" : "ยังวิเคราะห์ไม่เสร็จ"}</span>}
+              {analysis.plan_version_no ? `เทียบกับแผนฉบับที่ ${analysis.plan_version_no}` : "แผนฉบับที่ใช้ถูกลบไปแล้ว"}
+              {analysis.analyzed_at && <> · วิเคราะห์เมื่อ {thaiDate(analysis.analyzed_at)}</>}
+            </p>
+          )}
           {!analysis && <p className="muted">{isActive(job) ? "จะแสดงเมื่อวิเคราะห์เสร็จ" : "ยังไม่มีผลวิเคราะห์"}</p>}
           {analysis && <StageTimingView timing={analysis.timing} onSeek={(s) => player.current?.seek(s)}
             planHref={ts.lesson_plan_id ? `${planBase}/${ts.lesson_plan_id}` : undefined} />}

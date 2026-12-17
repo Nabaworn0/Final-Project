@@ -356,3 +356,33 @@ def test_stage_time_counts_pauses_and_compares_with_the_plan():
     # the advisor's example: 3 minutes planned, 5 taught
     assert timing.status(3, 5) == "over" and timing.status(20, 23.9) == "on_time" and timing.status(20, 24.5) == "over"
     assert timing.status(None, 4) == "no_plan"
+
+
+def test_the_clip_is_compared_with_the_plan_version_it_was_sent_with(client, queued):
+    """A new plan version added while the clip waits in the queue is not the one the student chose;
+    the result says which version and when, and every minute on the page comes from that version."""
+    from app.models import LessonPlan, LessonPlanVersion
+    plan_id = _student_plan([{"code": "M", "content": "ทักทาย", "minutes": 5}, {"code": "I", "content": "อธิบาย", "minutes": 15}])
+    sid = client.post("/api/v1/teaching-sessions", json={"title": "คลิป", "youtube_url": URL, "lesson_plan_id": plan_id},
+                      headers=as_user(STUDENT)).json()["id"]
+    with SessionLocal() as db:  # version 2 is uploaded before the worker starts
+        plan = db.get(LessonPlan, uuid.UUID(plan_id))
+        first = plan.versions[0].id
+        db.add(LessonPlanVersion(
+            plan_id=plan.id, version_no=2, original_filename="p2.docx", file_format="docx", file_path="y", file_size=1,
+            sha256="1" * 64, extracted_text="", extraction_meta={},
+            structured={"title": "แผนใหม่", "stages": [{"code": "P", "content": "สรุป", "minutes": 4}]}))
+        db.commit()
+
+    pipeline.run_job(queued[-1], downloader=_fake_download, engine_loader=lambda *_: FakeEngine(), chat=FakeLLM())
+    a = client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).json()
+    assert a["plan_version_id"] == str(first) and a["plan_version_no"] == 1
+    assert [s["code"] for s in a["stages"]] == ["M", "I"] and a["analyzed_at"]
+
+    with SessionLocal() as db:  # minutes edited in that version afterwards: summary and detail agree
+        version = db.get(LessonPlanVersion, first)
+        version.structured = {**version.structured, "stages": [
+            {"code": "M", "content": "ทักทาย", "minutes": 8}, {"code": "I", "content": "อธิบาย", "minutes": 15}]}
+        db.commit()
+    a = client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).json()
+    assert [s["planned_min"] for s in a["stages"]] == [t["planned_min"] for t in a["timing"]] == [8, 15]

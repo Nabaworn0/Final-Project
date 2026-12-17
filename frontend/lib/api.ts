@@ -111,7 +111,8 @@ export type StageTiming = {
   status: TimingStatus; start_s: number | null;
 };
 export type Analysis = {
-  job_id: string; plan_version_id: string | null; model: string; processing_s: number;
+  job_id: string; plan_version_id: string | null; plan_version_no: number | null; analyzed_at: string | null;
+  model: string; processing_s: number;
   segment_stages: (StageCode | "O")[]; stages: StageResult[]; timing: StageTiming[]; created_at: string;
 };
 

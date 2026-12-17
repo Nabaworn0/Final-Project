@@ -218,6 +218,10 @@ class AnalysisJob(Base):
     # 0-100 within the whole job
     progress: Mapped[int] = mapped_column(Integer, default=0)
     engine: Mapped[str] = mapped_column(String(80))
+    # the plan version the student saw when sending (a version added while queued is not used);
+    # empty for jobs from before 0010, which take the latest version
+    plan_version_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("lesson_plan_versions.id", ondelete="SET NULL"))
     error: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

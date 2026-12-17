@@ -5,7 +5,8 @@ const STATUS: Record<TimingStatus, { label: string; icon: string }> = {
   on_time: { label: "ตรงเวลา", icon: "✓" },
   over: { label: "เกินเวลา", icon: "▲" },
   under: { label: "สั้นกว่าแผน", icon: "▼" },
-  missing: { label: "ไม่ได้สอนขั้นนี้", icon: "✕" },
+  // AI only did not find it: the student may have taught it in words the model missed
+  missing: { label: "AI ไม่พบช่วงนี้", icon: "✕" },
   no_plan: { label: "แผนไม่ได้ระบุเวลา", icon: "–" },
 };
 
@@ -14,7 +15,7 @@ const min = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 function headline(t: StageTiming) {
   if (t.status === "over") return `เกิน ${min(Math.abs(t.diff_min ?? 0))} นาที`;
   if (t.status === "under") return `ขาด ${min(Math.abs(t.diff_min ?? 0))} นาที`;
-  if (t.status === "missing") return "ไม่พบ";
+  if (t.status === "missing") return STATUS.missing.label;
   if (t.status === "no_plan") return `${min(t.actual_min)} นาที`;
   return "ตรงเวลา";
 }

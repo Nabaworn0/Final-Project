@@ -89,8 +89,8 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
         uploaded = settings.upload_dir / job.session.audio_path if job.session.source == ClipSource.audio else None
         engine_name = job.engine
         ai = runtime_settings.load(session)
-        plan_version = None
-        if job.session.lesson_plan_id:
+        plan_version = session.get(LessonPlanVersion, job.plan_version_id) if job.plan_version_id else None
+        if plan_version is None and job.session.lesson_plan_id:  # a job from before plan versions were fixed
             plan_version = session.scalars(
                 select(LessonPlanVersion).where(LessonPlanVersion.plan_id == job.session.lesson_plan_id)
                 .order_by(LessonPlanVersion.version_no.desc()).limit(1)).first()

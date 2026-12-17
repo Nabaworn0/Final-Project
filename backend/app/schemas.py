@@ -284,6 +284,8 @@ class AnalysisOut(BaseModel):
 
     job_id: uuid.UUID
     plan_version_id: uuid.UUID | None
+    plan_version_no: int | None = None  # "เทียบกับแผนฉบับที่ 3"
+    analyzed_at: datetime | None = None  # when the job finished
     model: str
     processing_s: float
     segment_stages: list[Literal["M", "I", "A", "P", "O"]]

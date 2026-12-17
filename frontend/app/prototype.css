@@ -489,3 +489,4 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .timing-card.is-missing strong,.timing-card.is-no_plan strong{color:#5d6b70}
 @media(max-width:600px){.timing-strip-row{grid-template-columns:64px minmax(0,1fr)}.timing-card strong{font-size:19px}}
 .timing-no-plan{margin:6px 0 10px;padding:12px 14px;border-radius:10px;background:#fbf0d6;color:#5b3f0d;font-size:14px}.timing-no-plan a{color:#14262d;font-weight:700}
+.analysis-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-8px 0 16px;color:#4d6268;font-size:13px}.result-old{padding:3px 8px;background:#fde8e8;color:#8c1730;font-weight:700}
