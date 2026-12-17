@@ -36,7 +36,7 @@ export default function Overview() {
         <span>รายวิชา<strong>{count(data?.courses.length)}</strong></span>
         <span>อาจารย์<strong>{count(data?.instructors.length)}</strong></span>
         <span>นักศึกษา<strong>{count(data?.students.length)}</strong></span>
-        <span className={waiting ? "needs-attention" : ""}>ยังไม่เคยเข้าระบบ<strong>{count(waiting)}</strong></span>
+        <span className={waiting ? "needs-attention" : ""}>ยังไม่ตั้งรหัสผ่าน<strong>{count(waiting)}</strong></span>
       </section>
       <section className="classroom-picker">
         <div className="classroom-picker-heading"><h3>งานของผู้ดูแลระบบ</h3></div>

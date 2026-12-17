@@ -108,6 +108,18 @@ export default function Page() {
     });
   }
 
+  // a radio group: Tab moves between items, the arrow keys change the score within one
+  function scoreKeys(e: React.KeyboardEvent<HTMLDivElement>, itemId: string, max: number) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!step || locked) return;
+    e.preventDefault();
+    const options = steps(max);
+    const at = itemId in scores ? options.indexOf(scores[itemId]) : step > 0 ? -1 : options.length;
+    const next = (at + step + options.length) % options.length;
+    setScore(itemId, options[next]);
+    (e.currentTarget.children[next] as HTMLButtonElement).focus();
+  }
+
   if (error && !evaluation) return <div className="course-workspace"><div className="login-error" role="alert">{error}</div><Link href={`/instructor/exams/${kind}`}>← กลับ</Link></div>;
   if (!rubric || !evaluation) return <p className="muted">กำลังโหลด…</p>;
 
@@ -147,9 +159,10 @@ export default function Page() {
                 {c.items.map((i) => (
                   <div className="eval-item" key={i.id}>
                     <label id={`l-${i.id}`}><b>{i.code}</b> {i.title}</label>
-                    <div className="score-pills" role="radiogroup" aria-labelledby={`l-${i.id}`}>
+                    <div className="score-pills" role="radiogroup" aria-labelledby={`l-${i.id}`} onKeyDown={(e) => scoreKeys(e, i.id, i.max_score)}>
                       {steps(i.max_score).map((v) => (
                         <button key={v} type="button" role="radio" aria-checked={scores[i.id] === v} disabled={locked}
+                          tabIndex={scores[i.id] === v || (!(i.id in scores) && v === 0) ? 0 : -1}
                           className={scores[i.id] === v ? "is-on" : v % 1 ? "is-half" : ""}
                           onClick={() => setScore(i.id, scores[i.id] === v ? null : v)}>{score(v)}</button>
                       ))}
