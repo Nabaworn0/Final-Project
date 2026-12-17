@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from ..auth import SESSION_COOKIE, current_user
+from ..auth import SESSION_COOKIE, signed_in_user
 from ..config import settings
 from ..db import get_session
 from ..models import AuthSession, User
@@ -119,14 +119,14 @@ def logout(
 
 
 @router.get("/me", response_model=UserOut)
-def me(user: Annotated[User, Depends(current_user)]) -> User:
+def me(user: Annotated[User, Depends(signed_in_user)]) -> User:
     return user
 
 
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 def change_password(
     body: ChangePasswordIn,
-    user: Annotated[User, Depends(current_user)],
+    user: Annotated[User, Depends(signed_in_user)],
     session: Annotated[Session, Depends(get_session)],
 ) -> None:
     if not verify_password(body.current_password, user.password_hash):

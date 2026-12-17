@@ -20,7 +20,7 @@ from .security import hash_token
 SESSION_COOKIE = "ced_session"
 
 
-def current_user(
+def signed_in_user(
     session: Annotated[Session, Depends(get_session)],
     ced_session: Annotated[str | None, Cookie()] = None,
     x_dev_user: Annotated[str | None, Header()] = None,
@@ -34,6 +34,15 @@ def current_user(
         if user is not None:
             return user
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "กรุณาเข้าสู่ระบบ")
+
+
+def current_user(user: Annotated[User, Depends(signed_in_user)]) -> User:
+    """A signed-in user who may use the system: a first login (or a reset) must set its own password
+    first, since the starting password (a student number for imported students) is easy to know.
+    Only /auth/me and /auth/change-password take signed_in_user instead."""
+    if user.must_change_password:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน")
+    return user
 
 
 def require_role(*roles: UserRole):

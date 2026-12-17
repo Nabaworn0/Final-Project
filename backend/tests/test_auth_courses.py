@@ -188,3 +188,21 @@ def test_dev_handoff_is_off_on_a_server(monkeypatch):
     monkeypatch.setattr(settings, "auth_mode", "local")
     off = TestClient(app).post("/api/v1/auth/dev-handoff", json={"username": INSTRUCTOR, "password": PASSWORD})
     assert off.status_code == 404
+
+
+def test_a_first_login_must_change_the_password_before_using_the_api(client):
+    """The page sends a first login to change the password; the API holds it there too, so knowing a
+    student number (the starting password) is not enough to read results or send recordings."""
+    user = {"email": "first.login@kmutnb.ac.th", "full_name": "อาจารย์ ครั้งแรก", "initial_password": "start-pass-1"}
+    assert client.post("/api/v1/users/instructors", json=user, headers=as_user(ADMIN)).status_code == 201
+    s = TestClient(app)
+    assert s.post("/api/v1/auth/login", json={"username": user["email"], "password": "start-pass-1"}).status_code == 200
+    for path in ("/api/v1/courses", "/api/v1/rubrics/active", "/api/v1/weekly-feedback/students"):
+        r = s.get(path)
+        assert r.status_code == 403 and r.json()["detail"] == "กรุณาตั้งรหัสผ่านใหม่ก่อนใช้งาน", path
+    assert s.get("/api/v1/auth/me").json()["must_change_password"] is True
+    assert s.post("/api/v1/auth/change-password", json={
+        "current_password": "start-pass-1", "new_password": "my-own-pass-2"}).status_code == 204
+    assert s.get("/api/v1/courses").status_code == 200
+    assert s.get("/api/v1/weekly-feedback/students").status_code == 200
+    assert s.post("/api/v1/auth/logout").status_code == 204
