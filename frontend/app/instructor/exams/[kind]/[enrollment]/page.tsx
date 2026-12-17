@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, EVAL_STATUS_LABEL, EXAM_LABEL, score, thaiDate, type Evaluation, type ExamKind, type Rubric } from "@/lib/api";
 
 const steps = (max: number) => Array.from({ length: max * 2 + 1 }, (_, i) => i / 2);
@@ -17,6 +17,10 @@ export default function Page() {
   const [taughtOn, setTaughtOn] = useState("");
   const [comment, setComment] = useState("");
   const [dirty, setDirty] = useState(false);
+  // counts edits, so a save that returns after the evaluator changed more does not overwrite them
+  const edits = useRef(0);
+  // the form is read-only while it is being sent: edits then would not be in the sent result
+  const [sending, setSending] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -44,7 +48,7 @@ export default function Page() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const locked = evaluation?.status === "submitted";
+  const locked = evaluation?.status === "submitted" || sending;
   const itemCount = rubric?.criteria.reduce((n, c) => n + c.items.length, 0) ?? 0;
   const scored = Object.keys(scores).length;
   const total = useMemo(() => Object.values(scores).reduce((a, b) => a + b, 0), [scores]);
@@ -56,13 +60,26 @@ export default function Page() {
     };
   }
 
+  function edited() {
+    edits.current += 1;
+    setDirty(true);
+  }
+
   async function run(action: () => Promise<Evaluation>, message: string) {
     setPending(true);
     setError("");
     setNotice("");
+    const before = edits.current;
     try {
-      apply(await action());
-      setNotice(message);
+      const result = await action();
+      if (edits.current === before) {
+        apply(result);
+        setNotice(message);
+      } else {
+        // edited while saving: keep what is on screen (still unsaved), take only the saved status
+        setEvaluation(result);
+        setNotice("บันทึกร่างแล้ว · มีการแก้ไขหลังจากนั้นที่ยังไม่ได้บันทึก");
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -73,15 +90,16 @@ export default function Page() {
   const save = () => run(() => api<Evaluation>(`/evaluations/${kind}/${enrollment}`, { method: "PUT", json: body() }), "บันทึกร่างแล้ว");
   const submit = () => {
     if (!confirm("ส่งผลการประเมินให้นักศึกษาเห็น? (ดึงกลับมาแก้ได้ภายหลัง)")) return;
+    setSending(true);
     run(async () => {
       await api<Evaluation>(`/evaluations/${kind}/${enrollment}`, { method: "PUT", json: body() });
       return api<Evaluation>(`/evaluations/${kind}/${enrollment}/submit`, { method: "POST" });
-    }, "ส่งผลแล้ว นักศึกษาเห็นคะแนนและความคิดเห็นแล้ว");
+    }, "ส่งผลแล้ว นักศึกษาเห็นคะแนนและความคิดเห็นแล้ว").finally(() => setSending(false));
   };
   const reopen = () => run(() => api<Evaluation>(`/evaluations/${kind}/${enrollment}/reopen`, { method: "POST" }), "ดึงกลับเป็นร่างแล้ว นักศึกษาจะไม่เห็นจนกว่าจะส่งอีกครั้ง");
 
   function setScore(itemId: string, value: number | null) {
-    setDirty(true);
+    edited();
     setScores((current) => {
       const next = { ...current };
       if (value === null) delete next[itemId];
@@ -111,8 +129,8 @@ export default function Page() {
       </section>
 
       <section className="eval-context">
-        <label>เรื่องที่สอน<input value={topic} maxLength={300} disabled={locked} onChange={(e) => { setTopic(e.target.value); setDirty(true); }} placeholder="เช่น ตัวแปรและชนิดข้อมูลใน Python" /></label>
-        <label>วันที่สอน<input type="date" value={taughtOn} disabled={locked} onChange={(e) => { setTaughtOn(e.target.value); setDirty(true); }} /></label>
+        <label>เรื่องที่สอน<input value={topic} maxLength={300} disabled={locked} onChange={(e) => { setTopic(e.target.value); edited(); }} placeholder="เช่น ตัวแปรและชนิดข้อมูลใน Python" /></label>
+        <label>วันที่สอน<input type="date" value={taughtOn} disabled={locked} onChange={(e) => { setTaughtOn(e.target.value); edited(); }} /></label>
         <p className="muted">ผู้ประเมิน: {evaluation.evaluator.full_name}</p>
       </section>
 
@@ -140,7 +158,7 @@ export default function Page() {
                   </div>
                 ))}
                 <textarea className="crit-comment" rows={2} maxLength={2000} disabled={locked} placeholder={`ความคิดเห็นข้อ ${c.number} (ถ้ามี)`}
-                  value={comments[String(c.number)] ?? ""} onChange={(e) => { setComments({ ...comments, [String(c.number)]: e.target.value }); setDirty(true); }} />
+                  value={comments[String(c.number)] ?? ""} onChange={(e) => { setComments({ ...comments, [String(c.number)]: e.target.value }); edited(); }} />
               </fieldset>
             </div>
           );
@@ -149,7 +167,7 @@ export default function Page() {
 
       <section className="eval-overall">
         <label>ความคิดเห็นโดยรวม / ข้อเสนอแนะ
-          <textarea rows={4} maxLength={4000} disabled={locked} value={comment} onChange={(e) => { setComment(e.target.value); setDirty(true); }} placeholder="จุดเด่น สิ่งที่ควรพัฒนา และคำแนะนำ" />
+          <textarea rows={4} maxLength={4000} disabled={locked} value={comment} onChange={(e) => { setComment(e.target.value); edited(); }} placeholder="จุดเด่น สิ่งที่ควรพัฒนา และคำแนะนำ" />
         </label>
       </section>
 
