@@ -306,8 +306,10 @@ def submit_evaluation(kind: ExamKind, enrollment_id: uuid.UUID, user: Instructor
 
 @router.post("/evaluations/{kind}/{enrollment_id}/reopen", response_model=EvaluationOut)
 def reopen_evaluation(kind: ExamKind, enrollment_id: uuid.UUID, user: Instructor, session: DB):
-    """Take a submitted evaluation back to draft to correct it (the student no longer sees it until resent)."""
+    """Take a submitted evaluation back to draft to correct it (the student no longer sees it until resent).
+    Only while still on the committee: someone taken off it can no longer hide their result."""
     enrollment = _enrollment(session, enrollment_id)
+    _require_committee(session, enrollment, kind, user)
     evaluation = _find(session, kind, enrollment_id, user.id)
     if evaluation is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบผลการประเมิน")
@@ -416,6 +418,7 @@ def save_weekly_feedback(enrollment_id: uuid.UUID, week: Week, body: WeeklyFeedb
 
 @router.delete("/weekly-feedback/{enrollment_id}/{week}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_weekly_feedback(enrollment_id: uuid.UUID, week: Week, user: Instructor, session: DB):
+    _supervised(session, enrollment_id, user)  # only the current group instructor, as for writing it
     row = session.scalar(select(WeeklyFeedback).where(
         WeeklyFeedback.enrollment_id == enrollment_id, WeeklyFeedback.week == week,
         WeeklyFeedback.instructor_id == user.id))

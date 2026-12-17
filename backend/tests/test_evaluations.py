@@ -280,3 +280,30 @@ def test_results_of_the_same_course_in_two_terms_stay_apart(client):
     staff = client.get("/api/v1/weekly-feedback/students", headers=as_user(ADMIN)).json()
     rows = {r["enrollment_id"]: (r["group_id"], r["term"]) for r in staff if r["course"] == f"ฝึกสอนซ้ำชื่อ {tag}"}
     assert rows == {ids[1][0]: (ids[1][1], "1/2569"), ids[2][0]: (ids[2][1], "2/2569")}
+
+
+def test_only_the_current_committee_and_group_instructor_can_undo(client, setup):
+    """Someone taken off the committee, or no longer the group instructor, cannot pull a result back
+    or delete feedback: both stay as they were."""
+    judge, other = setup["judge_emails"]
+    committee = f"/api/v1/groups/{setup['g1']}/committee/midterm"
+    client.put(committee, json={"instructor_ids": setup["judges"][:1]}, headers=as_user(ADMIN))
+    items = [i for c in _rubric(client)["criteria"] for i in c["items"]]
+    url = f"/api/v1/evaluations/midterm/{setup['e1']}"
+    client.put(url, json={"scores": [{"item_id": i["id"], "score": i["max_score"]} for i in items]}, headers=as_user(judge))
+    assert client.post(f"{url}/submit", headers=as_user(judge)).status_code == 200
+    feedback = f"/api/v1/weekly-feedback/{setup['e1']}/4"
+    assert client.put(feedback, json={"comment": "เสียงชัดดี"}, headers=as_user(INSTRUCTOR)).status_code == 200
+
+    client.put(committee, json={"instructor_ids": setup["judges"][1:]}, headers=as_user(ADMIN))
+    assert client.patch(f"/api/v1/groups/{setup['g1']}", json={"instructor_id": None},
+                        headers=as_user(ADMIN)).status_code == 200
+    assert client.post(f"{url}/reopen", headers=as_user(judge)).status_code == 403
+    assert client.delete(feedback, headers=as_user(INSTRUCTOR)).status_code == 403
+
+    results = client.get("/api/v1/me/exam-results", headers=as_user(STUDENT)).json()
+    mine = next(r for r in results if r["enrollment_id"] == setup["e1"] and r["kind"] == "midterm")
+    assert [e["total"] for e in mine["evaluations"]] == [100]
+    seen = client.get("/api/v1/me/weekly-feedback", headers=as_user(STUDENT)).json()
+    assert any(f["comment"] == "เสียงชัดดี" for c in seen for f in c["feedback"])
+    assert client.post(f"{url}/reopen", headers=as_user(other)).status_code == 404  # on the committee, but not theirs
