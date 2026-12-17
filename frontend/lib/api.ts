@@ -194,15 +194,19 @@ export type Evaluation = {
   scored_items: number; item_count: number; updated_at: string | null; submitted_at: string | null;
 };
 export type ExamResult = {
-  kind: ExamKind; course: string; cohort: string; evaluations: Evaluation[];
+  kind: ExamKind; enrollment_id: string; course_id: string; course: string; term: string; cohort: string; evaluations: Evaluation[];
   average_total: number | null; average_criteria: CriterionTotal[];
 };
 export type WeeklyFeedback = { id: string; week: number; comment: string; instructor: Person; updated_at: string };
 export type WeeklyStudent = {
-  enrollment_id: string; course: string; cohort: string; group_number: number | null; seq: number;
+  enrollment_id: string; course: string; term: string; cohort: string; group_id: string | null; group_number: number | null; seq: number;
   student_number: string | null; full_name: string; feedback: WeeklyFeedback[];
 };
-export type MyWeeklyFeedback = { course: string; cohort: string; feedback: WeeklyFeedback[] };
+export type MyWeeklyFeedback = {
+  enrollment_id: string; course_id: string; course: string; term: string; cohort: string; feedback: WeeklyFeedback[];
+};
+/** "ฝึกปฏิบัติการสอน · 1/2569 · CED-2DERA": course names repeat across terms, so the term is always shown. */
+export const courseLabel = (c: { course: string; term: string; cohort: string }) => `${c.course} · ${c.term} · ${c.cohort}`;
 export const score = (n: number | null | undefined) => (n === null || n === undefined ? "–" : Number.isInteger(n) ? String(n) : n.toFixed(n * 10 % 1 === 0 ? 1 : 2));
 
 // --- dashboards (Part 5) ---

@@ -72,6 +72,10 @@ def get_active_rubric(_: Annotated[User, Depends(current_user)], session: DB):
 # --- exam board: committees and final teams -----------------------------------------------------
 
 
+def _term(course: Course) -> str:
+    return f"{course.semester}/{course.academic_year}"
+
+
 def _person(user: User | None) -> PersonOut | None:
     return PersonOut.model_validate(user) if user else None
 
@@ -341,7 +345,8 @@ def my_exam_results(user: Student, session: DB):
                                                    score=round(sum(values) / len(values), 2) if values else None))
             totals = [o.total for o in outs if o.total is not None]
             results.append(ExamResult(
-                kind=kind.value, course=enrollment.cohort.course.name, cohort=enrollment.cohort.name,
+                kind=kind.value, enrollment_id=enrollment.id, course_id=enrollment.cohort.course_id,
+                course=enrollment.cohort.course.name, term=_term(enrollment.cohort.course), cohort=enrollment.cohort.name,
                 evaluations=outs, average_total=round(sum(totals) / len(totals), 2) if totals else None,
                 average_criteria=avg_criteria,
             ))
@@ -375,10 +380,12 @@ def weekly_students(user: Staff, session: DB):
     if user.role == UserRole.instructor:
         query = query.where(StudentGroup.instructor_id == user.id)
     enrollments = list(session.scalars(query))
-    enrollments.sort(key=lambda e: (e.cohort.course.name, e.cohort.name, e.group.number, e.seq))
+    enrollments.sort(key=lambda e: (-e.cohort.course.academic_year, -e.cohort.course.semester, e.cohort.course.name,
+                                    e.cohort.name, e.group.number, e.seq))
     feedback = _feedback_for(session, [e.id for e in enrollments])
     return [WeeklyStudent(
-        enrollment_id=e.id, course=e.cohort.course.name, cohort=e.cohort.name, group_number=e.group.number,
+        enrollment_id=e.id, course=e.cohort.course.name, term=_term(e.cohort.course), cohort=e.cohort.name,
+        group_id=e.group_id, group_number=e.group.number,
         seq=e.seq, student_number=e.student.student_number, full_name=e.student.full_name,
         feedback=[_feedback_out(f) for f in feedback.get(e.id, [])],
     ) for e in enrollments]
@@ -423,5 +430,6 @@ def my_weekly_feedback(user: Student, session: DB):
     enrollments = list(session.scalars(select(Enrollment).where(Enrollment.student_id == user.id).options(
         selectinload(Enrollment.cohort).selectinload(Cohort.course))))
     feedback = _feedback_for(session, [e.id for e in enrollments])
-    return [MyWeeklyFeedback(course=e.cohort.course.name, cohort=e.cohort.name,
+    return [MyWeeklyFeedback(enrollment_id=e.id, course_id=e.cohort.course_id, course=e.cohort.course.name,
+                             term=_term(e.cohort.course), cohort=e.cohort.name,
                              feedback=[_feedback_out(f) for f in feedback.get(e.id, [])]) for e in enrollments]

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import {
-  api, EXAM_LABEL, loadRubrics, score, thaiDate, type Evaluation, type ExamResult, type MyWeeklyFeedback, type Rubric,
+  api, courseLabel, EXAM_LABEL, loadRubrics, score, thaiDate, type Evaluation, type ExamResult, type MyWeeklyFeedback, type Rubric,
 } from "@/lib/api";
 
 export default function Page() {
@@ -31,7 +31,7 @@ export default function Page() {
       </section>
 
       {results.length === 0 && <section className="system-card"><p className="muted">ยังไม่มีผลสอบ ผลจะขึ้นเมื่อกรรมการส่งผลการประเมิน</p></section>}
-      {results.map((r) => <ExamCard key={`${r.course}-${r.cohort}-${r.kind}`} result={r} rubrics={rubrics} />)}
+      {results.map((r) => <ExamCard key={`${r.enrollment_id}-${r.kind}`} result={r} rubrics={rubrics} />)}
 
       <section className="system-card weekly-mine">
         <h3>Feedback ซ้อมสอนรายสัปดาห์</h3>
@@ -58,7 +58,7 @@ function ExamCard({ result, rubrics }: { result: ExamResult; rubrics: Record<str
   return (
     <section className="system-card exam-result">
       <header className="exam-result-head">
-        <div><p className="card-label">{result.course} · {result.cohort}</p><h3>{EXAM_LABEL[result.kind]}</h3></div>
+        <div><p className="card-label">{courseLabel(result)}</p><h3>{EXAM_LABEL[result.kind]}</h3></div>
         <div className="exam-average"><strong>{score(result.average_total)}</strong><span>/ 100</span><small>เฉลี่ยจากกรรมการ {result.evaluations.length} คน</small></div>
       </header>
       <div className="course-table-wrap"><table className="result-table">

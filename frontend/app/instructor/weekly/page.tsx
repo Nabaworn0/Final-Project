@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useUser } from "@/components/session";
-import { api, thaiDate, type WeeklyStudent } from "@/lib/api";
+import { api, courseLabel, thaiDate, type WeeklyStudent } from "@/lib/api";
 
 export default function Page() {
   const user = useUser();
@@ -14,10 +14,13 @@ export default function Page() {
   useEffect(() => { load(); }, [load]);
 
   const canWrite = user.role === "instructor";
-  const groups = new Map<string, WeeklyStudent[]>();
+  // by group id: course and group names repeat across terms
+  const groups = new Map<string, { title: string; rows: WeeklyStudent[] }>();
   for (const s of students ?? []) {
-    const key = `${s.course} · ${s.cohort} · กลุ่ม ${s.group_number}`;
-    groups.set(key, [...(groups.get(key) ?? []), s]);
+    const key = s.group_id ?? s.enrollment_id;
+    const group = groups.get(key) ?? { title: `${courseLabel(s)} · กลุ่ม ${s.group_number}`, rows: [] };
+    group.rows.push(s);
+    groups.set(key, group);
   }
 
   return (
@@ -35,8 +38,8 @@ export default function Page() {
           ยังไม่มีนักศึกษา: ต้องเป็นอาจารย์ประจำกลุ่มก่อน (ตั้งได้ที่หน้า &quot;ห้องเรียน&quot;)
         </p></section>
       )}
-      {[...groups].map(([title, rows]) => (
-        <section className="weekly-student-table" key={title} style={{ marginBottom: 22 }}>
+      {[...groups].map(([key, { title, rows }]) => (
+        <section className="weekly-student-table" key={key} style={{ marginBottom: 22 }}>
           <div className="weekly-table-heading"><div><h3>{title}</h3></div><span>{rows.length} คน</span></div>
           <div className="course-table-wrap"><table>
             <thead><tr><th>ลำดับที่</th><th>รหัสนักศึกษา</th><th>ชื่อ–นามสกุล</th><th>Feedback ล่าสุด</th><th>จำนวนสัปดาห์</th></tr></thead>

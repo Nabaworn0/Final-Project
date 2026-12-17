@@ -234,3 +234,49 @@ def test_results_survive_evaluations_on_two_forms(client, setup, eleven_points):
     assert len(midterm["average_criteria"]) == 12
     assert [c["score"] for c in midterm["average_criteria"]] == [c["max_score"] for c in original["criteria"]]
     assert midterm["average_total"] == round((100 + midterm["evaluations"][1]["total"]) / 2, 2)
+
+
+def test_results_of_the_same_course_in_two_terms_stay_apart(client):
+    """Course and cohort names repeat across terms: results carry the enrollment and the term."""
+    tag = uuid.uuid4().hex[:6]
+    with SessionLocal() as s:
+        student = s.scalars(select(User).where(User.email == OTHER_STUDENT)).one()
+        judge = User(email=f"judge-terms-{tag}@email.kmutnb.ac.th", full_name=f"กรรมการ {tag}", role=UserRole.instructor)
+        s.add(judge)
+        ids = {}
+        for semester, total in ((1, 85), (2, 42)):
+            course = Course(code=f"S{tag}{semester}", name=f"ฝึกสอนซ้ำชื่อ {tag}", academic_year=2569, semester=semester)
+            cohort = Cohort(course=course, name="CED-SAME")
+            group = StudentGroup(cohort=cohort, number=1)
+            enrollment = Enrollment(cohort=cohort, student=student, group=group, seq=1)
+            s.add_all([course, cohort, group, enrollment])
+            s.flush()
+            ids[semester] = (str(enrollment.id), str(group.id), total)
+        s.commit()
+        judge_email = judge.email
+        judge_id = str(judge.id)
+
+    items = [i for c in _rubric(client)["criteria"] for i in c["items"]]
+    for semester in (2, 1):  # the later term first, so list order cannot pair them
+        enrollment, group, total = ids[semester]
+        client.put(f"/api/v1/groups/{group}/committee/midterm", json={"instructor_ids": [judge_id]}, headers=as_user(ADMIN))
+        left = 100 - total
+        scores = []
+        for i in items:  # take marks off from the start until the total is reached
+            off = min(i["max_score"], left)
+            left -= off
+            scores.append({"item_id": i["id"], "score": i["max_score"] - off})
+        url = f"/api/v1/evaluations/midterm/{enrollment}"
+        client.put(url, json={"scores": scores}, headers=as_user(judge_email))
+        assert client.post(f"{url}/submit", headers=as_user(judge_email)).status_code == 200
+
+    results = client.get("/api/v1/me/exam-results", headers=as_user(OTHER_STUDENT)).json()
+    mine = {r["enrollment_id"]: r for r in results if r["course"] == f"ฝึกสอนซ้ำชื่อ {tag}"}
+    assert {e: (r["term"], r["average_total"]) for e, r in mine.items()} == {
+        ids[1][0]: ("1/2569", 85), ids[2][0]: ("2/2569", 42)}
+    weekly = client.get("/api/v1/me/weekly-feedback", headers=as_user(OTHER_STUDENT)).json()
+    assert {w["enrollment_id"]: w["term"] for w in weekly if w["course"] == f"ฝึกสอนซ้ำชื่อ {tag}"} == {
+        ids[1][0]: "1/2569", ids[2][0]: "2/2569"}
+    staff = client.get("/api/v1/weekly-feedback/students", headers=as_user(ADMIN)).json()
+    rows = {r["enrollment_id"]: (r["group_id"], r["term"]) for r in staff if r["course"] == f"ฝึกสอนซ้ำชื่อ {tag}"}
+    assert rows == {ids[1][0]: (ids[1][1], "1/2569"), ids[2][0]: (ids[2][1], "2/2569")}

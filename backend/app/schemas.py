@@ -423,7 +423,10 @@ class ExamResult(BaseModel):
     """What the student sees for one exam: each submitted evaluation and the average."""
 
     kind: ExamKindLit
+    enrollment_id: uuid.UUID  # the key that ties results and feedback together (names repeat across terms)
+    course_id: uuid.UUID
     course: str
+    term: str  # "1/2569"
     cohort: str
     evaluations: list[EvaluationOut]
     average_total: float | None
@@ -445,7 +448,9 @@ class WeeklyFeedbackOut(BaseModel):
 class WeeklyStudent(BaseModel):
     enrollment_id: uuid.UUID
     course: str
+    term: str
     cohort: str
+    group_id: uuid.UUID | None
     group_number: int | None
     seq: int
     student_number: str | None
@@ -454,7 +459,10 @@ class WeeklyStudent(BaseModel):
 
 
 class MyWeeklyFeedback(BaseModel):
+    enrollment_id: uuid.UUID
+    course_id: uuid.UUID
     course: str
+    term: str
     cohort: str
     feedback: list[WeeklyFeedbackOut]
 

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { CriteriaChart } from "@/components/criteria-chart";
 import { useUser } from "@/components/session";
 import {
-  api, EXAM_COLOR, EXAM_LABEL, loadRubrics, score, thaiDate, type ExamResult, type MyWeeklyFeedback, type Rubric,
+  api, courseLabel, EXAM_COLOR, EXAM_LABEL, loadRubrics, score, thaiDate, type ExamResult, type MyWeeklyFeedback, type Rubric,
 } from "@/lib/api";
 
 export default function StudentDashboard() {
@@ -28,7 +28,7 @@ export default function StudentDashboard() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
+        <div>
           <h2>สวัสดี {user.full_name}</h2>
           <p>พัฒนาการจากคะแนนสอบกลางภาค–ปลายภาค และ Feedback รายสัปดาห์จากอาจารย์ประจำกลุ่ม</p>
         </div>
@@ -37,7 +37,7 @@ export default function StudentDashboard() {
 
       {weekly.length === 0 && <section className="system-card"><p className="muted">ยังไม่ได้อยู่ในรายวิชาใด</p></section>}
       {weekly.map((course) => {
-        const exams = results.filter((r) => r.course === course.course && r.cohort === course.cohort);
+        const exams = results.filter((r) => r.enrollment_id === course.enrollment_id);
         const mid = exams.find((r) => r.kind === "midterm");
         const fin = exams.find((r) => r.kind === "final");
         // the chart follows the latest exam's form; an exam scored on another version shows totals only
@@ -46,8 +46,8 @@ export default function StudentDashboard() {
         const change = mid?.average_total != null && fin?.average_total != null ? fin.average_total - mid.average_total : null;
         const weeks = [...new Set(course.feedback.map((f) => f.week))].sort((a, b) => a - b);
         return (
-          <div key={`${course.course}-${course.cohort}`} className="dashboard-course">
-            <h3 className="dashboard-course-title">{course.course} · {course.cohort}</h3>
+          <div key={course.enrollment_id} className="dashboard-course">
+            <h3 className="dashboard-course-title">{courseLabel(course)}</h3>
             <section className="stat-tiles">
               <div><span>{EXAM_LABEL.midterm}</span><strong>{mid ? score(mid.average_total) : "–"}</strong><small>{mid ? `เฉลี่ยจากกรรมการ ${mid.evaluations.length} คน` : "ยังไม่มีผล"}</small></div>
               <div><span>{EXAM_LABEL.final}</span><strong>{fin ? score(fin.average_total) : "–"}</strong><small>{fin ? `เฉลี่ยจากกรรมการ ${fin.evaluations.length} คน` : "ยังไม่มีผล"}</small></div>
@@ -67,7 +67,7 @@ export default function StudentDashboard() {
               {mid && <Focus label="ควรพัฒนา" items={weakest(rubric, (fin ?? mid).average_criteria)} />}
             </section>
 
-            <section className="system-card weekly-mine">
+            <section className="system-card weekly-mine">
               <h3>Feedback ล่าสุด</h3>
               {course.feedback.length === 0 && <p className="muted">ยังไม่มี Feedback</p>}
               <div className="weekly-history">
