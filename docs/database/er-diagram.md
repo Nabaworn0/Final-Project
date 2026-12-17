@@ -1,9 +1,9 @@
 # ER Diagram — ฐานข้อมูลระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน
 
-สถานะ ณ 2026-12-09 (Alembic migration 0001–0009) · PostgreSQL 17
+สถานะ ณ 2026-12-17 (Alembic migration 0001–0010) · PostgreSQL 17 · 20 ตาราง 29 ความสัมพันธ์ (ตรวจกับฐานข้อมูลจริงแล้ว)
 Part 4 เพิ่มตารางการประเมิน: Feedback รายสัปดาห์ · กรรมการสอบ · ผลประเมินกลางภาค/ปลายภาคตามแบบประเมินของภาควิชา (12 ข้อ 65 ข้อย่อย 100 คะแนน)
 
-รูปสำหรับใส่เล่ม (ยังเป็นรุ่น 0005 ยังไม่มีตาราง Part 3–4 ต้องสร้างใหม่): [er-diagram.png](er-diagram.png) (4880×4579) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
+รูปสำหรับใส่เล่ม (สร้างจากโค้ด Mermaid ด้านล่างด้วย `docs/database/render.mjs`): [er-diagram.png](er-diagram.png) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
 
 ```mermaid
 erDiagram
@@ -61,6 +61,7 @@ erDiagram
         varchar name
         int version UK
         boolean is_active
+        timestamptz created_at
     }
     rubric_criteria {
         uuid id PK
@@ -97,6 +98,8 @@ erDiagram
         jsonb criterion_comments
         text comment
         timestamptz submitted_at
+        timestamptz created_at
+        timestamptz updated_at
     }
     evaluation_scores {
         uuid evaluation_id PK,FK
@@ -115,6 +118,7 @@ erDiagram
         uuid instructor_id FK
         int week "1-20"
         text comment
+        timestamptz created_at
         timestamptz updated_at
     }
     lesson_plans {
@@ -157,6 +161,7 @@ erDiagram
         enum status "queued | downloading | transcribing | analyzing | done | failed"
         int progress "0-100"
         varchar engine
+        uuid plan_version_id FK "แผนฉบับที่ใช้ ผูกตอนส่ง"
         text error
         timestamptz created_at
         timestamptz started_at
@@ -197,6 +202,7 @@ erDiagram
     teaching_sessions ||--o{ analysis_jobs : "วิเคราะห์ (ลองใหม่ได้)"
     analysis_jobs ||--o| transcripts : "ผลถอดเสียง"
     analysis_jobs ||--o| alignment_results : "ผลเทียบแผน"
+    lesson_plan_versions |o--o{ analysis_jobs : "ฉบับที่ใช้เทียบ"
     lesson_plan_versions |o--o{ alignment_results : "เทียบกับเวอร์ชัน"
     rubrics ||--|{ rubric_criteria : "มีข้อประเมิน"
     rubric_criteria ||--|{ rubric_items : "มีข้อย่อย"
@@ -225,10 +231,10 @@ erDiagram
 | `lesson_plans` | แผนการสอนของนักศึกษา | นักศึกษา 1 คน มีหลายแผน |
 | `lesson_plan_versions` | ไฟล์แต่ละเวอร์ชัน ข้อความที่อ่านได้ และขั้น M-I-A-P (JSONB) | แผน 1 แผน มีอย่างน้อย 1 เวอร์ชัน |
 | `teaching_sessions` | การซ้อมสอนให้ AI ช่วยดู (ลิงก์ YouTube หรือไฟล์เสียง) และแผนที่ใช้อ้างอิง | เจ้าของเห็นคนเดียว · ไม่เก็บวิดีโอ แต่เก็บไฟล์เสียงที่อัปโหลดไว้เปิดฟัง |
-| `analysis_jobs` | งานวิเคราะห์แต่ละรอบ สถานะและความคืบหน้า | สั่งวิเคราะห์ซ้ำได้ จึงเป็น 1 ต่อหลาย |
+| `analysis_jobs` | งานวิเคราะห์แต่ละรอบ สถานะ ความคืบหน้า และแผนฉบับที่ใช้เทียบ (ผูกตอนส่ง ฉบับที่อัปโหลดระหว่างรอคิวจะไม่ถูกใช้) | สั่งวิเคราะห์ซ้ำได้ จึงเป็น 1 ต่อหลาย |
 | `transcripts` | ข้อความถอดเสียงพร้อมเวลาแต่ละช่วง | งาน 1 งาน มีผลถอดเสียงได้ 1 ชุด |
 | `alignment_results` | ผล LLM เทียบคลิปกับแผน (เป็นข้อเสนอแนะ ผู้ประเมินตัดสิน) | ผูกกับเวอร์ชันแผนที่ใช้เทียบ |
-| `rubrics`, `rubric_criteria`, `rubric_items` | แบบประเมินการสอนของภาควิชาเก็บเป็นข้อมูล มีเวอร์ชัน (v1: 12 ข้อ 65 ข้อย่อย รวม 100) | ใช้ชุดเดียวกันทั้งกลางภาคและปลายภาค |
+| `rubrics`, `rubric_criteria`, `rubric_items` | แบบประเมินการสอนของภาควิชาเก็บเป็นข้อมูล มีเวอร์ชัน (v1: 12 ข้อ 65 ข้อย่อย รวม 100) | ใช้ชุดเดียวกันทั้งกลางภาคและปลายภาค · แบบที่ใช้ในรอบสอบหนึ่งถูกล็อกตามผลประเมินแรกของรายวิชาและรอบนั้น |
 | `exam_committees` | กรรมการสอบของแต่ละกลุ่ม แยกกลางภาค/ปลายภาค | ห้ามเป็นอาจารย์ประจำกลุ่มนั้น |
 | `evaluations`, `evaluation_scores` | ผลประเมิน 1 แถวต่อ (ครั้งสอบ × นักศึกษา × กรรมการ) + คะแนนรายข้อย่อย + ความคิดเห็น | นักศึกษาเห็นเมื่อกรรมการกดส่ง (`submitted`) · ปลายภาคสอนเป็นคู่ตาม `enrollments.final_team` แต่ให้คะแนนรายคน |
 | `app_settings` | ค่าตั้ง AI ที่ผู้ดูแลแก้จากหน้าเว็บ (โมเดล LLM, ความยาวคลิปสูงสุด) ถ้าไม่มีใช้ค่าจาก config | มีผลกับงานวิเคราะห์ถัดไป |
