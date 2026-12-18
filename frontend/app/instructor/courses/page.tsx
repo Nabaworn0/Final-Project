@@ -126,7 +126,6 @@ function CourseRooms({ course, onChanged }: { course: CourseSummary; onChanged: 
     <>
       <div className="course-crumb">
         <Link className="cohort-back" href="/instructor/courses"><ArrowLeft size={16} aria-hidden /> ทุกรายวิชา</Link>
-        <span><strong>{course.code}</strong> {course.name} · ภาคเรียน {course.semester}/{course.academic_year}</span>
       </div>
       <CohortBar courseId={course.id} room={null} reload={reload} pick="ดูรายชื่อ"
         hrefFor={(r) => (r ? `/instructor/students?course=${course.id}&room=${encodeURIComponent(r)}` : here)}

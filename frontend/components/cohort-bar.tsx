@@ -109,7 +109,6 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
         {room ? (
           <>
             <Link className="cohort-back" href={hrefFor(null)}><ArrowLeft size={16} aria-hidden /> ทุกห้อง</Link>
-            <span className="cohort-current">ห้อง <strong>{chosen?.name ?? room}</strong>{chosen && <small>{chosen.students.length} คน</small>}</span>
             {rosterLink && chosen && (
               <Link className="cohort-roster-link" href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(chosen.name)}`}>
                 <Users size={16} aria-hidden /> ดูรายชื่อ {chosen.name}
