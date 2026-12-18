@@ -5,8 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { FileSpreadsheet, Plus } from "lucide-react";
 import { CohortBar } from "@/components/cohort-bar";
-import { CourseCards } from "@/components/course-cards";
-import { DeleteButton, EditButton } from "@/components/item-actions";
+import { CourseCards, CourseFields } from "@/components/course-cards";
 import { Modal } from "@/components/modal";
 import { api, type CourseSummary, type ImportReport } from "@/lib/api";
 
@@ -64,19 +63,7 @@ function CourseList({ courses, onCreated }: { courses: CourseSummary[]; onCreate
 
   return (
     <>
-      <CourseCards courses={courses} hrefFor={(id) => `/instructor/courses?course=${id}`} tools={(c) => (
-        <>
-          <EditButton what={`รายวิชา ${c.code}`} onDone={onCreated}
-            save={(f) => api(`/courses/${c.id}`, { method: "PATCH", json: {
-              code: f.get("code"), name: f.get("name"), academic_year: Number(f.get("academic_year")), semester: Number(f.get("semester")) } })}>
-            <CourseFields course={c} />
-          </EditButton>
-          <DeleteButton what={`รายวิชา ${c.code}`} onDone={onCreated}
-            note={c.cohort_count ? `ห้องเรียนที่ว่าง ${c.cohort_count} ห้องในรายวิชานี้จะถูกลบด้วย และกู้คืนไม่ได้` : "กู้คืนไม่ได้"}
-            blocked={c.student_count ? `รายวิชานี้มีนักศึกษา ${c.student_count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับรายวิชานี้ จึงลบได้เฉพาะรายวิชาที่ยังไม่มีนักศึกษา` : undefined}
-            run={() => api(`/courses/${c.id}`, { method: "DELETE" })} />
-        </>
-      )}>
+      <CourseCards courses={courses} hrefFor={(id) => `/instructor/courses?course=${id}`} onChanged={onCreated}>
         <button type="button" className="course-card is-new" onClick={() => { setCreating(true); setError(""); }}>
           <Plus size={28} aria-hidden /><span>สร้างรายวิชา</span>
         </button>
@@ -91,20 +78,6 @@ function CourseList({ courses, onCreated }: { courses: CourseSummary[]; onCreate
           </div>
         </form>
       </Modal>
-    </>
-  );
-}
-
-/** The fields of a course, shared by the create and edit dialogs. */
-function CourseFields({ course }: { course?: CourseSummary }) {
-  return (
-    <>
-      <label>รหัสวิชา<input name="code" required autoFocus maxLength={40} defaultValue={course?.code} /></label>
-      <label>ชื่อวิชา<input name="name" required maxLength={200} defaultValue={course?.name ?? "ฝึกปฏิบัติการสอน 1"} /></label>
-      <div className="modal-form-row">
-        <label>ปีการศึกษา (พ.ศ.)<input name="academic_year" type="number" min={2500} max={2700} required defaultValue={course?.academic_year ?? new Date().getFullYear() + 543} /></label>
-        <label>ภาคเรียน<input name="semester" type="number" min={1} max={3} required defaultValue={course?.semester ?? 1} /></label>
-      </div>
     </>
   );
 }
