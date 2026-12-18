@@ -11,7 +11,7 @@ from ..config import settings
 from ..db import get_session
 from ..models import Cohort, Course, Enrollment, ExamCommittee, StudentGroup, User, UserRole
 from ..schemas import (
-    CohortOut, CourseDetail, CourseIn, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
+    CohortIn, CohortOut, CourseDetail, CourseIn, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
     ImportCohortReport, ImportReport, UserOut,
 )
 from ..security import hash_password
@@ -143,7 +143,7 @@ async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, sessio
         return report
 
     for c in parsed:
-        cohort = session.scalar(select(Cohort).where(Cohort.course_id == course.id, Cohort.name == c.name))
+        cohort = session.scalar(select(Cohort).where(Cohort.course_id == course.id, func.lower(Cohort.name) == c.name.lower()))
         if cohort is None:
             cohort = Cohort(course_id=course.id, name=c.name)
             session.add(cohort)
@@ -186,6 +186,22 @@ async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, sessio
                     enrollment.group_id = group.id
     session.commit()
     return report
+
+
+@router.post("/courses/{course_id}/cohorts", response_model=CohortOut, status_code=status.HTTP_201_CREATED)
+def add_cohort(course_id: uuid.UUID, body: CohortIn, _: Staff, session: DB):
+    """Add an empty classroom; importing a roster file with a sheet of the same name fills it."""
+    if session.get(Course, course_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบรายวิชา")
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "กรอกชื่อห้อง")
+    if session.scalar(select(Cohort.id).where(Cohort.course_id == course_id, func.lower(Cohort.name) == name.lower())):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"มีห้อง {name} ในรายวิชานี้แล้ว")
+    cohort = Cohort(course_id=course_id, name=name)
+    session.add(cohort)
+    session.commit()
+    return CohortOut(id=cohort.id, name=cohort.name, groups=[], students=[])
 
 
 @router.patch("/groups/{group_id}", response_model=GroupOut)

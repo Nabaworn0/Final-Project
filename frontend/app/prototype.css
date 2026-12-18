@@ -536,3 +536,24 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .side-foot button{color:#8c1730}.side-foot button .side-icon{background:#fdf0f2;color:#9b1c31}.side-foot button:hover{background:#fdf0f2;color:#7a1229}
 .side-close{border-color:#cddbd9;color:#12323f}
 .course-workspace .term-pills a[aria-current=page],.course-workspace .round-toggle button[aria-pressed=true]{background:#17766d;border-color:#17766d;color:#fff}
+.cohort-bar{margin:0 0 22px;padding:14px 16px;background:#fff;border:1px solid #d7e2e0;border-radius:12px}
+.cohort-bar-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.cohort-bar-label{font-size:13px;font-weight:700;color:#3d5157;margin-right:2px}
+.cohort-pills{display:flex;flex-wrap:wrap;gap:8px}
+.cohort-pills a{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:6px 14px;border:1px solid #cddbd9;border-radius:999px;background:#fff;color:#12323f;font-size:14px;font-weight:600;text-decoration:none}
+.cohort-pills a small{font-size:12px;font-weight:500;color:#56686d}
+.cohort-pills a:hover{background:#f1f7f6}
+.cohort-pills a[aria-current=page]{background:#17766d;border-color:#17766d;color:#fff}
+.cohort-pills a[aria-current=page] small{color:#e3f2ef}
+.cohort-pills a:focus-visible,.cohort-roster-link:focus-visible{outline:3px solid #17766d;outline-offset:2px}
+.course-workspace .cohort-add,.cohort-add{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 14px;border:1px dashed #17766d;border-radius:999px;background:#fff;color:#0f5f57;font-size:14px;font-weight:600;cursor:pointer}
+.course-workspace .cohort-add:hover,.cohort-add:hover{background:#e3f2ef}
+.cohort-roster-link{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:14px;font-weight:600;color:#0f5f57}
+.cohort-add-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-top:14px;padding-top:14px;border-top:1px solid #e3ebea}
+.cohort-add-form label{display:grid;gap:6px;font-size:13px;font-weight:600;color:#3d5157}
+.cohort-add-form input{min-height:40px;min-width:220px;padding:6px 12px;border:1px solid #b9c9c7;border-radius:8px;font:inherit;font-size:15px}
+.cohort-add-form button{min-height:40px;padding:6px 16px;border:1px solid #17766d;border-radius:8px;background:#17766d;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.cohort-add-form button.secondary{background:#fff;color:#0f5f57}
+.cohort-add-form button:disabled{opacity:.55;cursor:not-allowed}
+.cohort-add-form p{flex-basis:100%;margin:0;font-size:13px;color:#56686d}
+.cohort-bar .login-error{margin:12px 0 0}

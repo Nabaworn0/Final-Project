@@ -206,3 +206,21 @@ def test_a_first_login_must_change_the_password_before_using_the_api(client):
     assert s.get("/api/v1/courses").status_code == 200
     assert s.get("/api/v1/weekly-feedback/students").status_code == 200
     assert s.post("/api/v1/auth/logout").status_code == 204
+
+
+def test_add_an_empty_classroom_then_fill_it_from_the_roster_file(client):
+    course = client.post("/api/v1/courses", headers=as_user(ADMIN), json={
+        "code": "ROOM", "name": "x", "academic_year": 2568, "semester": 2}).json()
+    url = f"/api/v1/courses/{course['id']}/cohorts"
+    assert client.post(url, json={"name": "CED-9TEST"}, headers=as_user(STUDENT)).status_code == 403
+    made = client.post(url, json={"name": " CED-9TEST "}, headers=as_user(INSTRUCTOR))
+    assert made.status_code == 201
+    assert made.json()["name"] == "CED-9TEST" and made.json()["students"] == []
+    assert client.post(url, json={"name": "ced-9test"}, headers=as_user(INSTRUCTOR)).status_code == 409
+    assert client.post(url, json={"name": "  "}, headers=as_user(INSTRUCTOR)).status_code == 422
+
+    client.post(f"/api/v1/courses/{course['id']}/import", files={"file": ("r.xlsx", make_workbook())}, headers=as_user(INSTRUCTOR))
+    cohorts = client.get(f"/api/v1/courses/{course['id']}", headers=as_user(INSTRUCTOR)).json()["cohorts"]
+    ced = [c for c in cohorts if c["name"] == "CED-9TEST"]
+    assert len(ced) == 1 and ced[0]["id"] == made.json()["id"]  # the sheet filled the room made by hand
+    assert len(ced[0]["students"]) == len(CED)

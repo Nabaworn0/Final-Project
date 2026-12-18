@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
+import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import { CriteriaChart } from "@/components/criteria-chart";
 import {
   api, EXAM_COLOR, EXAM_LABEL, score, thaiDate, type CourseProgress, type CourseSummary, type ExamSummary,
@@ -28,6 +29,7 @@ function Progress() {
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
   const courseId = params.get("course") ?? courses?.[0]?.id;
+  const room = params.get("room");
 
   useEffect(() => {
     api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message));
@@ -38,8 +40,12 @@ function Progress() {
       .catch((e) => setError(e.message));
   }, [courseId]);
 
-  const groups = useMemo(() => [...new Set(progress?.students.map((s) => `${s.cohort} · กลุ่ม ${s.group_number ?? "–"}`))], [progress]);
-  const students = (progress?.students ?? []).filter((s) => group === "all" || `${s.cohort} · กลุ่ม ${s.group_number ?? "–"}` === group);
+  const groupOf = (s: ProgressStudent) => (room ? "" : `${s.cohort} · `) + `กลุ่ม ${s.group_number ?? "–"}`;
+  const inRoom = useMemo(() => (progress?.students ?? []).filter((s) => !room || sameRoom(s.cohort, room)), [progress, room]);
+  const groups = [...new Set(inRoom.map(groupOf))];
+  const picked = groups.includes(group) ? group : "all";
+  const students = inRoom.filter((s) => picked === "all" || groupOf(s) === picked);
+  const roomHref = (r: string | null) => `/instructor/progress?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
   const mids = students.filter((s) => s.midterm.submitted).map((s) => s.midterm);
   const fins = students.filter((s) => s.final.submitted).map((s) => s.final);
   const evaluated = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].submitted, 0);
@@ -48,7 +54,7 @@ function Progress() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
+        <div>
           <h2>พัฒนาการและ Feedback</h2>
           <p>ภาพรวมนักศึกษาทุกกลุ่มในรายวิชา: Feedback รายสัปดาห์ คะแนนสอบกลางภาค–ปลายภาค (เฉลี่ยจากกรรมการที่ส่งผลแล้ว)</p>
         </div>
@@ -59,13 +65,14 @@ function Progress() {
             </select>
           )}
           {groups.length > 1 && (
-            <select value={group} onChange={(e) => setGroup(e.target.value)} aria-label="กลุ่ม">
+            <select value={picked} onChange={(e) => setGroup(e.target.value)} aria-label="กลุ่ม">
               <option value="all">ทุกกลุ่ม</option>
               {groups.map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           )}
         </div>
       </section>
+      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} />
       {error && <div className="login-error" role="alert">{error}</div>}
       {courses?.length === 0 && <p className="muted">ยังไม่มีรายวิชา</p>}
       {!progress && courseId && !error && <p className="muted">กำลังโหลด…</p>}
@@ -81,7 +88,7 @@ function Progress() {
 
           <section className="system-card">
             <CriteriaChart
-              caption={`คะแนนเฉลี่ยรายจุดประเมินของ${group === "all" ? "ทั้งรายวิชา" : group} (ร้อยละของคะแนนเต็ม)`}
+              caption={`คะแนนเฉลี่ยรายจุดประเมินของ${picked !== "all" ? `${room ? `ห้อง ${room} · ` : ""}${picked}` : room ? `ห้อง ${room}` : "ทั้งรายวิชา"} (ร้อยละของคะแนนเต็ม)`}
               criteria={rubric.criteria}
               series={[
                 { key: "midterm", label: EXAM_LABEL.midterm, color: EXAM_COLOR.midterm, values: criteriaAverage(rubric, mids) },
@@ -90,7 +97,7 @@ function Progress() {
             />
           </section>
 
-          <section className="system-card">
+          <section className="system-card">
             <h3>รายนักศึกษา</h3>
             <div className="course-table-wrap"><table className="result-table progress-table">
               <thead><tr>

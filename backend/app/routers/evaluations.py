@@ -386,7 +386,7 @@ def weekly_students(user: Staff, session: DB):
                                     e.cohort.name, e.group.number, e.seq))
     feedback = _feedback_for(session, [e.id for e in enrollments])
     return [WeeklyStudent(
-        enrollment_id=e.id, course=e.cohort.course.name, term=_term(e.cohort.course), cohort=e.cohort.name,
+        enrollment_id=e.id, course_id=e.cohort.course_id, course=e.cohort.course.name, term=_term(e.cohort.course), cohort=e.cohort.name,
         group_id=e.group_id, group_number=e.group.number,
         seq=e.seq, student_number=e.student.student_number, full_name=e.student.full_name,
         feedback=[_feedback_out(f) for f in feedback.get(e.id, [])],

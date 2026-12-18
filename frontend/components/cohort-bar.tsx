@@ -1,0 +1,94 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { Plus, Users } from "lucide-react";
+import { api, type Cohort, type CourseDetail } from "@/lib/api";
+
+/**
+ * The classrooms of one course (e.g. CED-2DERA, TCT-1DERA) as a row of choices, the same on every instructor menu.
+ * The chosen room travels in the address as ?room=<name>; "+ เพิ่มห้อง" adds an empty room that a roster file
+ * with a sheet of the same name fills later.
+ */
+export function CohortBar({ courseId, room, hrefFor, rosterLink = true, onAdded }: {
+  courseId: string | undefined;
+  room: string | null;
+  hrefFor: (room: string | null) => string;
+  rosterLink?: boolean;
+  onAdded?: (cohort: Cohort) => void;
+}) {
+  const router = useRouter();
+  const [course, setCourse] = useState<CourseDetail | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (courseId) api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
+  }, [courseId]);
+
+  if (!courseId) return null;
+  const chosen = course?.cohorts.find((c) => sameRoom(c.name, room));
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const made = await api<Cohort>(`/courses/${courseId}/cohorts`, { method: "POST", json: { name: name.trim() } });
+      setCourse((c) => (c ? { ...c, cohorts: [...c.cohorts, made] } : c));
+      setAdding(false);
+      setName("");
+      onAdded?.(made);
+      router.push(hrefFor(made.name));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "เพิ่มห้องไม่สำเร็จ");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="cohort-bar" aria-label="เลือกห้องเรียน">
+      <div className="cohort-bar-row">
+        <span className="cohort-bar-label">ห้องเรียน</span>
+        <nav className="cohort-pills">
+          <Link href={hrefFor(null)} aria-current={!room ? "page" : undefined}>ทุกห้อง</Link>
+          {course?.cohorts.map((c) => (
+            <Link key={c.id} href={hrefFor(c.name)} aria-current={sameRoom(c.name, room) ? "page" : undefined}>
+              {c.name}<small>{c.students.length} คน</small>
+            </Link>
+          ))}
+        </nav>
+        {!adding && (
+          <button type="button" className="cohort-add" onClick={() => { setAdding(true); setError(""); }}>
+            <Plus size={16} aria-hidden /> เพิ่มห้อง
+          </button>
+        )}
+        {rosterLink && chosen && (
+          <Link className="cohort-roster-link" href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(chosen.name)}`}>
+            <Users size={16} aria-hidden /> ดูรายชื่อ {chosen.name}
+          </Link>
+        )}
+      </div>
+      {adding && (
+        <form className="cohort-add-form" onSubmit={add}>
+          <label>
+            ชื่อห้อง
+            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น CED-3DERA" maxLength={80} required autoFocus />
+          </label>
+          <button type="submit" disabled={busy || !name.trim()}>{busy ? "กำลังเพิ่ม…" : "เพิ่มห้อง"}</button>
+          <button type="button" className="secondary" onClick={() => { setAdding(false); setName(""); setError(""); }}>ยกเลิก</button>
+          <p>ห้องใหม่ยังไม่มีนักศึกษา · นำเข้ารายชื่อจาก Excel ที่หน้า &quot;รายวิชาและรายชื่อ&quot; โดยตั้งชื่อแผ่นงานให้ตรงกับชื่อห้อง</p>
+        </form>
+      )}
+      {room && course && !chosen && <p className="login-error" role="alert">ไม่พบห้อง {room} ในรายวิชานี้</p>}
+      {error && <p className="login-error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+/** Room names are unique within a course regardless of letter case. */
+export const sameRoom = (a: string, b: string | null) => !!b && a.toLowerCase() === b.toLowerCase();

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import { api, EXAM_LABEL, type CourseDetail, type CourseSummary, type ExamBoard, type ExamGroup, type ExamKind, type ImportReport, type Person } from "@/lib/api";
 
 const ROUND: Record<ExamKind, string> = { midterm: "กลางภาค", final: "ปลายภาค" };
@@ -43,6 +44,8 @@ function CoursesWorkspace() {
   const [board, setBoard] = useState<ExamBoard | null>(null);
   const [error, setError] = useState("");
   const selectedId = params.get("course") ?? courses?.[0]?.id;
+  const room = params.get("room");
+  const roomHref = (r: string | null) => `/instructor/courses?course=${selectedId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
   const loadCourses = useCallback(() => api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)), []);
   const loadCourse = useCallback(() => {
@@ -74,6 +77,8 @@ function CoursesWorkspace() {
   const students = course?.cohorts.flatMap((c) => c.students) ?? [];
   const groupCount = course?.cohorts.reduce((n, c) => n + c.groups.length, 0) ?? 0;
   const ungrouped = students.filter((s) => s.group_number === null).length;
+
+  const roomGroups = board?.groups.filter((g) => !room || sameRoom(g.cohort, room)) ?? [];
 
   return (
     <div className="course-workspace">
@@ -136,18 +141,20 @@ function CoursesWorkspace() {
 
           <RosterImport courseId={course.id} onImported={() => { loadCourse(); loadCourses(); }} />
 
+          <CohortBar courseId={course.id} room={room} hrefFor={roomHref} onAdded={loadCourse} />
+
           {course.cohorts.length > 0 && (
             <section className="cohort-cards" aria-labelledby="classroom-title">
               <div className="card-section-heading">
                 <h3 id="classroom-title">ห้องเรียน</h3>
-                <p>เลือกห้องเพื่อดูนักศึกษา จัดกลุ่ม และกำหนดอาจารย์ผู้รับผิดชอบ</p>
+                <p>กดห้องเพื่อดูรายชื่อนักศึกษา จัดกลุ่ม และกำหนดอาจารย์ผู้รับผิดชอบ</p>
               </div>
               <div className="cohort-card-grid">
-                {course.cohorts.map((c, n) => {
+                {course.cohorts.map((c, n) => ({ c, n })).filter(({ c }) => !room || sameRoom(c.name, room)).map(({ c, n }) => {
                   const groups = board?.course_id === course.id ? board.groups.filter((g) => g.cohort === c.name) : [];
                   const { done, total } = progress(groups);
                   return (
-                    <Link className="cohort-card" key={c.id} href={`/instructor/students?course=${course.id}&cohort=${c.id}`}>
+                    <Link className="cohort-card" key={c.id} href={`/instructor/students?course=${course.id}&room=${encodeURIComponent(c.name)}`}>
                       <span className={`cohort-icon tone-${n % 3}`} aria-hidden="true">{c.name.slice(0, 3)}</span>
                       <span className="cohort-card-title"><small>{c.students.length} คน · {c.groups.length} กลุ่ม</small><strong>{c.name}</strong></span>
                       <span className="cohort-progress">
@@ -162,7 +169,7 @@ function CoursesWorkspace() {
                             ? <span key={g.id} className="avatar" title={`กลุ่ม ${g.number}: ${g.instructor.full_name}`}>{initials(g.instructor)}</span>
                             : <span key={g.id} className="avatar is-missing" title={`กลุ่ม ${g.number}: ยังไม่มีอาจารย์`}>?</span>)}
                         </span>
-                        <b>จัดกลุ่ม →</b>
+                        <b>ดูรายชื่อ →</b>
                       </span>
                     </Link>
                   );
@@ -171,7 +178,7 @@ function CoursesWorkspace() {
             </section>
           )}
 
-          {board?.course_id === course.id && board.groups.length > 0 && (
+          {board?.course_id === course.id && roomGroups.length > 0 && (
             <section className="group-cards" aria-labelledby="groups-title">
               <div className="card-section-heading is-row">
                 <h3 id="groups-title">ทุกกลุ่ม</h3>
@@ -182,10 +189,10 @@ function CoursesWorkspace() {
                 </div>
               </div>
               <div className="group-card-grid">
-                {board.groups.map((g) => {
+                {roomGroups.map((g) => {
                   const st = groupStatus(g, kind);
                   return (
-                    <Link key={g.group_id} className={`group-card ${st.tone}`} href={`/instructor/exams/${kind}?course=${course.id}`}>
+                    <Link key={g.group_id} className={`group-card ${st.tone}`} href={`/instructor/exams/${kind}?course=${course.id}&room=${encodeURIComponent(g.cohort)}`}>
                       <small>{g.cohort} · {g.students.length} คน</small>
                       <strong>กลุ่ม {g.number}</strong>
                       <span>ห้อง {g.room ?? "ยังไม่ระบุ"}{g.schedule ? ` · ${g.schedule}` : ""}</span>

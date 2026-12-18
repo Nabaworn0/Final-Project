@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import { useUser } from "@/components/session";
 import {
   api, EVAL_STATUS_LABEL, EXAM_LABEL, score, type CourseSummary, type ExamBoard, type ExamGroup, type ExamKind,
@@ -21,6 +22,7 @@ function Board() {
   const [board, setBoard] = useState<ExamBoard | null>(null);
   const [error, setError] = useState("");
   const courseId = params.get("course") ?? courses?.[0]?.id;
+  const room = params.get("room");
   const valid = kind === "midterm" || kind === "final";
 
   useEffect(() => { api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)); }, []);
@@ -30,7 +32,9 @@ function Board() {
   useEffect(() => { load(); }, [load]);
 
   if (!valid) return <p className="login-error">ไม่พบหน้านี้</p>;
-  const mine = board?.groups.filter((g) => g.i_am_committee) ?? [];
+  const groups = board?.groups.filter((g) => !room || sameRoom(g.cohort, room)) ?? [];
+  const mine = groups.filter((g) => g.i_am_committee);
+  const roomHref = (r: string | null) => `/instructor/exams/${kind}?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
   return (
     <div className="course-workspace midterm-workspace">
@@ -50,18 +54,20 @@ function Board() {
           </div>
         )}
       </section>
+      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} />
       {error && <div className="login-error" role="alert">{error}</div>}
       {courses?.length === 0 && <p className="muted">ยังไม่มีรายวิชา</p>}
       {board === null && courseId && !error && <p className="muted">กำลังโหลด…</p>}
       {board && (
         <>
           <section className="midterm-summary">
-            <span>กลุ่ม <strong>{board.groups.length}</strong></span>
-            <span>นักศึกษา <strong>{board.groups.reduce((n, g) => n + g.students.length, 0)} คน</strong></span>
+            <span>กลุ่ม <strong>{groups.length}</strong></span>
+            <span>นักศึกษา <strong>{groups.reduce((n, g) => n + g.students.length, 0)} คน</strong></span>
             <span>กลุ่มที่คุณเป็นกรรมการ <strong>{mine.length}</strong></span>
           </section>
           <section className="midterm-group-grid">
-            {board.groups.map((g) => <GroupCard key={g.group_id} kind={kind} group={g} instructors={board.instructors} onChanged={load} />)}
+            {groups.length === 0 && <p className="muted">ห้องนี้ยังไม่มีกลุ่ม</p>}
+            {groups.map((g) => <GroupCard key={g.group_id} kind={kind} group={g} instructors={board.instructors} onChanged={load} />)}
           </section>
         </>
       )}

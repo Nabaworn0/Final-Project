@@ -200,7 +200,7 @@ export type ExamResult = {
 };
 export type WeeklyFeedback = { id: string; week: number; comment: string; instructor: Person; updated_at: string };
 export type WeeklyStudent = {
-  enrollment_id: string; course: string; term: string; cohort: string; group_id: string | null; group_number: number | null; seq: number;
+  enrollment_id: string; course_id: string; course: string; term: string; cohort: string; group_id: string | null; group_number: number | null; seq: number;
   student_number: string | null; full_name: string; feedback: WeeklyFeedback[];
 };
 export type MyWeeklyFeedback = {

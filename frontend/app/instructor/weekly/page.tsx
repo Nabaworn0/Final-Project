@@ -1,11 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import { useUser } from "@/components/session";
 import { api, courseLabel, thaiDate, type WeeklyStudent } from "@/lib/api";
 
 export default function Page() {
+  return <Suspense><Weekly /></Suspense>;
+}
+
+function Weekly() {
   const user = useUser();
+  const params = useSearchParams();
+  const router = useRouter();
   const [students, setStudents] = useState<WeeklyStudent[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<WeeklyStudent | null>(null);
@@ -14,9 +22,15 @@ export default function Page() {
   useEffect(() => { load(); }, [load]);
 
   const canWrite = user.role === "instructor";
+  // the courses this list covers, newest term first as the API returns them
+  const courses = [...new Map((students ?? []).map((s) => [s.course_id, `${s.course} · ${s.term}`])).entries()];
+  const courseId = params.get("course") ?? courses[0]?.[0];
+  const room = params.get("room");
+  const roomHref = (r: string | null) => `/instructor/weekly?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
+  const shown = (students ?? []).filter((s) => s.course_id === courseId && (!room || sameRoom(s.cohort, room)));
   // by group id: course and group names repeat across terms
   const groups = new Map<string, { title: string; rows: WeeklyStudent[] }>();
-  for (const s of students ?? []) {
+  for (const s of shown) {
     const key = s.group_id ?? s.enrollment_id;
     const group = groups.get(key) ?? { title: `${courseLabel(s)} · กลุ่ม ${s.group_number}`, rows: [] };
     group.rows.push(s);
@@ -30,7 +44,15 @@ export default function Page() {
           <h2>ซ้อมสอนรายสัปดาห์</h2>
           <p>{canWrite ? "นักศึกษาในกลุ่มที่คุณเป็นอาจารย์ประจำ · กดชื่อเพื่อเขียน Feedback รายสัปดาห์ (ไม่มีคะแนน)" : "Feedback รายสัปดาห์ของทุกกลุ่ม (ผู้ดูแลระบบดูได้อย่างเดียว)"}</p>
         </div>
+        {courses.length > 1 && (
+          <div className="course-sheet-actions">
+            <select value={courseId} onChange={(e) => router.push(`/instructor/weekly?course=${e.target.value}`)} aria-label="รายวิชา">
+              {courses.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </div>
+        )}
       </section>
+      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} />
       {error && <div className="login-error" role="alert">{error}</div>}
       {students === null && !error && <p className="muted">กำลังโหลด…</p>}
       {students?.length === 0 && (
@@ -38,6 +60,7 @@ export default function Page() {
           ยังไม่มีนักศึกษา: ต้องเป็นอาจารย์ประจำกลุ่มก่อน (ตั้งได้ที่หน้า &quot;ห้องเรียน&quot;)
         </p></section>
       )}
+      {students && students.length > 0 && shown.length === 0 && <p className="muted">ห้องนี้ไม่มีนักศึกษาในกลุ่มที่คุณดูแล</p>}
       {[...groups].map(([key, { title, rows }]) => (
         <section className="weekly-student-table" key={key} style={{ marginBottom: 22 }}>
           <div className="weekly-table-heading"><div><h3>{title}</h3></div><span>{rows.length} คน</span></div>

@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import {
   api, EXAM_LABEL, score, type ComparedStudent, type CourseSummary, type EvaluatorComparison, type ExamKind,
   type Rubric,
@@ -24,6 +25,7 @@ function Comparison() {
   const [error, setError] = useState("");
   const courseId = params.get("course") ?? courses?.[0]?.id;
   const kind: ExamKind = params.get("kind") === "final" ? "final" : "midterm";
+  const room = params.get("room");
 
   useEffect(() => {
     api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message));
@@ -34,18 +36,21 @@ function Comparison() {
       .catch((e) => setError(e.message));
   }, [courseId, kind]);
 
+  const roomHref = (r: string | null, k: ExamKind = kind) =>
+    `/instructor/evaluator-comparison?course=${courseId}&kind=${k}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
   const go = (next: { course?: string; kind?: ExamKind }) => {
     setData(null);
-    router.push(`/instructor/evaluator-comparison?course=${next.course ?? courseId}&kind=${next.kind ?? kind}`);
+    router.push(next.course ? `/instructor/evaluator-comparison?course=${next.course}&kind=${kind}` : roomHref(room, next.kind));
   };
-  const flagged = data?.students.filter((s) => s.flagged) ?? [];
-  const rows = (onlyFlagged ? flagged : data?.students ?? []);
+  const students = data?.students.filter((s) => !room || sameRoom(s.cohort, room)) ?? [];
+  const flagged = students.filter((s) => s.flagged);
+  const rows = onlyFlagged ? flagged : students;
   const maxDiff = Math.max(5, ...(data?.evaluators.map((e) => Math.abs(e.mean_difference ?? 0)) ?? []));
 
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
+        <div>
           <h2>เปรียบเทียบคะแนนระหว่างกรรมการ</h2>
           <p>เทียบคะแนนที่กรรมการแต่ละคนให้นักศึกษาคนเดียวกัน (เฉพาะผลที่ส่งแล้ว) เพื่อดูความสอดคล้องของการประเมิน</p>
         </div>
@@ -60,20 +65,21 @@ function Comparison() {
           )}
         </div>
       </section>
+      <CohortBar courseId={courseId} room={room} hrefFor={(r) => roomHref(r)} />
       {error && <div className="login-error" role="alert">{error}</div>}
       {!data && courseId && !error && <p className="muted">กำลังโหลด…</p>}
 
       {data && rubric && (
         <>
           <section className="stat-tiles">
-            <div><span>นักศึกษาที่มีผล</span><strong>{data.students.length}</strong><small>มีกรรมการ ≥ 2 คน {data.students.filter((s) => s.scores.length > 1).length} คน</small></div>
+            <div><span>นักศึกษาที่มีผล</span><strong>{students.length}</strong><small>มีกรรมการ ≥ 2 คน {students.filter((s) => s.scores.length > 1).length} คน</small></div>
             <div><span>คะแนนต่างกันมาก</span><strong>{flagged.length}</strong><small>⚠ ต่างกันตั้งแต่ {data.threshold} คะแนน</small></div>
-            <div><span>ส่วนต่างเฉลี่ย</span><strong>{score(avgOf(data.students.filter((s) => s.spread !== null).map((s) => s.spread!)))}</strong><small>คะแนน (สูงสุด − ต่ำสุด ต่อคน)</small></div>
+            <div><span>ส่วนต่างเฉลี่ย</span><strong>{score(avgOf(students.filter((s) => s.spread !== null).map((s) => s.spread!)))}</strong><small>คะแนน (สูงสุด − ต่ำสุด ต่อคน)</small></div>
             <div><span>กรรมการ</span><strong>{data.evaluators.length}</strong><small>คนที่ส่งผลแล้ว</small></div>
           </section>
 
-          <section className="system-card">
-            <h3>แนวโน้มการให้คะแนนของกรรมการ</h3>
+          <section className="system-card">
+            <h3>แนวโน้มการให้คะแนนของกรรมการ{room && <small className="muted"> · ทั้งรายวิชา</small>}</h3>
             <p className="muted">ค่าเฉลี่ยที่กรรมการให้สูงหรือต่ำกว่าค่าเฉลี่ยของนักศึกษาคนเดียวกัน (นับเฉพาะนักศึกษาที่มีกรรมการ 2 คนขึ้นไป) · 0 = ให้คะแนนใกล้เคียงกรรมการคนอื่น</p>
             {data.evaluators.length === 0 && <p className="muted">ยังไม่มีผลที่ส่งแล้ว</p>}
             <div className="tendency-list">

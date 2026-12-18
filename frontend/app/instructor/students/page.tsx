@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import { api, type Cohort, type CourseDetail, type CourseSummary, type Group, type User } from "@/lib/api";
 
 export default function Page() {
@@ -21,6 +22,7 @@ function ResponsibleWorkspace() {
   const [instructors, setInstructors] = useState<User[]>([]);
   const [error, setError] = useState("");
   const cohortId = params.get("cohort");
+  const room = params.get("room");
 
   useEffect(() => {
     if (!courseId) api<CourseSummary[]>("/courses").then((list) => setCourseId(list[0]?.id ?? "")).catch((e) => setError(e.message));
@@ -33,20 +35,21 @@ function ResponsibleWorkspace() {
     api<User[]>("/users?role=instructor").then(setInstructors).catch(() => {});
   }, [load]);
 
-  const cohort = course?.cohorts.find((c) => c.id === cohortId) ?? null;
+  const cohort = course?.cohorts.find((c) => c.id === cohortId || sameRoom(c.name, room)) ?? null;
+  const roomHref = (r: string | null) => `/instructor/students?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
   return (
     <div className="course-workspace responsible-workspace">
       <section className="course-current">
         <div>
-          <h2>{cohort ? `ห้องเรียน ${cohort.name}` : "เลือกห้องเรียน"}</h2>
-          <p>{cohort ? "นักศึกษาแบ่งเป็นกลุ่มตามห้องฝึกสอน โดยมีอาจารย์ผู้รับผิดชอบกลุ่มละ 1 คน" : "เลือกห้องเรียนเพื่อดูการแบ่งกลุ่มและอาจารย์ผู้รับผิดชอบ"}</p>
+          <h2>{cohort ? `รายชื่อห้อง ${cohort.name}` : "เลือกห้องเรียน"}</h2>
+          <p>{cohort ? "นักศึกษาแบ่งเป็นกลุ่มตามห้องฝึกสอน โดยมีอาจารย์ผู้รับผิดชอบกลุ่มละ 1 คน" : "เลือกห้องเรียนเพื่อดูรายชื่อ การแบ่งกลุ่ม และอาจารย์ผู้รับผิดชอบ"}</p>
         </div>
-        {cohort && <Link className="solid-link" href={`/instructor/students?course=${course!.id}`}>← เลือกห้องอื่น</Link>}
       </section>
+      <CohortBar courseId={courseId ?? undefined} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} onAdded={load} />
 
       {error && <p className="form-message is-error" role="alert">{error}</p>}
-      {courseId === "" && <section className="course-panel course-empty">ยังไม่มีรายวิชา — เริ่มจากเมนู “ห้องเรียน”</section>}
+      {courseId === "" && <section className="course-panel course-empty">ยังไม่มีรายวิชา — เริ่มจากเมนู “รายวิชาและรายชื่อ”</section>}
 
       {course && !cohort && (
         <section className="classroom-picker" aria-labelledby="responsible-classroom-title">
@@ -56,15 +59,18 @@ function ResponsibleWorkspace() {
           </div>
           <div className="classroom-picker-grid">
             {course.cohorts.map((c) => (
-              <Link className="classroom-choice-link" href={`/instructor/students?course=${course.id}&cohort=${c.id}`} key={c.id}>
-                <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>ดูการแบ่งกลุ่ม →</b>
+              <Link className="classroom-choice-link" href={roomHref(c.name)} key={c.id}>
+                <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>ดูรายชื่อ →</b>
               </Link>
             ))}
           </div>
-          {course.cohorts.length === 0 && <p className="course-hint">ยังไม่ได้นำเข้ารายชื่อ — นำเข้าไฟล์ Excel ที่เมนู “ห้องเรียน”</p>}
+          {course.cohorts.length === 0 && <p className="course-hint">ยังไม่มีห้อง — กด “เพิ่มห้อง” หรือนำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ”</p>}
         </section>
       )}
 
+      {cohort && cohort.students.length === 0 && (
+        <p className="course-hint">ห้องนี้ยังไม่มีนักศึกษา — นำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ” โดยตั้งชื่อแผ่นงานว่า “{cohort.name}” (และ “แบ่งกลุ่ม {cohort.name}” ถ้ามีการแบ่งกลุ่ม)</p>
+      )}
       {cohort && <ClassroomGroups cohort={cohort} instructors={instructors} onChange={load} onError={setError} />}
     </div>
   );

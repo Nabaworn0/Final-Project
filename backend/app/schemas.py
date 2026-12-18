@@ -194,6 +194,10 @@ class ImportReport(BaseModel):
     warnings: list[str]
 
 
+class CohortIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80, description="ชื่อห้องตรงกับชื่อแผ่นงานในไฟล์รายชื่อ เช่น CED-3DERA")
+
+
 class GroupIn(BaseModel):
     room: str | None = Field(None, max_length=80)
     schedule: str | None = Field(None, max_length=80)
@@ -449,6 +453,7 @@ class WeeklyFeedbackOut(BaseModel):
 
 class WeeklyStudent(BaseModel):
     enrollment_id: uuid.UUID
+    course_id: uuid.UUID
     course: str
     term: str
     cohort: str
