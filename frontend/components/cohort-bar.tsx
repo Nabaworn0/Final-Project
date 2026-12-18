@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Plus, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
@@ -108,7 +108,6 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
       <div className="cohort-bar-row">
         {room ? (
           <>
-            <Link className="cohort-back" href={hrefFor(null)}><ArrowLeft size={16} aria-hidden /> ทุกห้อง</Link>
             {rosterLink && chosen && (
               <Link className="cohort-roster-link" href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(chosen.name)}`}>
                 <Users size={16} aria-hidden /> ดูรายชื่อ {chosen.name}
