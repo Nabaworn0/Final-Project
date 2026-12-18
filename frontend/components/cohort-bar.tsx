@@ -50,8 +50,49 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
     }
   }
 
+  const inPicker = !!pick && !room && !!course;
+  const addButton = !adding && (
+    <button type="button" className="cohort-add" onClick={() => { setAdding(true); setError(""); }}>
+      <Plus size={16} aria-hidden /> เพิ่มห้อง
+    </button>
+  );
+  const addForm = adding && (
+    <form className="cohort-add-form" onSubmit={add}>
+      <label>
+        ชื่อห้อง
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น CED-3DERA" maxLength={80} required autoFocus />
+      </label>
+      <button type="submit" disabled={busy || !name.trim()}>{busy ? "กำลังเพิ่ม…" : "เพิ่มห้อง"}</button>
+      <button type="button" className="secondary" onClick={() => { setAdding(false); setName(""); setError(""); }}>ยกเลิก</button>
+      <p>ห้องใหม่ยังไม่มีนักศึกษา · นำเข้ารายชื่อจาก Excel ที่หน้า &quot;รายวิชาและรายชื่อ&quot; โดยตั้งชื่อแผ่นงานให้ตรงกับชื่อห้อง</p>
+    </form>
+  );
+  const errorLine = error && <p className="login-error" role="alert">{error}</p>;
+
+  // no room chosen on a menu that picks one: the room cards, with "+ เพิ่มห้อง" in their heading
+  if (inPicker) return (
+    <section className="classroom-picker" aria-labelledby="cohort-picker-title">
+      <div className="classroom-picker-heading is-row">
+        <div>
+          <h3 id="cohort-picker-title">ห้องเรียน · {course.code}</h3>
+          <p>เลือกห้องเพื่อ{pick}</p>
+        </div>
+        {addButton}
+      </div>
+      {addForm}
+      {errorLine}
+      <div className="classroom-picker-grid">
+        {course.cohorts.map((c) => (
+          <Link className="classroom-choice-link" href={hrefFor(c.name)} key={c.id}>
+            <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>{pick} →</b>
+          </Link>
+        ))}
+      </div>
+      {course.cohorts.length === 0 && <p className="course-hint">ยังไม่มีห้อง — กด “เพิ่มห้อง” หรือนำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ”</p>}
+    </section>
+  );
+
   return (
-    <>
     <section className="cohort-bar" aria-label="ห้องเรียน">
       <div className="cohort-bar-row">
         {room ? (
@@ -64,43 +105,12 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
               </Link>
             )}
           </>
-        ) : !adding && (
-          <button type="button" className="cohort-add" onClick={() => { setAdding(true); setError(""); }}>
-            <Plus size={16} aria-hidden /> เพิ่มห้อง
-          </button>
-        )}
+        ) : addButton}
       </div>
-      {adding && (
-        <form className="cohort-add-form" onSubmit={add}>
-          <label>
-            ชื่อห้อง
-            <input value={name} onChange={(e) => setName(e.target.value)} placeholder="เช่น CED-3DERA" maxLength={80} required autoFocus />
-          </label>
-          <button type="submit" disabled={busy || !name.trim()}>{busy ? "กำลังเพิ่ม…" : "เพิ่มห้อง"}</button>
-          <button type="button" className="secondary" onClick={() => { setAdding(false); setName(""); setError(""); }}>ยกเลิก</button>
-          <p>ห้องใหม่ยังไม่มีนักศึกษา · นำเข้ารายชื่อจาก Excel ที่หน้า &quot;รายวิชาและรายชื่อ&quot; โดยตั้งชื่อแผ่นงานให้ตรงกับชื่อห้อง</p>
-        </form>
-      )}
+      {addForm}
       {room && course && !chosen && <p className="login-error" role="alert">ไม่พบห้อง {room} ในรายวิชานี้</p>}
-      {error && <p className="login-error" role="alert">{error}</p>}
+      {errorLine}
     </section>
-    {pick && !room && course && (
-      <section className="classroom-picker" aria-labelledby="cohort-picker-title">
-        <div className="classroom-picker-heading">
-          <h3 id="cohort-picker-title">ห้องเรียน · {course.code}</h3>
-          <p>เลือกห้องเพื่อ{pick}</p>
-        </div>
-        <div className="classroom-picker-grid">
-          {course.cohorts.map((c) => (
-            <Link className="classroom-choice-link" href={hrefFor(c.name)} key={c.id}>
-              <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>{pick} →</b>
-            </Link>
-          ))}
-        </div>
-        {course.cohorts.length === 0 && <p className="course-hint">ยังไม่มีห้อง — กด “เพิ่มห้อง” หรือนำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ”</p>}
-      </section>
-    )}
-    </>
   );
 }
 
