@@ -267,3 +267,18 @@ def test_rename_and_delete_courses_and_rename_rooms(client):
     client.post(f"/api/v1/courses/{b['id']}/import", files={"file": ("r.xlsx", make_workbook())}, headers=h)
     r = client.delete(f"/api/v1/courses/{b['id']}", headers=h)
     assert r.status_code == 409 and "มีนักศึกษา" in r.json()["detail"]
+
+
+def test_instructors_add_edit_and_disable_colleagues(client):
+    h = as_user(INSTRUCTOR)
+    inst = {"email": "colleague.new@kmutnb.ac.th", "full_name": "อาจารย์ เพื่อนร่วมงาน", "initial_password": "first-pass-1"}
+    made = client.post("/api/v1/users/instructors", json=inst, headers=h)
+    assert made.status_code == 201
+    url = f"/api/v1/users/{made.json()['id']}"
+    edited = client.patch(url, json={"full_name": "อาจารย์ ชื่อใหม่", "email": "Colleague.Renamed@kmutnb.ac.th"}, headers=h)
+    assert edited.status_code == 200 and edited.json()["email"] == "colleague.renamed@kmutnb.ac.th"
+    assert client.patch(url, json={"email": ADMIN}, headers=h).status_code == 409
+    assert client.patch(url, json={"is_active": False}, headers=h).json()["is_active"] is False
+    student = client.get("/api/v1/auth/me", headers=as_user(STUDENT)).json()
+    assert client.patch(f"/api/v1/users/{student['id']}", json={"full_name": "x"}, headers=h).status_code == 403
+    assert client.post("/api/v1/users/instructors", json=inst, headers=as_user(STUDENT)).status_code == 403

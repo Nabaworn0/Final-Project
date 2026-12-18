@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards } from "@/components/course-cards";
+import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
 import { useUser } from "@/components/session";
 import { api, thaiDate, type WeeklyStudent } from "@/lib/api";
 
@@ -22,7 +22,8 @@ function Weekly() {
   useEffect(() => { load(); }, [load]);
 
   const canWrite = user.role === "instructor";
-  const courseId = params.get("course");
+  const choice = useCourseChoice();
+  const courseId = choice.courseId;
   const room = params.get("room");
   const roomHref = (r: string | null) => `/instructor/weekly?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
   const shown = (students ?? []).filter((s) => s.course_id === courseId && (!room || sameRoom(s.cohort, room)));
@@ -35,7 +36,8 @@ function Weekly() {
     groups.set(key, group);
   }
 
-  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/weekly?course=${id}`} /></div>;
+  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/weekly?course=${id}`} /></div>;
+  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace">

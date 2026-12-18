@@ -764,3 +764,48 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .attendance-table td:nth-child(3){white-space:normal;min-width:180px}
 .attendance-table td:first-child,.attendance-table td:nth-child(4){text-align:center}
 .attendance>*{min-width:0}
+.attendance-view{justify-self:start}
+.attendance-term td[class^="term-"]{text-align:center;font-weight:600}
+.attendance-term .term-present{color:#16653a}.attendance-term .term-late{color:#7a5200}.attendance-term .term-absent{color:#9b1c31}.attendance-term .term-leave{color:#234f94}
+.attendance-term td.term-low{color:#9b1c31;font-weight:700}
+.group-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 16px}
+.group-toolbar .course-hint{margin:0 0 0 auto;font-size:13px}
+.course-workspace .group-tool{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid #b9cfcc;border-radius:10px;background:#fff;color:#12323f;font:inherit;font-size:15px;font-weight:600;box-shadow:none;cursor:pointer}
+.course-workspace .group-tool:hover{border-color:#17766d;background:#eef7f5}
+.course-workspace .group-tool.is-wheel{background:#6d4bb0;border-color:#6d4bb0;color:#fff}
+.course-workspace .group-tool.is-wheel:hover{background:#5b3d96}
+.teacher-group-card header small{display:block;color:#56686d;font-size:13px}
+.teacher-group-card header{display:flex;align-items:flex-start;gap:12px}
+.teacher-group-card header .group-teacher{margin-left:auto}
+.teacher-group-card,.unassigned-students{transition:box-shadow .15s,outline-color .15s;outline:2px dashed transparent;outline-offset:3px}
+.teacher-group-card.is-drop,.unassigned-students.is-drop{outline-color:#17766d;box-shadow:0 0 0 6px #17766d1f}
+.responsible-workspace tr[draggable=true]{cursor:grab}
+.responsible-workspace tr.is-dragging{opacity:.45}
+.drag-grip{width:28px;color:#8a9a9f;text-align:center}
+.instructor-manager{display:grid;gap:20px}
+.instructor-list{display:grid;gap:8px;margin:0;padding:0;list-style:none;max-height:320px;overflow:auto}
+.instructor-list li{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1px solid #d7e2e0;border-radius:10px}
+.instructor-list li span{display:grid}
+.instructor-list li small{color:#56686d}
+.instructor-list .card-tools{position:static}
+.instructor-add{padding-top:16px;border-top:1px solid #d7e2e0}
+.instructor-add h3{margin:0;font-size:17px}
+.group-wheel{display:grid;gap:16px}
+.group-wheel .segmented{justify-self:start}
+.wheel-layout{display:flex;flex-wrap:wrap;gap:24px;align-items:center}
+.wheel-stage{position:relative;flex:none;max-width:100%}
+.wheel-stage svg{display:block;max-width:100%;height:auto;filter:drop-shadow(0 8px 18px #12323f26)}
+.wheel-pointer{position:absolute;top:-6px;left:50%;z-index:1;width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:26px solid #12323f;transform:translateX(-50%)}
+.wheel-side{display:grid;gap:12px;flex:1;min-width:220px}
+.wheel-note{margin:0;font-size:15px;color:#3d5157}
+.wheel-actions{display:flex;gap:10px}
+.app-modal .wheel-actions button{min-height:46px;padding:8px 22px;border:1px solid #6d4bb0;border-radius:10px;background:#6d4bb0;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.app-modal .wheel-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
+.app-modal .wheel-actions button:disabled{opacity:.5;cursor:not-allowed}
+.wheel-result{min-height:24px;margin:0;font-size:17px;font-weight:700;color:#6d4bb0}
+.wheel-groups{display:grid;gap:6px;margin:0;padding:0;list-style:none;font-size:14px}
+.wheel-groups li{display:flex;gap:10px;padding:6px 10px;border-radius:8px;background:#f4f7f6}
+.wheel-groups span{color:#56686d}
+.app-modal .danger-link{justify-self:start;padding:0;border:0;background:none;color:#9b1c31;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+.app-modal .segmented button{min-height:40px}
+.attendance-term th{white-space:normal;padding:10px 8px}.attendance-term td{padding:10px 8px}

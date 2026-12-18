@@ -2,8 +2,13 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
+import { Disc3, GripVertical, Plus, UserCog } from "lucide-react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards } from "@/components/course-cards";
+import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
+import { GroupWheel } from "@/components/group-wheel";
+import { DeleteButton, EditButton } from "@/components/item-actions";
+import { Modal } from "@/components/modal";
+import { useUser } from "@/components/session";
 import { api, type Cohort, type CourseDetail, type Group, type User } from "@/lib/api";
 
 export default function Page() {
@@ -17,7 +22,8 @@ function splitName(fullName: string) {
 
 function ResponsibleWorkspace() {
   const params = useSearchParams();
-  const courseId = params.get("course");
+  const choice = useCourseChoice();
+  const courseId = choice.courseId;
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [instructors, setInstructors] = useState<User[]>([]);
   const [error, setError] = useState("");
@@ -27,35 +33,41 @@ function ResponsibleWorkspace() {
   const load = useCallback(() => {
     if (courseId) api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
   }, [courseId]);
-  useEffect(() => {
-    load();
+  const loadInstructors = useCallback(() => {
     api<User[]>("/users?role=instructor").then(setInstructors).catch(() => {});
-  }, [load]);
+  }, []);
+  useEffect(() => { load(); loadInstructors(); }, [load, loadInstructors]);
 
   const cohort = course?.cohorts.find((c) => c.id === cohortId || sameRoom(c.name, room)) ?? null;
   const roomHref = (r: string | null) => `/instructor/students?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
-  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/students?course=${id}`} /></div>;
+  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/students?course=${id}`} /></div>;
+  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace responsible-workspace">
-      <CohortBar courseId={courseId} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} pick="ดูรายชื่อ" onAdded={load} />
+      <CohortBar courseId={courseId} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} pick="จัดกลุ่ม" onAdded={load} />
 
       {error && <p className="form-message is-error" role="alert">{error}</p>}
 
       {cohort && cohort.students.length === 0 && (
-        <p className="course-hint">ห้องนี้ยังไม่มีนักศึกษา — นำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ” โดยตั้งชื่อแผ่นงานว่า “{cohort.name}” (และ “แบ่งกลุ่ม {cohort.name}” ถ้ามีการแบ่งกลุ่ม)</p>
+        <p className="course-hint">ห้องนี้ยังไม่มีนักศึกษา — นำเข้าไฟล์ Excel ที่เมนู “รายชื่อ” โดยตั้งชื่อแผ่นงานว่า “{cohort.name}” (และ “แบ่งกลุ่ม {cohort.name}” ถ้ามีการแบ่งกลุ่ม)</p>
       )}
-      {cohort && <ClassroomGroups cohort={cohort} instructors={instructors} onChange={load} onError={setError} />}
+      {cohort && <ClassroomGroups cohort={cohort} instructors={instructors} onChange={load} onInstructors={() => { loadInstructors(); load(); }} onError={setError} />}
     </div>
   );
 }
 
-function ClassroomGroups({ cohort, instructors, onChange, onError }: {
-  cohort: Cohort; instructors: User[]; onChange: () => void; onError: (m: string) => void;
+function ClassroomGroups({ cohort, instructors, onChange, onInstructors, onError }: {
+  cohort: Cohort; instructors: User[]; onChange: () => void; onInstructors: () => void; onError: (m: string) => void;
 }) {
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [over, setOver] = useState<string | null>(null);
+  const [wheel, setWheel] = useState(false);
+  const [people, setPeople] = useState(false);
   const assigned = cohort.groups.filter((g) => g.instructor).length;
   const unassigned = cohort.students.filter((s) => s.group_number === null);
+  const active = instructors.filter((u) => u.is_active);
 
   async function moveStudent(studentId: string, groupId: string) {
     try {
@@ -70,6 +82,25 @@ function ClassroomGroups({ cohort, instructors, onChange, onError }: {
       onChange();
     } catch (e) { onError((e as Error).message); }
   }
+
+  // drag a student's row onto a group card (or back to "not grouped"); "" means no group
+  const dropZone = (groupId: string) => ({
+    onDragOver: (e: React.DragEvent) => { if (dragging) { e.preventDefault(); setOver(groupId); } },
+    onDragLeave: () => setOver((o) => (o === groupId ? null : o)),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault();
+      const id = e.dataTransfer.getData("text/plain") || dragging;
+      setOver(null);
+      setDragging(null);
+      if (id) moveStudent(id, groupId);
+    },
+  });
+  const dragRow = (studentId: string) => ({
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => { e.dataTransfer.setData("text/plain", studentId); e.dataTransfer.effectAllowed = "move"; setDragging(studentId); },
+    onDragEnd: () => { setDragging(null); setOver(null); },
+    className: dragging === studentId ? "is-dragging" : undefined,
+  });
 
   const groupSelect = (studentId: string, current: number | null, label: string) => (
     <div className="student-group-control">
@@ -89,25 +120,33 @@ function ClassroomGroups({ cohort, instructors, onChange, onError }: {
         <span>มีอาจารย์แล้ว <strong>{assigned} / {cohort.groups.length} กลุ่ม</strong></span>
       </section>
 
+      <div className="group-toolbar">
+        <button type="button" className="group-tool is-wheel" onClick={() => setWheel(true)}><Disc3 size={18} aria-hidden /> สุ่มด้วยวงล้อ</button>
+        <button type="button" className="group-tool" onClick={() => setPeople(true)}><UserCog size={18} aria-hidden /> รายชื่ออาจารย์</button>
+        <button type="button" className="group-tool" onClick={addGroup}><Plus size={18} aria-hidden /> เพิ่มกลุ่มที่ {cohort.groups.length + 1}</button>
+        <p className="course-hint">ลากชื่อนักศึกษาไปวางในกลุ่มที่ต้องการ หรือเลือกกลุ่มจากช่องท้ายแถว</p>
+      </div>
+
       <section className="teacher-group-grid" aria-label={`การแบ่งกลุ่มห้อง ${cohort.name}`}>
         {cohort.groups.map((group) => {
           const members = cohort.students.filter((s) => s.group_number === group.number);
           return (
-            <article className="teacher-group-card" key={group.id}>
+            <article className={`teacher-group-card${over === group.id ? " is-drop" : ""}`} key={group.id} {...dropZone(group.id)}>
               <header>
-                <div><h3>กลุ่มที่ {group.number}</h3></div>
-                <InstructorSelect group={group} instructors={instructors} onChange={onChange} />
+                <div><h3>กลุ่มที่ {group.number}</h3><small>{members.length} คน</small></div>
+                <InstructorSelect group={group} instructors={active} taken={cohort.groups} onChange={onChange} />
+                {members.length === 0 && <DeleteGroup group={group} onChange={onChange} />}
               </header>
-              <GroupMeta group={group} empty={members.length === 0} onChange={onChange} />
               <div className="course-table-wrap">
                 <table>
-                  <thead><tr><th>ลำดับที่</th><th>รหัสนักศึกษา</th><th>ชื่อ</th><th>สกุล</th><th>จัดกลุ่ม</th></tr></thead>
+                  <thead><tr><th aria-label="ลาก" /><th>ลำดับที่</th><th>รหัสนักศึกษา</th><th>ชื่อ</th><th>สกุล</th><th>จัดกลุ่ม</th></tr></thead>
                   <tbody>
-                    {!members.length && <tr><td className="sheet-empty-cell" colSpan={5}>ยังไม่มีนักศึกษาในกลุ่มนี้</td></tr>}
+                    {!members.length && <tr><td className="sheet-empty-cell" colSpan={6}>ลากชื่อนักศึกษามาวางที่นี่</td></tr>}
                     {members.map((e, i) => {
                       const name = splitName(e.student.full_name);
                       return (
-                        <tr key={e.student.id}>
+                        <tr key={e.student.id} {...dragRow(e.student.id)}>
+                          <td className="drag-grip" aria-hidden><GripVertical size={16} /></td>
                           <td>{i + 1}</td><td>{e.student.student_number ?? "—"}</td><td>{name.first}</td><td>{name.last || "—"}</td>
                           <td>{groupSelect(e.student.id, e.group_number, e.student.full_name)}</td>
                         </tr>
@@ -121,30 +160,41 @@ function ClassroomGroups({ cohort, instructors, onChange, onError }: {
         })}
       </section>
 
-      <div className="course-actions"><button type="button" className="secondary" onClick={addGroup}>+ เพิ่มกลุ่มที่ {cohort.groups.length + 1}</button></div>
-
-      {unassigned.length > 0 && (
-        <section className="unassigned-students">
+      {(unassigned.length > 0 || dragging) && (
+        <section className={`unassigned-students${over === "" ? " is-drop" : ""}`} {...dropZone("")}>
           <div><h3>นักศึกษาที่ยังไม่จัดกลุ่ม ({unassigned.length})</h3></div>
           <div className="course-table-wrap">
             <table>
-              <thead><tr><th>รหัสนักศึกษา</th><th>ชื่อ–นามสกุล</th><th>เลือกกลุ่ม</th></tr></thead>
+              <thead><tr><th aria-label="ลาก" /><th>รหัสนักศึกษา</th><th>ชื่อ–นามสกุล</th><th>เลือกกลุ่ม</th></tr></thead>
               <tbody>
+                {!unassigned.length && <tr><td className="sheet-empty-cell" colSpan={4}>วางที่นี่เพื่อนำออกจากกลุ่ม</td></tr>}
                 {unassigned.map((e) => (
-                  <tr key={e.student.id}><td>{e.student.student_number ?? "—"}</td><td>{e.student.full_name}</td><td>{groupSelect(e.student.id, null, e.student.full_name)}</td></tr>
+                  <tr key={e.student.id} {...dragRow(e.student.id)}>
+                    <td className="drag-grip" aria-hidden><GripVertical size={16} /></td>
+                    <td>{e.student.student_number ?? "—"}</td><td>{e.student.full_name}</td><td>{groupSelect(e.student.id, null, e.student.full_name)}</td>
+                  </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </section>
       )}
-      <p className="course-hint">ย้ายหรือนำนักศึกษาออกจากกลุ่ม เปลี่ยนอาจารย์ผู้รับผิดชอบ และกำหนดห้อง/วันเวลาฝึกสอนได้ในแต่ละกลุ่ม</p>
+
+      <Modal open={wheel} onClose={() => setWheel(false)} title="สุ่มด้วยวงล้อ" wide>
+        <GroupWheel cohort={cohort} instructors={active} onChange={onChange} onError={onError} />
+      </Modal>
+      <Modal open={people} onClose={() => setPeople(false)} title="รายชื่ออาจารย์" wide>
+        <InstructorManager instructors={active} onChange={onInstructors} />
+      </Modal>
     </>
   );
 }
 
-function InstructorSelect({ group, instructors, onChange }: { group: Group; instructors: User[]; onChange: () => void }) {
+/** The instructor of a group. Someone already leading another group of this room is not offered again. */
+function InstructorSelect({ group, instructors, taken, onChange }: { group: Group; instructors: User[]; taken: Group[]; onChange: () => void }) {
   const [error, setError] = useState("");
+  const busy = new Set(taken.filter((g) => g.id !== group.id && g.instructor).map((g) => g.instructor!.id));
+  const options = instructors.filter((u) => !busy.has(u.id) || u.id === group.instructor?.id);
   async function save(value: string) {
     setError("");
     try {
@@ -157,44 +207,73 @@ function InstructorSelect({ group, instructors, onChange }: { group: Group; inst
       <label htmlFor={`teacher-${group.id}`}>อาจารย์ผู้รับผิดชอบ</label>
       <select id={`teacher-${group.id}`} value={group.instructor?.id ?? ""} onChange={(e) => save(e.target.value)}>
         <option value="">ยังไม่มอบหมาย</option>
-        {instructors.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+        {group.instructor && !options.some((u) => u.id === group.instructor!.id) && <option value={group.instructor.id}>{group.instructor.full_name}</option>}
+        {options.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
       </select>
       {error && <small className="group-teacher-error">{error}</small>}
     </div>
   );
 }
 
-function GroupMeta({ group, empty, onChange }: { group: Group; empty: boolean; onChange: () => void }) {
-  const [room, setRoom] = useState(group.room ?? "");
-  const [schedule, setSchedule] = useState(group.schedule ?? "");
-  const [error, setError] = useState("");
-  const dirty = room !== (group.room ?? "") || schedule !== (group.schedule ?? "");
+function DeleteGroup({ group, onChange }: { group: Group; onChange: () => void }) {
+  return (
+    <DeleteButton what={`กลุ่มที่ ${group.number}`} note="กลุ่มนี้ยังไม่มีนักศึกษา ลบแล้วกู้คืนไม่ได้"
+      run={() => api(`/groups/${group.id}`, { method: "DELETE" })} onDone={onChange} />
+  );
+}
 
-  async function save() {
+/** Add, rename or switch off instructor accounts. Switching one off keeps the evaluations they gave. */
+function InstructorManager({ instructors, onChange }: { instructors: User[]; onChange: () => void }) {
+  const me = useUser();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function add(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    setBusy(true);
     setError("");
     try {
-      await api(`/groups/${group.id}`, { method: "PATCH", json: { room: room || null, schedule: schedule || null } });
+      await api("/users/instructors", { method: "POST", json: Object.fromEntries(new FormData(form)) });
+      form.reset();
       onChange();
-    } catch (e) { setError((e as Error).message); }
-  }
-  async function remove() {
-    try {
-      await api(`/groups/${group.id}`, { method: "DELETE" });
-      onChange();
-    } catch (e) { setError((e as Error).message); }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
-    <div className="group-meta">
-      <label>ห้องฝึกสอน<input value={room} onChange={(e) => setRoom(e.target.value)} placeholder="เช่น WWS-52-701" /></label>
-      <label>วันและเวลา<input value={schedule} onChange={(e) => setSchedule(e.target.value)} placeholder="เช่น จันทร์ 09:00-12:00" /></label>
-      <button type="button" disabled={!dirty} onClick={save}>บันทึก</button>
-      {(error || empty) && (
-        <div style={{ gridColumn: "1/-1", display: "flex", gap: 12 }}>
-          {empty && <button type="button" className="danger-link" onClick={remove}>ลบกลุ่มนี้</button>}
-          {error && <small className="group-teacher-error">{error}</small>}
+    <div className="instructor-manager">
+      <ul className="instructor-list">
+        {instructors.map((u) => (
+          <li key={u.id}>
+            <span><strong>{u.full_name}{u.id === me.id && <em> (คุณ)</em>}</strong><small>{u.email}</small></span>
+            {u.id !== me.id && <div className="card-tools">
+              <EditButton what={`อาจารย์ ${u.full_name}`} onDone={onChange}
+                save={(f) => api(`/users/${u.id}`, { method: "PATCH", json: { full_name: String(f.get("full_name")).trim(), email: String(f.get("email")).trim() } })}>
+                <label>ชื่อ–สกุล<input name="full_name" defaultValue={u.full_name} required maxLength={200} autoFocus /></label>
+                <label>อีเมล<input name="email" type="email" defaultValue={u.email} required /></label>
+              </EditButton>
+              <DeleteButton what={`อาจารย์ ${u.full_name}`} onDone={onChange}
+                note="บัญชีจะถูกปิด เข้าสู่ระบบไม่ได้ และไม่แสดงให้เลือกเป็นอาจารย์ประจำกลุ่ม ผลประเมินที่เคยให้ไว้ยังอยู่ (แอดมินเปิดบัญชีคืนได้)"
+                run={() => api(`/users/${u.id}`, { method: "PATCH", json: { is_active: false } })} />
+            </div>}
+          </li>
+        ))}
+        {!instructors.length && <li className="muted">ยังไม่มีบัญชีอาจารย์</li>}
+      </ul>
+      <form className="modal-form instructor-add" onSubmit={add}>
+        <h3>เพิ่มอาจารย์</h3>
+        <div className="modal-form-row">
+          <label>ชื่อ–สกุล<input name="full_name" required maxLength={200} /></label>
+          <label>อีเมล<input name="email" type="email" required placeholder="name@kmutnb.ac.th" /></label>
         </div>
-      )}
+        <label>รหัสผ่านเริ่มต้น (อย่างน้อย 8 ตัว · ให้อาจารย์เปลี่ยนเมื่อเข้าครั้งแรก)<input name="initial_password" minLength={8} required autoComplete="off" /></label>
+        {error && <p className="form-message is-error" role="alert">{error}</p>}
+        <div className="modal-actions"><button type="submit" disabled={busy}>{busy ? "กำลังเพิ่ม…" : "เพิ่มอาจารย์"}</button></div>
+      </form>
     </div>
   );
 }

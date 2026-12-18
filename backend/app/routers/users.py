@@ -25,7 +25,8 @@ class InstructorIn(BaseModel):
 @router.post("/instructors", response_model=UserOut, status_code=status.HTTP_201_CREATED)
 def create_instructor(
     body: InstructorIn,
-    _: Annotated[User, Depends(require_role(UserRole.admin))],
+    # instructors may add a colleague too, from the grouping page
+    _: Annotated[User, Depends(require_role(UserRole.admin, UserRole.instructor))],
     session: Annotated[Session, Depends(get_session)],
 ) -> User:
     email = body.email.lower()
@@ -60,6 +61,7 @@ class PasswordResetIn(BaseModel):
 class UserPatch(BaseModel):
     is_active: bool | None = None
     full_name: str | None = Field(None, min_length=1, max_length=200)
+    email: EmailStr | None = None
 
 
 def _target(session: Session, user_id: uuid.UUID, admin: User) -> User:
@@ -92,10 +94,18 @@ def reset_password(
 def update_user(
     user_id: uuid.UUID,
     body: UserPatch,
-    admin: Annotated[User, Depends(require_role(UserRole.admin))],
+    admin: Annotated[User, Depends(require_role(UserRole.admin, UserRole.instructor))],
     session: Annotated[Session, Depends(get_session)],
 ) -> User:
     user = _target(session, user_id, admin)
+    # an instructor manages only other instructors' accounts (name, email, active); admins manage all
+    if admin.role == UserRole.instructor and user.role != UserRole.instructor:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "แก้ได้เฉพาะบัญชีอาจารย์")
+    if body.email is not None:
+        email = body.email.lower()
+        if session.scalar(select(User.id).where(func.lower(User.email) == email, User.id != user.id)):
+            raise HTTPException(status.HTTP_409_CONFLICT, "มีบัญชีอีเมลนี้อยู่แล้ว")
+        body.email = email
     for key, value in body.model_dump(exclude_unset=True).items():
         if value is not None:
             setattr(user, key, value.strip() if isinstance(value, str) else value)

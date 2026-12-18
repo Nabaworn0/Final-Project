@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards } from "@/components/course-cards";
+import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
 import { useUser } from "@/components/session";
 import {
   api, EVAL_STATUS_LABEL, EXAM_LABEL, score, type ExamBoard, type ExamGroup, type ExamKind,
@@ -20,7 +20,8 @@ function Board() {
   const params = useSearchParams();
   const [board, setBoard] = useState<ExamBoard | null>(null);
   const [error, setError] = useState("");
-  const courseId = params.get("course");
+  const choice = useCourseChoice();
+  const courseId = choice.courseId;
   const room = params.get("room");
   const valid = kind === "midterm" || kind === "final";
 
@@ -34,7 +35,8 @@ function Board() {
   const mine = groups.filter((g) => g.i_am_committee);
   const roomHref = (r: string | null) => `/instructor/exams/${kind}?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
-  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/exams/${kind}?course=${id}`} /></div>;
+  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/exams/${kind}?course=${id}`} /></div>;
+  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace midterm-workspace">
@@ -100,8 +102,8 @@ function GroupCard({ kind, group, instructors, onChanged }: { kind: ExamKind; gr
     <article className="midterm-group-card">
       <header>
         <div>
-          <h3>กลุ่มที่ {group.number}{group.room ? ` · ห้อง ${group.room}` : ""}</h3>
-          <span>{group.schedule ?? "ยังไม่ระบุวันเวลา"} · อาจารย์ประจำกลุ่ม: {group.instructor?.full_name ?? "ยังไม่กำหนด"}</span>
+          <h3>กลุ่มที่ {group.number}</h3>
+          <span>อาจารย์ประจำกลุ่ม: {group.instructor?.full_name ?? "ยังไม่กำหนด"}</span>
         </div>
         <b className={group.committee.length ? "committee-ready" : "committee-incomplete"}>
           {group.committee.length ? `กรรมการ ${group.committee.length} คน` : "ยังไม่มีกรรมการ"}

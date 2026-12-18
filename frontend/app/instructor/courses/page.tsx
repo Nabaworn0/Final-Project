@@ -19,8 +19,10 @@ function CoursesWorkspace() {
   const params = useSearchParams();
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [error, setError] = useState("");
-  const courseId = params.get("course");
   const room = params.get("room");
+  // the newest term's course unless one is chosen; ?courses shows the course cards
+  const picking = params.has("courses") || courses?.length === 0;
+  const courseId = picking ? null : params.get("course") ?? courses?.[0]?.id ?? null;
 
   const loadCourses = useCallback(() => api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)), []);
   useEffect(() => { loadCourses(); }, [loadCourses]);
@@ -30,7 +32,7 @@ function CoursesWorkspace() {
     <div className="course-workspace">
       {error && <p className="form-message is-error" role="alert">{error}</p>}
       {courses === null && !error && <p className="muted">กำลังโหลด…</p>}
-      {courses && !courseId && <CourseList courses={courses} onCreated={loadCourses} />}
+      {courses && picking && <CourseList courses={courses} onCreated={loadCourses} />}
       {courses && courseId && !course && <p className="form-message is-error" role="alert">ไม่พบรายวิชานี้ · <Link href="/instructor/courses">กลับไปเลือกรายวิชา</Link></p>}
       {course && !room && <CourseRooms course={course} onChanged={loadCourses} />}
       {course && room && <AttendanceSheetView courseId={course.id} room={room} />}

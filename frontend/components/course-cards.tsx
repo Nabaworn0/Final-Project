@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { api, type CourseSummary } from "@/lib/api";
@@ -68,4 +69,23 @@ export function CourseFields({ course }: { course?: CourseSummary }) {
       </div>
     </>
   );
+}
+
+/**
+ * Which course a menu shows: the one in the address, else the newest term's. `?courses` (or having no
+ * course at all) shows the course cards instead, to switch to another term.
+ */
+export function useCourseChoice() {
+  const params = useSearchParams();
+  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => { api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)); }, []);
+  const picking = params.has("courses") || courses?.length === 0;
+  const courseId = picking ? null : params.get("course") ?? courses?.[0]?.id ?? null;
+  return { courseId, picking, error };
+}
+
+/** What a menu shows while it works out its course. */
+export function CourseWait({ error }: { error: string }) {
+  return <div className="course-workspace">{error ? <p className="form-message is-error" role="alert">{error}</p> : <p className="muted">กำลังโหลด…</p>}</div>;
 }

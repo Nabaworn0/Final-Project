@@ -22,6 +22,7 @@ export function AttendanceSheetView({ courseId, room }: { courseId: string; room
   const [cohortId, setCohortId] = useState<string | null>(null);
   const [week, setWeek] = useState(1);
   const [group, setGroup] = useState<string>("all");
+  const [view, setView] = useState<"week" | "term">("week");
   const [sheet, setSheet] = useState<AttendanceSheet | null>(null);
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<Date | null>(null);
@@ -81,22 +82,29 @@ export function AttendanceSheetView({ courseId, room }: { courseId: string; room
     }
   }
 
-  const groups = [...new Set((sheet?.rows ?? []).map((r) => r.group_number))].sort((a, b) => (a ?? 99) - (b ?? 99));
-  const rows = (sheet?.rows ?? []).filter((r) => group === "all" || String(r.group_number ?? "none") === group);
+  // the group filter appears once the students have been put into groups
+  const groups = [...new Set((sheet?.rows ?? []).map((r) => r.group_number).filter((g): g is number => g !== null))].sort((a, b) => a - b);
+  const rows = (sheet?.rows ?? []).filter((r) => group === "all" || String(r.group_number) === group);
   const count = (s: AttendanceStatus | null) => rows.filter((r) => r.status === s).length;
   const unmarked = rows.filter((r) => !r.status);
 
   return (
     <section className="attendance" aria-label={`เช็คชื่อห้อง ${room}`}>
-      <div className="attendance-weeks" ref={weeksRef} role="group" aria-label="สัปดาห์">
+      <div className="segmented attendance-view" role="group" aria-label="มุมมอง">
+        <button type="button" aria-pressed={view === "week"} className={view === "week" ? "is-on" : ""} onClick={() => setView("week")}>เช็คชื่อรายสัปดาห์</button>
+        <button type="button" aria-pressed={view === "term"} className={view === "term" ? "is-on" : ""} onClick={() => setView("term")}>สรุปทั้งเทอม</button>
+      </div>
+      {view === "week" && <div className="attendance-weeks" ref={weeksRef} role="group" aria-label="สัปดาห์">
         {Array.from({ length: WEEKS }, (_, i) => i + 1).map((w) => (
           <button key={w} type="button" aria-pressed={w === week} className={w === week ? "is-on" : ""} onClick={() => pickWeek(w)}>
             <small>สัปดาห์</small>{w}
           </button>
         ))}
-      </div>
+      </div>}
 
-      <div className="attendance-panel">
+      {view === "term" && sheet && <TermSummary room={room} rows={rows} groups={groups} group={group} setGroup={setGroup} />}
+
+      {view === "week" && <div className="attendance-panel">
         <div className="attendance-head">
           <div>
             <h3>เช็คชื่อ · ห้อง {room} · สัปดาห์ที่ {week}</h3>
@@ -112,11 +120,7 @@ export function AttendanceSheetView({ courseId, room }: { courseId: string; room
 
         {groups.length > 1 && (
           <div className="attendance-groups" role="group" aria-label="กลุ่ม">
-            {["all", ...groups.map((g) => String(g ?? "none"))].map((g) => (
-              <button key={g} type="button" aria-pressed={g === group} className={g === group ? "is-on" : ""} onClick={() => setGroup(g)}>
-                {g === "all" ? "ทุกกลุ่ม" : g === "none" ? "ยังไม่มีกลุ่ม" : `กลุ่ม ${g}`}
-              </button>
-            ))}
+            <GroupButtons groups={groups} group={group} setGroup={setGroup} />
           </div>
         )}
 
@@ -160,7 +164,61 @@ export function AttendanceSheetView({ courseId, room }: { courseId: string; room
             </table>
           </div>
         )}
-      </div>
+      </div>}
     </section>
+  );
+}
+
+function GroupButtons({ groups, group, setGroup }: { groups: number[]; group: string; setGroup: (g: string) => void }) {
+  return (
+    <>
+      {["all", ...groups.map(String)].map((g) => (
+        <button key={g} type="button" aria-pressed={g === group} className={g === group ? "is-on" : ""} onClick={() => setGroup(g)}>
+          {g === "all" ? "ทุกกลุ่ม" : `กลุ่ม ${g}`}
+        </button>
+      ))}
+    </>
+  );
+}
+
+/** How often each student came over the whole term: every week marked so far, from the totals of the sheet. */
+function TermSummary({ room, rows, groups, group, setGroup }: {
+  room: string; rows: AttendanceSheet["rows"]; groups: number[]; group: string; setGroup: (g: string) => void;
+}) {
+  const marked = (r: AttendanceSheet["rows"][number]) => MARKS.reduce((n, m) => n + (r.totals[m.value] ?? 0), 0);
+  const rate = (r: AttendanceSheet["rows"][number]) => {
+    const n = marked(r);
+    return n ? Math.round((((r.totals.present ?? 0) + (r.totals.late ?? 0)) / n) * 100) : null;
+  };
+  return (
+    <div className="attendance-panel">
+      <div className="attendance-head">
+        <div>
+          <h3>สรุปการเข้าเรียนทั้งเทอม · ห้อง {room}</h3>
+          <p className="attendance-live">นับทุกสัปดาห์ที่เช็คชื่อแล้ว · ร้อยละการเข้าเรียนนับ มา + สาย</p>
+        </div>
+      </div>
+      {groups.length > 1 && <div className="attendance-groups" role="group" aria-label="กลุ่ม"><GroupButtons groups={groups} group={group} setGroup={setGroup} /></div>}
+      {rows.length === 0 ? <p className="muted">ห้องนี้ยังไม่มีนักศึกษา</p> : (
+        <div className="course-table-wrap">
+          <table className="result-table attendance-table attendance-term">
+            <thead><tr><th>ลำดับ</th><th>รหัสนักศึกษา</th><th>ชื่อ–สกุล</th><th>กลุ่ม</th>{MARKS.map((m) => <th key={m.value}>{m.label}</th>)}<th>เช็คแล้ว</th><th>ร้อยละการเข้าเรียน</th></tr></thead>
+            <tbody>
+              {rows.map((r) => {
+                const pct = rate(r);
+                return (
+                  <tr key={r.student.id}>
+                    <td>{r.seq}</td><td>{r.student.student_number}</td><td>{r.student.full_name}</td><td>{r.group_number ?? "–"}</td>
+                    {MARKS.map((m) => <td key={m.value} className={`term-${m.value}`}>{r.totals[m.value] ?? 0}</td>)}
+                    <td>{marked(r)} สัปดาห์</td>
+                    <td className={pct !== null && pct < 80 ? "term-low" : ""}>{pct === null ? "–" : `${pct}%`}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
   );
 }

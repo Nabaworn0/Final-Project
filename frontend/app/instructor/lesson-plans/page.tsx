@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards } from "@/components/course-cards";
+import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
 import { api, thaiDate, type PracticeStudent } from "@/lib/api";
 
 export default function Page() {
@@ -17,7 +17,8 @@ function PlansByRoom() {
   const [rows, setRows] = useState<{ courseId: string; list: PracticeStudent[] } | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const courseId = params.get("course");
+  const choice = useCourseChoice();
+  const courseId = choice.courseId;
   const room = params.get("room");
   const roomHref = (r: string | null) => `/instructor/lesson-plans?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
@@ -34,7 +35,8 @@ function PlansByRoom() {
   const withPlan = inRoom.filter((s) => s.plans.length).length;
   const practised = inRoom.filter((s) => s.sessions).length;
 
-  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/lesson-plans?course=${id}`} /></div>;
+  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/lesson-plans?course=${id}`} /></div>;
+  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace dashboard-page">

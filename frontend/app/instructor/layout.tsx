@@ -2,13 +2,13 @@
 
 import { WorkspaceShell, type NavItem } from "@/components/workspace-shell";
 import type { Role } from "@/lib/api";
-import { BookOpen, CalendarDays, ClipboardCheck, ClipboardList, FileText, Scale, TrendingUp, Users } from "lucide-react";
+import { CalendarDays, ClipboardCheck, ClipboardList, FileText, Scale, TrendingUp, UserCheck, Users } from "lucide-react";
 
 const roles: Role[] = ["instructor", "admin"];
 
 const nav: NavItem[] = [
-  { href: "/instructor/courses", label: "รายวิชาและรายชื่อ", icon: BookOpen },
-  { href: "/instructor/students", label: "จัดกลุ่มและอาจารย์", icon: Users },
+  { href: "/instructor/courses", label: "รายชื่อ", icon: UserCheck },
+  { href: "/instructor/students", label: "จัดกลุ่ม", icon: Users },
   { href: "/instructor/lesson-plans", label: "แผนการสอนนักศึกษา", icon: FileText },
   { href: "/instructor/weekly", label: "ซ้อมสอนรายสัปดาห์", icon: CalendarDays },
   { href: "/instructor/exams/midterm", label: "สอบกลางภาค", icon: ClipboardCheck },
@@ -18,8 +18,8 @@ const nav: NavItem[] = [
 ];
 
 const titles = {
-  "/instructor/courses": "รายวิชาและรายชื่อ",
-  "/instructor/students": "จัดกลุ่มและอาจารย์",
+  "/instructor/courses": "รายชื่อ",
+  "/instructor/students": "จัดกลุ่ม",
   "/instructor/lesson-plans": "แผนการสอนนักศึกษา",
   "/instructor/weekly": "ซ้อมสอนรายสัปดาห์",
   "/instructor/exams/midterm": "สอบกลางภาค",

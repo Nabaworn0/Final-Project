@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards } from "@/components/course-cards";
+import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
 import { CriteriaChart } from "@/components/criteria-chart";
 import {
   api, EXAM_COLOR, EXAM_LABEL, score, thaiDate, type CourseProgress, type ExamSummary,
@@ -27,7 +27,8 @@ function Progress() {
   const [group, setGroup] = useState("all");
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const courseId = params.get("course");
+  const choice = useCourseChoice();
+  const courseId = choice.courseId;
   const room = params.get("room");
 
   useEffect(() => {
@@ -47,7 +48,8 @@ function Progress() {
   const evaluated = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].submitted, 0);
   const expected = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].committee, 0);
 
-  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/progress?course=${id}`} /></div>;
+  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/progress?course=${id}`} /></div>;
+  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace dashboard-page">

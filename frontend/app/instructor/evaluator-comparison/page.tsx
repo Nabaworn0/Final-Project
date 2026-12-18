@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards } from "@/components/course-cards";
+import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
 import {
   api, EXAM_LABEL, score, type ComparedStudent, type EvaluatorComparison, type ExamKind,
   type Rubric,
@@ -23,7 +23,8 @@ function Comparison() {
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const courseId = params.get("course");
+  const choice = useCourseChoice();
+  const courseId = choice.courseId;
   const kind: ExamKind = params.get("kind") === "final" ? "final" : "midterm";
   const room = params.get("room");
 
@@ -44,7 +45,8 @@ function Comparison() {
   const rows = onlyFlagged ? flagged : students;
   const maxDiff = Math.max(5, ...(data?.evaluators.map((e) => Math.abs(e.mean_difference ?? 0)) ?? []));
 
-  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/evaluator-comparison?course=${id}&kind=${kind}`} /></div>;
+  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/evaluator-comparison?course=${id}&kind=${kind}`} /></div>;
+  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace dashboard-page">
