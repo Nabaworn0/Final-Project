@@ -224,3 +224,21 @@ def test_add_an_empty_classroom_then_fill_it_from_the_roster_file(client):
     ced = [c for c in cohorts if c["name"] == "CED-9TEST"]
     assert len(ced) == 1 and ced[0]["id"] == made.json()["id"]  # the sheet filled the room made by hand
     assert len(ced[0]["students"]) == len(CED)
+
+
+def test_delete_only_an_empty_classroom(client):
+    course = client.post("/api/v1/courses", headers=as_user(ADMIN), json={
+        "code": "DEL", "name": "x", "academic_year": 2568, "semester": 2}).json()
+    h = as_user(INSTRUCTOR)
+    empty = client.post(f"/api/v1/courses/{course['id']}/cohorts", json={"name": "TCT-9EMPTY"}, headers=h).json()
+    client.post(f"/api/v1/cohorts/{empty['id']}/groups", json={}, headers=h)  # an empty group goes with it
+    client.post(f"/api/v1/courses/{course['id']}/import", files={"file": ("r.xlsx", make_workbook())}, headers=h)
+    full = next(c for c in client.get(f"/api/v1/courses/{course['id']}", headers=h).json()["cohorts"] if c["name"] == "CED-9TEST")
+
+    assert client.delete(f"/api/v1/cohorts/{empty['id']}", headers=as_user(STUDENT)).status_code == 403
+    r = client.delete(f"/api/v1/cohorts/{full['id']}", headers=h)
+    assert r.status_code == 409 and "มีนักศึกษา" in r.json()["detail"]
+    assert client.delete(f"/api/v1/cohorts/{empty['id']}", headers=h).status_code == 204
+    assert client.delete(f"/api/v1/cohorts/{empty['id']}", headers=h).status_code == 404
+    names = [c["name"] for c in client.get(f"/api/v1/courses/{course['id']}", headers=h).json()["cohorts"]]
+    assert "TCT-9EMPTY" not in names and "CED-9TEST" in names

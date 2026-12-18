@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { CohortBar, sameRoom } from "@/components/cohort-bar";
+import { CohortBar, DeleteRoom, sameRoom } from "@/components/cohort-bar";
 import { api, EXAM_LABEL, type CourseDetail, type CourseSummary, type ExamBoard, type ExamGroup, type ExamKind, type ImportReport, type Person } from "@/lib/api";
 
 const ROUND: Record<ExamKind, string> = { midterm: "กลางภาค", final: "ปลายภาค" };
@@ -154,24 +154,27 @@ function CoursesWorkspace() {
                   const groups = board?.course_id === course.id ? board.groups.filter((g) => g.cohort === c.name) : [];
                   const { done, total } = progress(groups);
                   return (
-                    <Link className="cohort-card" key={c.id} href={`/instructor/students?course=${course.id}&room=${encodeURIComponent(c.name)}`}>
-                      <span className={`cohort-icon tone-${n % 3}`} aria-hidden="true">{c.name.slice(0, 3)}</span>
-                      <span className="cohort-card-title"><small>{c.students.length} คน · {c.groups.length} กลุ่ม</small><strong>{c.name}</strong></span>
-                      <span className="cohort-progress">
-                        <span><small>ประเมิน{ROUND[kind]}แล้ว</small><b>{board ? `${done}/${total}` : "…"}</b></span>
-                        <i role="progressbar" aria-label={`ประเมิน${ROUND[kind]}แล้ว ${done} จาก ${total} คน`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-                          <i style={{ width: total ? `${(done / total) * 100}%` : 0 }} />
-                        </i>
-                      </span>
-                      <span className="cohort-card-foot">
-                        <span className="avatar-stack">
-                          {c.groups.map((g) => g.instructor
-                            ? <span key={g.id} className="avatar" title={`กลุ่ม ${g.number}: ${g.instructor.full_name}`}>{initials(g.instructor)}</span>
-                            : <span key={g.id} className="avatar is-missing" title={`กลุ่ม ${g.number}: ยังไม่มีอาจารย์`}>?</span>)}
+                    <div className="room-card" key={c.id}>
+                      <Link className="cohort-card" href={`/instructor/students?course=${course.id}&room=${encodeURIComponent(c.name)}`}>
+                        <span className={`cohort-icon tone-${n % 3}`} aria-hidden="true">{c.name.slice(0, 3)}</span>
+                        <span className="cohort-card-title"><small>{c.students.length} คน · {c.groups.length} กลุ่ม</small><strong>{c.name}</strong></span>
+                        <span className="cohort-progress">
+                          <span><small>ประเมิน{ROUND[kind]}แล้ว</small><b>{board ? `${done}/${total}` : "…"}</b></span>
+                          <i role="progressbar" aria-label={`ประเมิน${ROUND[kind]}แล้ว ${done} จาก ${total} คน`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
+                            <i style={{ width: total ? `${(done / total) * 100}%` : 0 }} />
+                          </i>
                         </span>
-                        <b>ดูรายชื่อ →</b>
-                      </span>
-                    </Link>
+                        <span className="cohort-card-foot">
+                          <span className="avatar-stack">
+                            {c.groups.map((g) => g.instructor
+                              ? <span key={g.id} className="avatar" title={`กลุ่ม ${g.number}: ${g.instructor.full_name}`}>{initials(g.instructor)}</span>
+                              : <span key={g.id} className="avatar is-missing" title={`กลุ่ม ${g.number}: ยังไม่มีอาจารย์`}>?</span>)}
+                          </span>
+                          <b>ดูรายชื่อ →</b>
+                        </span>
+                      </Link>
+                      <DeleteRoom cohort={c} onDeleted={() => { loadCourse(); loadCourses(); router.push(roomHref(null)); }} />
+                    </div>
                   );
                 })}
               </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus, Users } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Users } from "lucide-react";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
 /**
@@ -11,7 +11,7 @@ import { api, type Cohort, type CourseDetail } from "@/lib/api";
  * The chosen room travels in the address as ?room=<name>; "+ เพิ่มห้อง" adds an empty room that a roster file
  * with a sheet of the same name fills later. With `pick`, "ทุกห้อง" shows the rooms as cards to choose from.
  */
-export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, onAdded }: {
+export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, onAdded, onDeleted }: {
   courseId: string | undefined;
   room: string | null;
   hrefFor: (room: string | null) => string;
@@ -19,6 +19,7 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
   /** the action word on each room card when no room is chosen, e.g. "ดูรายชื่อ" */
   pick?: string;
   onAdded?: (cohort: Cohort) => void;
+  onDeleted?: (cohort: Cohort) => void;
 }) {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [adding, setAdding] = useState(false);
@@ -83,9 +84,12 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
       {errorLine}
       <div className="classroom-picker-grid">
         {course.cohorts.map((c) => (
-          <Link className="classroom-choice-link" href={hrefFor(c.name)} key={c.id}>
-            <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>{pick} →</b>
-          </Link>
+          <div className="room-card" key={c.id}>
+            <Link className="classroom-choice-link" href={hrefFor(c.name)}>
+              <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>{pick} →</b>
+            </Link>
+            <DeleteRoom cohort={c} onDeleted={() => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.filter((y) => y.id !== c.id) } : x)); onDeleted?.(c); }} />
+          </div>
         ))}
       </div>
       {course.cohorts.length === 0 && <p className="course-hint">ยังไม่มีห้อง — กด “เพิ่มห้อง” หรือนำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ”</p>}
@@ -116,3 +120,54 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
 
 /** Room names are unique within a course regardless of letter case. */
 export const sameRoom = (a: string, b: string | null) => !!b && a.toLowerCase() === b.toLowerCase();
+
+/**
+ * The bin on a room card. Only a room without students can go (the API refuses the rest, since their
+ * evaluations and feedback hang on the room), and only after a second click to confirm.
+ */
+export function DeleteRoom({ cohort, onDeleted }: { cohort: Pick<Cohort, "id" | "name" | "students">; onDeleted: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const count = cohort.students.length;
+
+  async function remove() {
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/cohorts/${cohort.id}`, { method: "DELETE" });
+      onDeleted();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "ลบห้องไม่สำเร็จ");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className="room-delete" aria-label={`ลบห้อง ${cohort.name}`} title={`ลบห้อง ${cohort.name}`}
+        onClick={() => { setAsking(true); setError(""); }}>
+        <Trash2 size={18} aria-hidden />
+      </button>
+      {asking && (
+        <div className="room-delete-confirm" role="alertdialog" aria-label={`ลบห้อง ${cohort.name}`}>
+          {count > 0 ? (
+            <>
+              <p>ห้อง <strong>{cohort.name}</strong> มีนักศึกษา {count} คน จึงลบไม่ได้ เพราะผลประเมินและ Feedback ผูกกับห้องนี้</p>
+              <div><button type="button" className="secondary" onClick={() => setAsking(false)} autoFocus>ปิด</button></div>
+            </>
+          ) : (
+            <>
+              <p>ลบห้อง <strong>{cohort.name}</strong>? กลุ่มที่ว่างในห้องนี้จะถูกลบด้วย</p>
+              {error && <p className="room-delete-error" role="alert">{error}</p>}
+              <div>
+                <button type="button" className="danger" onClick={remove} disabled={busy}>{busy ? "กำลังลบ…" : "ลบห้อง"}</button>
+                <button type="button" className="secondary" onClick={() => setAsking(false)} disabled={busy} autoFocus>ยกเลิก</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </>
+  );
+}

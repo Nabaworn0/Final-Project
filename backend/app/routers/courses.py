@@ -204,6 +204,20 @@ def add_cohort(course_id: uuid.UUID, body: CohortIn, _: Staff, session: DB):
     return CohortOut(id=cohort.id, name=cohort.name, groups=[], students=[])
 
 
+@router.delete("/cohorts/{cohort_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_cohort(cohort_id: uuid.UUID, _: Staff, session: DB):
+    """Remove a room that has no students (e.g. one added by mistake). A room with students keeps their
+    evaluations and feedback, so it cannot be removed here."""
+    cohort = session.get(Cohort, cohort_id)
+    if cohort is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบห้อง")
+    if session.scalar(select(func.count(Enrollment.id)).where(Enrollment.cohort_id == cohort.id)):
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"ห้อง {cohort.name} มีนักศึกษาอยู่ ลบได้เฉพาะห้องที่ยังไม่มีนักศึกษา")
+    session.delete(cohort)
+    session.commit()
+
+
 @router.patch("/groups/{group_id}", response_model=GroupOut)
 def update_group(group_id: uuid.UUID, body: GroupPatch, _: Staff, session: DB):
     group = session.get(StudentGroup, group_id)
