@@ -18,6 +18,7 @@ export type CourseSummary = {
   academic_year: number;
   semester: number;
   student_count: number;
+  cohort_count: number;
 };
 
 export type Group = { id: string; number: number; room: string | null; schedule: string | null; instructor: User | null; student_count: number };

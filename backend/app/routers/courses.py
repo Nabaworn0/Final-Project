@@ -33,9 +33,14 @@ def _student_counts(session: Session) -> dict[uuid.UUID, int]:
     return dict(rows.all())
 
 
-def _summary(course: Course, counts: dict) -> CourseSummary:
+def _room_counts(session: Session) -> dict[uuid.UUID, int]:
+    return dict(session.execute(select(Cohort.course_id, func.count(Cohort.id)).group_by(Cohort.course_id)).all())
+
+
+def _summary(course: Course, counts: dict, rooms: dict | None = None) -> CourseSummary:
     out = CourseSummary.model_validate(course)
     out.student_count = counts.get(course.id, 0)
+    out.cohort_count = (rooms or {}).get(course.id, 0)
     return out
 
 
@@ -57,8 +62,8 @@ def list_courses(user: Annotated[User, Depends(current_user)], session: DB):
         query = query.where(
             Course.id.in_(select(Cohort.course_id).join(Enrollment).where(Enrollment.student_id == user.id))
         )
-    counts = _student_counts(session)
-    return [_summary(c, counts) for c in session.scalars(query)]
+    counts, rooms = _student_counts(session), _room_counts(session)
+    return [_summary(c, counts, rooms) for c in session.scalars(query)]
 
 
 def _load_course(session: Session, course_id: uuid.UUID) -> Course:
@@ -102,8 +107,8 @@ def get_course(course_id: uuid.UUID, _: Staff, session: DB):
             ],
         ))
     return CourseDetail(
-        **CourseSummary.model_validate(course).model_dump(exclude={"student_count"}),
-        student_count=total, cohorts=cohorts,
+        **CourseSummary.model_validate(course).model_dump(exclude={"student_count", "cohort_count"}),
+        student_count=total, cohort_count=len(cohorts), cohorts=cohorts,
     )
 
 

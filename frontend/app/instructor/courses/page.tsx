@@ -3,63 +3,47 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { CohortBar, DeleteRoom, sameRoom } from "@/components/cohort-bar";
-import { api, EXAM_LABEL, type CourseDetail, type CourseSummary, type ExamBoard, type ExamGroup, type ExamKind, type ImportReport, type Person } from "@/lib/api";
-
-const ROUND: Record<ExamKind, string> = { midterm: "กลางภาค", final: "ปลายภาค" };
-
-/** A student counts as evaluated once every committee member has sent a result. */
-function progress(groups: ExamGroup[]) {
-  const students = groups.flatMap((g) => g.students.map((s) => ({ s, need: g.committee.length })));
-  return { done: students.filter(({ s, need }) => need > 0 && s.submitted_count >= need).length, total: students.length };
-}
-
-/** Two letters of a Thai or English name, past titles such as "อาจารย์" or "ผศ.ดร.". */
-function initials(p: Person) {
-  const name = p.full_name.replace(/^(?:(?:อาจารย์|อ\.|ผศ\.|รศ\.|ศ\.|ดร\.)\s*)+/, "").trim() || p.full_name;
-  const letters = [...new Intl.Segmenter("th", { granularity: "grapheme" }).segment(name)].map((g) => g.segment).filter((g) => g.trim());
-  return letters.slice(0, 2).join("");
-}
-
-function groupStatus(g: ExamGroup, kind: ExamKind) {
-  const { done, total } = progress([g]);
-  if (total === 0) return { tone: "is-empty", text: "ยังไม่มีนักศึกษาในกลุ่ม" };
-  if (!g.instructor) return { tone: "is-alert", text: "ยังไม่มีอาจารย์ประจำกลุ่ม" };
-  if (g.committee.length === 0) return { tone: "is-alert", text: `ยังไม่ตั้งกรรมการ${EXAM_LABEL[kind]}` };
-  if (total > 0 && done === total) return { tone: "is-done", text: "ประเมินครบแล้ว" };
-  return { tone: "is-pending", text: `ประเมินแล้ว ${done}/${total} คน` };
-}
+import { ArrowLeft, FileSpreadsheet, Plus } from "lucide-react";
+import { CohortBar } from "@/components/cohort-bar";
+import { Modal } from "@/components/modal";
+import { api, type CourseSummary, type ImportReport } from "@/lib/api";
 
 export default function Page() {
   return <Suspense><CoursesWorkspace /></Suspense>;
 }
 
+/** First the courses, newest term first; open one to see its rooms. */
 function CoursesWorkspace() {
-  const router = useRouter();
   const params = useSearchParams();
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
-  const [course, setCourse] = useState<CourseDetail | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [kind, setKind] = useState<ExamKind>("midterm");
-  const [board, setBoard] = useState<ExamBoard | null>(null);
   const [error, setError] = useState("");
-  const selectedId = params.get("course") ?? courses?.[0]?.id;
-  const room = params.get("room");
-  const roomHref = (r: string | null) => `/instructor/courses?course=${selectedId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
+  const courseId = params.get("course");
 
   const loadCourses = useCallback(() => api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)), []);
-  const loadCourse = useCallback(() => {
-    if (selectedId) api<CourseDetail>(`/courses/${selectedId}`).then(setCourse).catch((e) => setError(e.message));
-  }, [selectedId]);
   useEffect(() => { loadCourses(); }, [loadCourses]);
-  useEffect(() => { loadCourse(); }, [loadCourse]);
-  useEffect(() => {
-    if (selectedId) api<ExamBoard>(`/courses/${selectedId}/exams/${kind}`).then(setBoard).catch((e) => setError(e.message));
-  }, [selectedId, kind, course]);
+
+  const course = courses?.find((c) => c.id === courseId);
+  return (
+    <div className="course-workspace">
+      {error && <p className="form-message is-error" role="alert">{error}</p>}
+      {courses === null && !error && <p className="muted">กำลังโหลด…</p>}
+      {courses && !courseId && <CourseList courses={courses} onCreated={loadCourses} />}
+      {courses && courseId && !course && <p className="form-message is-error" role="alert">ไม่พบรายวิชานี้ · <Link href="/instructor/courses">กลับไปเลือกรายวิชา</Link></p>}
+      {course && <CourseRooms course={course} onChanged={loadCourses} />}
+    </div>
+  );
+}
+
+function CourseList({ courses, onCreated }: { courses: CourseSummary[]; onCreated: () => void }) {
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
 
   async function onCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
+    setBusy(true);
     setError("");
     try {
       const created = await api<CourseSummary>("/courses", {
@@ -67,149 +51,68 @@ function CoursesWorkspace() {
         json: { code: f.get("code"), name: f.get("name"), academic_year: Number(f.get("academic_year")), semester: Number(f.get("semester")) },
       });
       setCreating(false);
-      await loadCourses();
+      onCreated();
       router.push(`/instructor/courses?course=${created.id}`);
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   }
 
-  const students = course?.cohorts.flatMap((c) => c.students) ?? [];
-  const groupCount = course?.cohorts.reduce((n, c) => n + c.groups.length, 0) ?? 0;
-  const ungrouped = students.filter((s) => s.group_number === null).length;
+  return (
+    <>
+      <div className="course-card-grid">
+        {courses.map((c, n) => (
+          <Link key={c.id} className={`course-card tone-${n % 4}`} href={`/instructor/courses?course=${c.id}`}>
+            <small>ภาคเรียน {c.semester}/{c.academic_year}</small>
+            <strong>{c.code}</strong>
+            <span className="course-card-name">{c.name}</span>
+            <span className="course-card-foot"><span>{c.cohort_count} ห้อง · {c.student_count} คน</span><b>ดูห้องเรียน →</b></span>
+          </Link>
+        ))}
+        <button type="button" className="course-card is-new" onClick={() => { setCreating(true); setError(""); }}>
+          <Plus size={28} aria-hidden /><span>สร้างรายวิชา</span>
+        </button>
+      </div>
+      <Modal open={creating} onClose={() => setCreating(false)} title="สร้างรายวิชา">
+        <form className="modal-form" onSubmit={onCreate}>
+          <label>รหัสวิชา<input name="code" required autoFocus /></label>
+          <label>ชื่อวิชา<input name="name" required defaultValue="ฝึกปฏิบัติการสอน 1" /></label>
+          <div className="modal-form-row">
+            <label>ปีการศึกษา (พ.ศ.)<input name="academic_year" type="number" required defaultValue={new Date().getFullYear() + 543} /></label>
+            <label>ภาคเรียน<input name="semester" type="number" min={1} max={3} required defaultValue={1} /></label>
+          </div>
+          {error && <p className="form-message is-error" role="alert">{error}</p>}
+          <div className="modal-actions">
+            <button type="button" className="secondary" onClick={() => setCreating(false)}>ยกเลิก</button>
+            <button type="submit" disabled={busy}>{busy ? "กำลังสร้าง…" : "สร้างรายวิชา"}</button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
 
-  const roomGroups = board?.groups.filter((g) => !room || sameRoom(g.cohort, room)) ?? [];
+function CourseRooms({ course, onChanged }: { course: CourseSummary; onChanged: () => void }) {
+  const [importing, setImporting] = useState(false);
+  const [reload, setReload] = useState(0);
+  const here = `/instructor/courses?course=${course.id}`;
 
   return (
-    <div className="course-workspace">
-      <section className="course-sheet-heading">
-        <div>
-          <h2>{course ? `${course.code} ${course.name}` : "รายวิชาและห้องเรียน"}</h2>
-          <p>{course ? `ภาคเรียนที่ ${course.semester}/${course.academic_year} · นำเข้ารายชื่อจาก Excel แล้วเลือกห้องเรียนเพื่อจัดกลุ่ม` : "เลือกรายวิชาเพื่อดูและจัดการรายชื่อนักศึกษา"}</p>
-        </div>
-        {(
-          <div className="course-sheet-actions">
-            <button type="button" className="secondary" onClick={() => setCreating(!creating)}>+ สร้างรายวิชา</button>
-          </div>
-        )}
-      </section>
-
-      {error && <p className="form-message is-error" role="alert">{error}</p>}
-
-      {creating && (
-        <section className="course-sheet-editor">
-          <div className="course-editor-heading">
-            <div><h3>สร้างรายวิชา</h3></div>
-            <button type="button" className="course-editor-close" aria-label="ปิด" onClick={() => setCreating(false)}>×</button>
-          </div>
-          <form onSubmit={onCreate}>
-            <fieldset className="course-fields">
-              <label>รหัสวิชา<input name="code" required /></label>
-              <label>ชื่อวิชา<input name="name" required defaultValue="ฝึกปฏิบัติการสอน 1" /></label>
-              <label>ปีการศึกษา (พ.ศ.)<input name="academic_year" type="number" required defaultValue={2568} /></label>
-              <label>ภาคเรียน<input name="semester" type="number" min={1} max={3} required defaultValue={2} /></label>
-              <div className="course-actions"><button type="submit">บันทึกรายวิชา</button><button type="button" className="secondary" onClick={() => setCreating(false)}>ยกเลิก</button></div>
-            </fieldset>
-          </form>
-        </section>
-      )}
-
-      {courses && courses.length > 1 && (
-        <nav className="course-tabs term-pills" aria-label="รายวิชา">
-          {courses.map((c) => (
-            <Link key={c.id} href={`/instructor/courses?course=${c.id}`} aria-current={c.id === selectedId ? "page" : undefined}>
-              {c.code} · {c.semester}/{c.academic_year}
-            </Link>
-          ))}
-        </nav>
-      )}
-
-      {courses?.length === 0 && (
-        <section className="course-panel course-empty">
-          ยังไม่มีรายวิชา — กด “+ สร้างรายวิชา” เพื่อเริ่มต้น
-        </section>
-      )}
-
-      {course && (
-        <>
-          <section className="responsible-summary">
-            <span>นักศึกษา<strong>{students.length}</strong></span>
-            <span>ห้องเรียน<strong>{course.cohorts.length}</strong></span>
-            <span>กลุ่ม<strong>{groupCount}</strong></span>
-            <span className={ungrouped ? "needs-attention" : ""}>ยังไม่จัดกลุ่ม<strong>{ungrouped}</strong></span>
-          </section>
-
-          <RosterImport courseId={course.id} onImported={() => { loadCourse(); loadCourses(); }} />
-
-          <CohortBar courseId={course.id} room={room} hrefFor={roomHref} onAdded={loadCourse} />
-
-          {course.cohorts.length > 0 && (
-            <section className="cohort-cards" aria-labelledby="classroom-title">
-              <div className="card-section-heading">
-                <h3 id="classroom-title">ห้องเรียน</h3>
-                <p>กดห้องเพื่อดูรายชื่อนักศึกษา จัดกลุ่ม และกำหนดอาจารย์ผู้รับผิดชอบ</p>
-              </div>
-              <div className="cohort-card-grid">
-                {course.cohorts.map((c, n) => ({ c, n })).filter(({ c }) => !room || sameRoom(c.name, room)).map(({ c, n }) => {
-                  const groups = board?.course_id === course.id ? board.groups.filter((g) => g.cohort === c.name) : [];
-                  const { done, total } = progress(groups);
-                  return (
-                    <div className="room-card" key={c.id}>
-                      <Link className="cohort-card" href={`/instructor/students?course=${course.id}&room=${encodeURIComponent(c.name)}`}>
-                        <span className={`cohort-icon tone-${n % 3}`} aria-hidden="true">{c.name.slice(0, 3)}</span>
-                        <span className="cohort-card-title"><small>{c.students.length} คน · {c.groups.length} กลุ่ม</small><strong>{c.name}</strong></span>
-                        <span className="cohort-progress">
-                          <span><small>ประเมิน{ROUND[kind]}แล้ว</small><b>{board ? `${done}/${total}` : "…"}</b></span>
-                          <i role="progressbar" aria-label={`ประเมิน${ROUND[kind]}แล้ว ${done} จาก ${total} คน`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={done}>
-                            <i style={{ width: total ? `${(done / total) * 100}%` : 0 }} />
-                          </i>
-                        </span>
-                        <span className="cohort-card-foot">
-                          <span className="avatar-stack">
-                            {c.groups.map((g) => g.instructor
-                              ? <span key={g.id} className="avatar" title={`กลุ่ม ${g.number}: ${g.instructor.full_name}`}>{initials(g.instructor)}</span>
-                              : <span key={g.id} className="avatar is-missing" title={`กลุ่ม ${g.number}: ยังไม่มีอาจารย์`}>?</span>)}
-                          </span>
-                          <b>ดูรายชื่อ →</b>
-                        </span>
-                      </Link>
-                      <DeleteRoom cohort={c} onDeleted={() => { loadCourse(); loadCourses(); router.push(roomHref(null)); }} />
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-
-          {board?.course_id === course.id && roomGroups.length > 0 && (
-            <section className="group-cards" aria-labelledby="groups-title">
-              <div className="card-section-heading is-row">
-                <h3 id="groups-title">ทุกกลุ่ม</h3>
-                <div className="round-toggle" role="group" aria-label="รอบสอบ">
-                  {(["midterm", "final"] as const).map((k) => (
-                    <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}>{ROUND[k]}</button>
-                  ))}
-                </div>
-              </div>
-              <div className="group-card-grid">
-                {roomGroups.map((g) => {
-                  const st = groupStatus(g, kind);
-                  return (
-                    <Link key={g.group_id} className={`group-card ${st.tone}`} href={`/instructor/exams/${kind}?course=${course.id}&room=${encodeURIComponent(g.cohort)}`}>
-                      <small>{g.cohort} · {g.students.length} คน</small>
-                      <strong>กลุ่ม {g.number}</strong>
-                      <span>ห้อง {g.room ?? "ยังไม่ระบุ"}{g.schedule ? ` · ${g.schedule}` : ""}</span>
-                      <span>ประจำกลุ่ม: {g.instructor?.full_name ?? "ยังไม่มี"}</span>
-                      <span className="group-status"><i aria-hidden="true" />{st.text}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </section>
-          )}
-        </>
-      )}
-    </div>
+    <>
+      <div className="course-crumb">
+        <Link className="cohort-back" href="/instructor/courses"><ArrowLeft size={16} aria-hidden /> ทุกรายวิชา</Link>
+        <span><strong>{course.code}</strong> {course.name} · ภาคเรียน {course.semester}/{course.academic_year}</span>
+      </div>
+      <CohortBar courseId={course.id} room={null} reload={reload} pick="ดูรายชื่อ"
+        hrefFor={(r) => (r ? `/instructor/students?course=${course.id}&room=${encodeURIComponent(r)}` : here)}
+        onAdded={onChanged} onDeleted={onChanged}
+        actions={<button type="button" className="cohort-add is-import" onClick={() => setImporting(true)}><FileSpreadsheet size={16} aria-hidden /> นำเข้า Excel</button>} />
+      <Modal open={importing} onClose={() => setImporting(false)} title="นำเข้ารายชื่อจาก Excel" wide>
+        <RosterImport courseId={course.id} onImported={() => { setReload((n) => n + 1); onChanged(); }} />
+      </Modal>
+    </>
   );
 }
 
@@ -241,10 +144,9 @@ function RosterImport({ courseId, onImported }: { courseId: string; onImported: 
   }
 
   return (
-    <section className="course-panel course-import-preview">
+    <section className="course-import-preview">
       <div className="course-editor-heading">
         <div>
-          <h3>นำเข้ารายชื่อจาก Excel</h3>
           <p className="course-hint">
             ไฟล์ .xlsx ของภาควิชา: แผ่นงานรายชื่อ (เช่น CED-2DERA) และแผ่นงาน “แบ่งกลุ่ม …” · นักศึกษาใหม่ได้บัญชี s&lt;รหัส&gt;@email.kmutnb.ac.th
             รหัสผ่านเริ่มต้นคือรหัสนักศึกษา · นำเข้าซ้ำได้ ระบบไม่สร้างบัญชีซ้ำ

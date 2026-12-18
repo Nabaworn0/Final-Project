@@ -145,6 +145,7 @@ class CourseSummary(BaseModel):
     academic_year: int
     semester: int
     student_count: int = 0
+    cohort_count: int = 0
 
 
 class GroupOut(BaseModel):

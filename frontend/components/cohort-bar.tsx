@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AlertTriangle, ArrowLeft, Plus, Trash2, Users } from "lucide-react";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
@@ -11,7 +11,7 @@ import { api, type Cohort, type CourseDetail } from "@/lib/api";
  * The chosen room travels in the address as ?room=<name>; "+ เพิ่มห้อง" adds an empty room that a roster file
  * with a sheet of the same name fills later. With `pick`, "ทุกห้อง" shows the rooms as cards to choose from.
  */
-export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, onAdded, onDeleted }: {
+export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, actions, reload, onAdded, onDeleted }: {
   courseId: string | undefined;
   room: string | null;
   hrefFor: (room: string | null) => string;
@@ -20,6 +20,10 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
   pick?: string;
   onAdded?: (cohort: Cohort) => void;
   onDeleted?: (cohort: Cohort) => void;
+  /** more buttons beside "+ เพิ่มห้อง" in the room frame, e.g. the roster import */
+  actions?: ReactNode;
+  /** change it to load the rooms again (after an import) */
+  reload?: number;
 }) {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [adding, setAdding] = useState(false);
@@ -29,7 +33,7 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
 
   useEffect(() => {
     if (courseId) api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
-  }, [courseId]);
+  }, [courseId, reload]);
 
   if (!courseId) return null;
   const chosen = course?.cohorts.find((c) => sameRoom(c.name, room));
@@ -78,7 +82,7 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
           <h3 id="cohort-picker-title">ห้องเรียน · {course.code}</h3>
           <p>เลือกห้องเพื่อ{pick}</p>
         </div>
-        {addButton}
+        <div className="classroom-picker-actions">{actions}{addButton}</div>
       </div>
       {addForm}
       {errorLine}
