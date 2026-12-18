@@ -78,7 +78,7 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
   // no room chosen on a menu that picks one: the room cards, with "+ เพิ่มห้อง" in their heading
   if (inPicker) return (
     <>
-    <Link className="cohort-back course-back" href={withoutCourse(hrefFor(null))}><ArrowLeft size={20} aria-hidden /> ทุกรายวิชา</Link>
+    <Link className="cohort-back course-back" href={withoutCourse(hrefFor(null))}><ArrowLeft size={20} aria-hidden /> ย้อนกลับ</Link>
     <section className="classroom-picker" aria-labelledby="cohort-picker-title">
       <div className="classroom-picker-heading is-row">
         <div>
