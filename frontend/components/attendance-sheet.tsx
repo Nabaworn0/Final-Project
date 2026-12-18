@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCheck } from "lucide-react";
 import { sameRoom } from "@/components/cohort-bar";
 import { api, type AttendanceSheet, type AttendanceStatus, type CourseDetail } from "@/lib/api";
@@ -18,11 +18,19 @@ const MARKS: { value: AttendanceStatus; label: string }[] = [
  * Taking attendance for one room, week by week. Each group's instructor can mark their own group at the
  * same time: the sheet reloads every few seconds, so marks made on another screen show up here too.
  */
-export function AttendanceSheetView({ courseId, room }: { courseId: string; room: string }) {
+export function AttendanceSheetView({ courseId, room, tools }: {
+  courseId: string;
+  room: string;
+  /** buttons at the top right, e.g. the roster import; `reload` loads the sheet again */
+  tools?: (cohortId: string, reload: () => void) => ReactNode;
+}) {
   const [cohortId, setCohortId] = useState<string | null>(null);
   const [week, setWeek] = useState(1);
   const [group, setGroup] = useState<string>("all");
   const [view, setView] = useState<"week" | "term">("week");
+  // bumped by the page (after a roster import) to load the sheet again
+  const [tick, setTick] = useState(0);
+  const reload = useCallback(() => setTick((n) => n + 1), []);
   const [sheet, setSheet] = useState<AttendanceSheet | null>(null);
   const [error, setError] = useState("");
   const [updated, setUpdated] = useState<Date | null>(null);
@@ -54,7 +62,7 @@ export function AttendanceSheetView({ courseId, room }: { courseId: string; room
     load();
     const timer = setInterval(() => { if (document.visibilityState === "visible") load(); }, POLL_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [load, tick]);
 
   // keep the chosen week in sight in the scrolling strip
   useEffect(() => {
@@ -90,9 +98,12 @@ export function AttendanceSheetView({ courseId, room }: { courseId: string; room
 
   return (
     <section className="attendance" aria-label={`เช็คชื่อห้อง ${room}`}>
+      <div className="attendance-top">
       <div className="segmented attendance-view" role="group" aria-label="มุมมอง">
         <button type="button" aria-pressed={view === "week"} className={view === "week" ? "is-on" : ""} onClick={() => setView("week")}>เช็คชื่อรายสัปดาห์</button>
         <button type="button" aria-pressed={view === "term"} className={view === "term" ? "is-on" : ""} onClick={() => setView("term")}>สรุปทั้งเทอม</button>
+      </div>
+      {cohortId && tools?.(cohortId, reload)}
       </div>
       {view === "week" && <div className="attendance-weeks" ref={weeksRef} role="group" aria-label="สัปดาห์">
         {Array.from({ length: WEEKS }, (_, i) => i + 1).map((w) => (

@@ -35,7 +35,8 @@ function CoursesWorkspace() {
       {courses && picking && <CourseList courses={courses} onCreated={loadCourses} />}
       {courses && courseId && !course && <p className="form-message is-error" role="alert">ไม่พบรายวิชานี้ · <Link href="/instructor/courses">กลับไปเลือกรายวิชา</Link></p>}
       {course && !room && <CourseRooms course={course} onChanged={loadCourses} />}
-      {course && room && <AttendanceSheetView courseId={course.id} room={room} />}
+      {course && room && <AttendanceSheetView courseId={course.id} room={room}
+        tools={(cohortId, reload) => <RoomImport courseId={course.id} cohortId={cohortId} room={room} onImported={() => { reload(); loadCourses(); }} />} />}
     </div>
   );
 }
@@ -88,24 +89,31 @@ function CourseList({ courses, onCreated }: { courses: CourseSummary[]; onCreate
 }
 
 function CourseRooms({ course, onChanged }: { course: CourseSummary; onChanged: () => void }) {
-  const [importing, setImporting] = useState(false);
-  const [reload, setReload] = useState(0);
   const here = `/instructor/courses?course=${course.id}`;
 
   return (
     <>
-      <CohortBar courseId={course.id} room={null} reload={reload} pick="เช็คชื่อ"
+      <CohortBar courseId={course.id} room={null} pick="เช็คชื่อ"
         hrefFor={(r) => (r ? `${here}&room=${encodeURIComponent(r)}` : here)}
-        onAdded={onChanged} onDeleted={onChanged}
-        actions={<button type="button" className="cohort-add is-import" onClick={() => setImporting(true)}><FileSpreadsheet size={16} aria-hidden /> นำเข้า Excel</button>} />
-      <Modal open={importing} onClose={() => setImporting(false)} title="นำเข้ารายชื่อจาก Excel" wide>
-        <RosterImport courseId={course.id} onImported={() => { setReload((n) => n + 1); onChanged(); }} />
+        onAdded={onChanged} onDeleted={onChanged} />
+    </>
+  );
+}
+
+/** "นำเข้า Excel" inside a room: fills only this room from the roster file. */
+function RoomImport({ courseId, cohortId, room, onImported }: { courseId: string; cohortId: string; room: string; onImported: () => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className="cohort-add is-import" onClick={() => setOpen(true)}><FileSpreadsheet size={16} aria-hidden /> นำเข้า Excel</button>
+      <Modal open={open} onClose={() => setOpen(false)} title={`นำเข้ารายชื่อห้อง ${room}`} wide>
+        <RosterImport courseId={courseId} cohortId={cohortId} room={room} onImported={onImported} />
       </Modal>
     </>
   );
 }
 
-function RosterImport({ courseId, onImported }: { courseId: string; onImported: () => void }) {
+function RosterImport({ courseId, cohortId, room, onImported }: { courseId: string; cohortId: string; room: string; onImported: () => void }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<ImportReport | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
@@ -117,7 +125,7 @@ function RosterImport({ courseId, onImported }: { courseId: string; onImported: 
     const body = new FormData();
     body.append("file", chosen);
     try {
-      const report = await api<ImportReport>(`/courses/${courseId}/import?dry_run=${dryRun}`, { method: "POST", body });
+      const report = await api<ImportReport>(`/courses/${courseId}/import?dry_run=${dryRun}&cohort=${cohortId}`, { method: "POST", body });
       if (dryRun) setPreview(report);
       else {
         setPreview(null);
@@ -137,7 +145,8 @@ function RosterImport({ courseId, onImported }: { courseId: string; onImported: 
       <div className="course-editor-heading">
         <div>
           <p className="course-hint">
-            ไฟล์ .xlsx ของภาควิชา: แผ่นงานรายชื่อ (เช่น CED-2DERA) และแผ่นงาน “แบ่งกลุ่ม …” · นักศึกษาใหม่ได้บัญชี s&lt;รหัส&gt;@email.kmutnb.ac.th
+            ไฟล์ .xlsx ของภาควิชา: ระบบใช้แผ่นงานชื่อ “{room}” (และ “แบ่งกลุ่ม {room}” ถ้ามี) หรือแผ่นงานเดียวในไฟล์ · ห้องอื่นในไฟล์จะไม่ถูกแตะ
+            · นักศึกษาใหม่ได้บัญชี s&lt;รหัส&gt;@email.kmutnb.ac.th
             รหัสผ่านเริ่มต้นคือรหัสนักศึกษา · นำเข้าซ้ำได้ ระบบไม่สร้างบัญชีซ้ำ
           </p>
         </div>

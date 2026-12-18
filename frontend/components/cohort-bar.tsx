@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, Plus, Users } from "lucide-react";
+import { Plus, Users } from "lucide-react";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
@@ -77,16 +77,9 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
 
   // no room chosen on a menu that picks one: the room cards, with "+ เพิ่มห้อง" in their heading
   if (inPicker) return (
-    <section className="classroom-picker" aria-labelledby="cohort-picker-title">
-      <div className="classroom-picker-heading is-row">
-        <div>
-          <h3 id="cohort-picker-title">ห้องเรียน · {course.code} · {course.semester}/{course.academic_year}</h3>
-          <p>เลือกห้องเพื่อ{pick}</p>
-        </div>
-        <div className="classroom-picker-actions">
-          <Link className="cohort-add is-switch" href={coursesHref(hrefFor(null))}><ArrowLeftRight size={16} aria-hidden /> เปลี่ยนรายวิชา</Link>
-          {actions}{addButton}
-        </div>
+    <section className="classroom-picker" aria-label="ห้องเรียน">
+      <div className="classroom-picker-heading is-row is-tools">
+        <div className="classroom-picker-actions">{actions}{addButton}</div>
       </div>
       {addForm}
       {errorLine}
@@ -127,16 +120,6 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
 }
 
 /** Room names are unique within a course regardless of letter case. */
-/** The same menu address showing the course cards, to switch to another course or term. */
-function coursesHref(href: string) {
-  const [path, query = ""] = href.split("?");
-  const q = new URLSearchParams(query);
-  q.delete("course");
-  q.delete("room");
-  q.set("courses", "");
-  return `${path}?${q.toString().replace(/courses=(&|$)/, "courses$1")}`;
-}
-
 export const sameRoom = (a: string, b: string | null) => !!b && a.toLowerCase() === b.toLowerCase();
 
 /** The pencil and the bin on a room card. Renaming changes which sheet of a roster file fills the room. */

@@ -1,4 +1,5 @@
 import uuid
+from dataclasses import replace
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, status
@@ -144,7 +145,10 @@ def get_course(course_id: uuid.UUID, _: Staff, session: DB):
 
 
 @router.post("/courses/{course_id}/import", response_model=ImportReport)
-async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, session: DB, dry_run: bool = False):
+async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, session: DB, dry_run: bool = False,
+                        cohort: uuid.UUID | None = None):
+    """Fill rooms from the department's roster file. With `cohort`, fill only that room: from the sheet
+    named like it, or from the file's only roster sheet."""
     course = session.get(Course, course_id)
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบรายวิชา")
@@ -155,6 +159,18 @@ async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, sessio
         parsed = parse_roster(data)
     except RosterError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(exc)) from None
+    if cohort is not None:
+        room = session.get(Cohort, cohort)
+        if room is None or room.course_id != course.id:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบห้องในรายวิชานี้")
+        same = [c for c in parsed if c.name.lower() == room.name.lower()]
+        if not same and len(parsed) == 1:
+            same = [replace(parsed[0], name=room.name)]
+        if not same:
+            sheets = ", ".join(c.name for c in parsed)
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
+                                f"ไม่พบแผ่นงานชื่อ “{room.name}” ในไฟล์ (มี: {sheets})")
+        parsed = same
 
     numbers = {s.student_number for c in parsed for s in c.students}
     existing = {u.student_number: u for u in session.scalars(select(User).where(User.student_number.in_(numbers)))}

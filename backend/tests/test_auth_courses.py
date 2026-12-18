@@ -282,3 +282,18 @@ def test_instructors_add_edit_and_disable_colleagues(client):
     student = client.get("/api/v1/auth/me", headers=as_user(STUDENT)).json()
     assert client.patch(f"/api/v1/users/{student['id']}", json={"full_name": "x"}, headers=h).status_code == 403
     assert client.post("/api/v1/users/instructors", json=inst, headers=as_user(STUDENT)).status_code == 403
+
+
+def test_import_into_one_room_only(client):
+    h = as_user(INSTRUCTOR)
+    course = client.post("/api/v1/courses", headers=h, json={"code": "ONE", "name": "x", "academic_year": 2568, "semester": 2}).json()
+    url = f"/api/v1/courses/{course['id']}"
+    tct = client.post(url + "/cohorts", json={"name": "tct-9test"}, headers=h).json()
+    other = client.post(url + "/cohorts", json={"name": "ห้องอื่น"}, headers=h).json()
+    done = client.post(url + "/import", params={"cohort": tct["id"]}, files={"file": ("r.xlsx", make_workbook())}, headers=h)
+    assert done.status_code == 200 and [c["name"] for c in done.json()["cohorts"]] == ["TCT-9TEST"]
+    rooms = {c["name"]: c for c in client.get(url, headers=h).json()["cohorts"]}
+    assert set(rooms) == {"tct-9test", "ห้องอื่น"}  # CED-9TEST in the same file was left alone
+    assert len(rooms["tct-9test"]["students"]) == 1
+    missing = client.post(url + "/import", params={"cohort": other["id"]}, files={"file": ("r.xlsx", make_workbook())}, headers=h)
+    assert missing.status_code == 422 and "ห้องอื่น" in missing.json()["detail"]

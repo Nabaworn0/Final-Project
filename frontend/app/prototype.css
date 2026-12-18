@@ -809,3 +809,5 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .app-modal .danger-link{justify-self:start;padding:0;border:0;background:none;color:#9b1c31;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 .app-modal .segmented button{min-height:40px}
 .attendance-term th{white-space:normal;padding:10px 8px}.attendance-term td{padding:10px 8px}
+.classroom-picker-heading.is-tools{justify-content:flex-end;margin-bottom:18px}
+.attendance-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
