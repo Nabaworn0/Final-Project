@@ -134,7 +134,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
         <section className="system-main">
           <header className="side-topbar">
             <button className="side-menu-button" type="button" aria-expanded={menuOpen} aria-controls="side-nav" aria-label="เปิดเมนู" onClick={() => setMenuOpen(true)}><Menu aria-hidden="true" /></button>
-            <div className="side-title"><p>พื้นที่{area}</p><h1>{title}</h1></div>
+            <h1 className="sr-only">พื้นที่{area} · {title}</h1>
             <div className="top-account">
               <span className="top-avatar" aria-hidden="true">{shownName.trim().charAt(0).toUpperCase() || "?"}</span>
               <div className="top-user"><strong>{shownName}</strong>{user.sso && <small>({roleText})</small>}</div>

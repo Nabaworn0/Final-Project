@@ -711,3 +711,13 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .course-card-grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
 .course-card strong{font-size:clamp(24px,2.2vw,30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .course-card-foot span,.course-card-foot b{white-space:nowrap}
+.side-topbar .top-account{margin-left:auto}
+.page-back{margin:-6px 0 22px}
+.page-back button,.cohort-back,.course-workspace .cohort-back{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 22px 10px 16px;border:1px solid #b9cfcc;border-radius:12px;background:#fff;color:#12323f;font:inherit;font-size:16px;font-weight:700;text-decoration:none;box-shadow:0 2px 6px #12323f14;cursor:pointer}
+.page-back button span{font-size:20px}
+.cohort-back svg{width:20px;height:20px}
+.page-back button small{font-size:15px}
+.page-back button:hover,.cohort-back:hover{border-color:#17766d;background:#eef7f5}
+.cohort-roster-link{min-height:48px;font-size:16px}
+.course-crumb{margin-bottom:22px}
+@media (max-width:620px){.page-back button,.cohort-back{min-height:44px;font-size:15px}}
