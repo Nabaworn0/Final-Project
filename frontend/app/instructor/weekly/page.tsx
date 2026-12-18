@@ -40,10 +40,6 @@ function Weekly() {
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        <div>
-          <h2>ซ้อมสอนรายสัปดาห์</h2>
-          <p>{canWrite ? "นักศึกษาในกลุ่มที่คุณเป็นอาจารย์ประจำ · กดชื่อเพื่อเขียน Feedback รายสัปดาห์ (ไม่มีคะแนน)" : "Feedback รายสัปดาห์ของทุกกลุ่ม (ผู้ดูแลระบบดูได้อย่างเดียว)"}</p>
-        </div>
         {courses.length > 1 && (
           <div className="course-sheet-actions">
             <select value={courseId} onChange={(e) => router.push(`/instructor/weekly?course=${e.target.value}`)} aria-label="รายวิชา">

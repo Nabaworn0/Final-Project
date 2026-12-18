@@ -54,10 +54,6 @@ function Progress() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
-          <h2>พัฒนาการและ Feedback</h2>
-          <p>ภาพรวมนักศึกษาทุกกลุ่มในรายวิชา: Feedback รายสัปดาห์ คะแนนสอบกลางภาค–ปลายภาค (เฉลี่ยจากกรรมการที่ส่งผลแล้ว)</p>
-        </div>
         <div className="course-sheet-actions">
           {courses && courses.length > 1 && (
             <select value={courseId} onChange={(e) => { setProgress(null); setGroup("all"); router.push(`/instructor/progress?course=${e.target.value}`); }} aria-label="รายวิชา">

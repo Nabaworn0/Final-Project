@@ -43,10 +43,6 @@ export default function AiSettingsPage() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
-          <h2>ตั้งค่า AI</h2>
-          <p>สถานะระบบถอดเสียงและ LLM ที่ใช้วิเคราะห์คลิปซ้อมสอน หน้านี้แสดงเฉพาะสถานะ ไม่เปิดดูคลิปหรือผลของนักศึกษา</p>
-        </div>
         <div className="course-sheet-actions"><button type="button" className="secondary" onClick={() => { setMessage(null); load(); }}>รีเฟรชสถานะ</button></div>
       </section>
       {message && <p className={`form-message ${message.error ? "is-error" : ""}`} role="status">{message.text}</p>}
@@ -62,7 +58,7 @@ export default function AiSettingsPage() {
           </section>
           {!state.ollama_ok && state.ollama_error && <p className="form-message is-error">Ollama: {state.ollama_error}</p>}
 
-          <section className="system-card">
+          <section className="system-card">
             <h3>ค่าที่ใช้วิเคราะห์</h3>
             <form className="ai-form" onSubmit={save}>
               <label>โมเดล LLM
@@ -85,7 +81,7 @@ export default function AiSettingsPage() {
             </form>
           </section>
 
-          <section className="system-card">
+          <section className="system-card">
             <h3>งานวิเคราะห์ทั้งหมด</h3>
             <div className="job-counts">
               {Object.entries(JOB_LABEL).map(([k, label]) => <span key={k} className={k === "failed" && state.jobs[k] ? "is-bad" : ""}>{label}<b>{state.jobs[k] ?? 0}</b></span>)}

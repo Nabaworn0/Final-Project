@@ -24,9 +24,6 @@ export default function Overview() {
 
   return (
     <div className="course-workspace">
-      <section className="course-sheet-heading">
-        <div><h2>หลังบ้านของระบบ</h2><p>จัดการรายวิชา บัญชีผู้ใช้ และการตั้งค่าที่ใช้ร่วมกันทั้งภาควิชา</p></div>
-      </section>
       {error && (
         <p className="form-message is-error" role="alert">
           โหลดข้อมูลไม่สำเร็จ: {error} <button type="button" className="danger-link" onClick={load}>ลองใหม่</button>

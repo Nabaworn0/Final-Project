@@ -27,9 +27,6 @@ export default function InstructorsPage() {
 
   return (
     <div className="course-workspace">
-      <section className="course-sheet-heading">
-        <div><h2>บัญชีอาจารย์</h2><p>สร้างบัญชีให้อาจารย์นิเทศก์ รีเซ็ตรหัสผ่าน หรือระงับบัญชี</p></div>
-      </section>
       <section className="course-sheet-editor">
         <div className="course-editor-heading"><div><h3>เพิ่มอาจารย์</h3></div></div>
         <form onSubmit={onSubmit}>

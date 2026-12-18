@@ -73,12 +73,6 @@ export default function RubricsPage() {
 
   return (
     <div className="course-workspace dashboard-page">
-      <section className="course-sheet-heading">
-        <div>
-          <h2>เกณฑ์รูบริก (แบบประเมินการสอน)</h2>
-          <p>แบบประเมินที่กรรมการใช้ให้คะแนนสอบกลางภาคและปลายภาค แก้ไขโดยสร้างรุ่นใหม่แล้วเปิดใช้ ผลประเมินเดิมยังอ้างอิงรุ่นที่ใช้ตอนประเมิน</p>
-        </div>
-      </section>
       {message && <p className={`form-message ${message.error ? "is-error" : ""}`} role="status">{message.text}</p>}
 
       <section className="system-card">

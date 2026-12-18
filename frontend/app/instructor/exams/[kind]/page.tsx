@@ -39,13 +39,6 @@ function Board() {
   return (
     <div className="course-workspace midterm-workspace">
       <section className="course-sheet-heading">
-        <div>
-          <p className="card-label">{kind === "midterm" ? "MIDTERM EXAMINATION" : "FINAL EXAMINATION"}</p>
-          <h2>{EXAM_LABEL[kind]}</h2>
-          <p>{kind === "midterm"
-            ? "กำหนดกรรมการสอบของแต่ละกลุ่ม (ต้องไม่ใช่อาจารย์ประจำกลุ่ม) กรรมการแต่ละคนให้คะแนนตามแบบประเมิน 100 คะแนนแยกกัน"
-            : "นักศึกษาสอนเป็นคู่ตามที่เลือกกันเอง อาจารย์บันทึกหมายเลขคู่ · กรรมการให้คะแนนแต่ละคนตามแบบประเมิน 100 คะแนน"}</p>
-        </div>
         {courses && courses.length > 1 && (
           <div className="course-sheet-actions">
             <select value={courseId} onChange={(e) => router.push(`/instructor/exams/${kind}?course=${e.target.value}`)} aria-label="รายวิชา">

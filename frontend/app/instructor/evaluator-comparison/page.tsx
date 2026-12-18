@@ -50,10 +50,6 @@ function Comparison() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
-          <h2>เปรียบเทียบคะแนนระหว่างกรรมการ</h2>
-          <p>เทียบคะแนนที่กรรมการแต่ละคนให้นักศึกษาคนเดียวกัน (เฉพาะผลที่ส่งแล้ว) เพื่อดูความสอดคล้องของการประเมิน</p>
-        </div>
         <div className="course-sheet-actions">
           <div className="segmented" role="group" aria-label="ครั้งสอบ">
             {(["midterm", "final"] as const).map((k) => <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? "is-on" : ""} onClick={() => go({ kind: k })}>{EXAM_LABEL[k]}</button>)}

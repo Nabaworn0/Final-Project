@@ -34,7 +34,6 @@ export default function AdminCourses() {
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        <div><h2>รายวิชาทั้งหมด</h2><p>อาจารย์สร้างรายวิชาเองได้จากพื้นที่อาจารย์ ผู้ดูแลระบบเห็นทุกรายวิชา</p></div>
         <div className="course-sheet-actions"><button type="button" onClick={() => setCreating(!creating)}>{creating ? "ปิดฟอร์ม" : "+ สร้างรายวิชา"}</button></div>
       </section>
       {creating && <section className="course-sheet-editor">

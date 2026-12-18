@@ -39,10 +39,6 @@ function PlansByRoom() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        <div>
-          <h2>แผนการสอนนักศึกษา</h2>
-          <p>ความเคลื่อนไหวในการฝึกซ้อมของนักศึกษาแต่ละห้อง: แผนการสอนที่อัปโหลด และจำนวนครั้งที่ซ้อมสอนกับ AI (คลิปและผลวิเคราะห์เป็นของนักศึกษาเอง จึงแสดงเพียงจำนวนครั้งและวันที่)</p>
-        </div>
         {courses && courses.length > 1 && (
           <div className="course-sheet-actions">
             <select value={courseId} onChange={(e) => router.push(`/instructor/lesson-plans?course=${e.target.value}`)} aria-label="รายวิชา">

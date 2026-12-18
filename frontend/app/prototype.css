@@ -582,3 +582,15 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .classroom-picker-grid .classroom-choice-link span{color:var(--r)}
 .classroom-picker-grid .classroom-choice-link:hover{border-color:var(--r)}
 .cohort-pills a[aria-current=page]{box-shadow:0 6px 14px #17766d40}
+.course-sheet-heading:empty{display:none}
+.course-sheet-heading>.course-sheet-actions:first-child{margin-left:auto}
+.cohort-bar{padding:0;background:none;border:0;border-radius:0;margin:0 0 18px}
+.cohort-bar-row{justify-content:flex-end;min-height:40px}
+.cohort-back{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:6px 14px;border:1px solid #cddbd9;border-radius:999px;background:#fff;color:#12323f;font-size:14px;font-weight:600;text-decoration:none}
+.cohort-back:hover{background:#f1f7f6}
+.cohort-back:focus-visible{outline:3px solid #17766d;outline-offset:2px}
+.cohort-current{display:inline-flex;align-items:baseline;gap:8px;font-size:15px;color:#3d5157}
+.cohort-current strong{font-size:20px;color:#17766d}
+.cohort-current small{font-size:13px;color:#56686d}
+.cohort-bar-row:has(.cohort-back){justify-content:flex-start}
+.cohort-add-form{margin-top:0;padding:16px;border:1px solid #d7e2e0;border-radius:12px;background:#fff}

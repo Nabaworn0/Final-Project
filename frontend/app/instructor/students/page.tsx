@@ -39,12 +39,6 @@ function ResponsibleWorkspace() {
 
   return (
     <div className="course-workspace responsible-workspace">
-      <section className="course-current">
-        <div>
-          <h2>{cohort ? `รายชื่อห้อง ${cohort.name}` : "เลือกห้องเรียน"}</h2>
-          <p>{cohort ? "นักศึกษาแบ่งเป็นกลุ่มตามห้องฝึกสอน โดยมีอาจารย์ผู้รับผิดชอบกลุ่มละ 1 คน" : "เลือกห้องเรียนเพื่อดูรายชื่อ การแบ่งกลุ่ม และอาจารย์ผู้รับผิดชอบ"}</p>
-        </div>
-      </section>
       <CohortBar courseId={courseId ?? undefined} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} pick="ดูรายชื่อ" onAdded={load} />
 
       {error && <p className="form-message is-error" role="alert">{error}</p>}

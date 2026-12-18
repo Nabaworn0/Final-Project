@@ -23,12 +23,6 @@ export default function Page() {
 
   return (
     <div className="course-workspace results-page">
-      <section className="course-sheet-heading">
-        <div>
-          <h2>ผลการประเมินของฉัน</h2>
-          <p>คะแนนสอบกลางภาค/ปลายภาคจากกรรมการแต่ละคน ค่าเฉลี่ย และ Feedback รายสัปดาห์จากอาจารย์ประจำกลุ่ม</p>
-        </div>
-      </section>
 
       {results.length === 0 && <section className="system-card"><p className="muted">ยังไม่มีผลสอบ ผลจะขึ้นเมื่อกรรมการส่งผลการประเมิน</p></section>}
       {results.map((r) => <ExamCard key={`${r.enrollment_id}-${r.kind}`} result={r} rubrics={rubrics} />)}

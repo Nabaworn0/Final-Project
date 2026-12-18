@@ -26,7 +26,7 @@ export default function Page() {
   return (
     <section className="system-card">
       <div className="list-heading">
-        <div><h2>การซ้อมสอนของฉัน</h2><p className="list-description">ให้ AI ช่วยดูว่าการสอนตรงตามแผนไหม ใช้ทบทวนตัวเอง ไม่ใช่การส่งงาน · มีแค่คุณที่เห็น</p></div>
+        <div />
         <Link className="solid-link" href="/student/teaching-sessions/upload">+ เพิ่มการซ้อมสอน</Link>
       </div>
       {error && <p className="form-message is-error" role="alert">{error}</p>}

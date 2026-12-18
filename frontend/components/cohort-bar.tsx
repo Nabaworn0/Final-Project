@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
-import { Plus, Users } from "lucide-react";
+import { ArrowLeft, Plus, Users } from "lucide-react";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
 /**
- * The classrooms of one course (e.g. CED-2DERA, TCT-1DERA) as a row of choices, the same on every instructor menu.
+ * The classroom part of every instructor menu: with no room chosen, the rooms as cards and "+ เพิ่มห้อง";
+ * with one chosen, a way back to all rooms and to its roster.
  * The chosen room travels in the address as ?room=<name>; "+ เพิ่มห้อง" adds an empty room that a roster file
  * with a sheet of the same name fills later. With `pick`, "ทุกห้อง" shows the rooms as cards to choose from.
  */
@@ -51,26 +52,22 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, on
 
   return (
     <>
-    <section className="cohort-bar" aria-label="เลือกห้องเรียน">
+    <section className="cohort-bar" aria-label="ห้องเรียน">
       <div className="cohort-bar-row">
-        <span className="cohort-bar-label">ห้องเรียน</span>
-        <nav className="cohort-pills">
-          <Link href={hrefFor(null)} aria-current={!room ? "page" : undefined}>ทุกห้อง</Link>
-          {course?.cohorts.map((c) => (
-            <Link key={c.id} href={hrefFor(c.name)} aria-current={sameRoom(c.name, room) ? "page" : undefined}>
-              {c.name}<small>{c.students.length} คน</small>
-            </Link>
-          ))}
-        </nav>
-        {!adding && (
+        {room ? (
+          <>
+            <Link className="cohort-back" href={hrefFor(null)}><ArrowLeft size={16} aria-hidden /> ทุกห้อง</Link>
+            <span className="cohort-current">ห้อง <strong>{chosen?.name ?? room}</strong>{chosen && <small>{chosen.students.length} คน</small>}</span>
+            {rosterLink && chosen && (
+              <Link className="cohort-roster-link" href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(chosen.name)}`}>
+                <Users size={16} aria-hidden /> ดูรายชื่อ {chosen.name}
+              </Link>
+            )}
+          </>
+        ) : !adding && (
           <button type="button" className="cohort-add" onClick={() => { setAdding(true); setError(""); }}>
             <Plus size={16} aria-hidden /> เพิ่มห้อง
           </button>
-        )}
-        {rosterLink && chosen && (
-          <Link className="cohort-roster-link" href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(chosen.name)}`}>
-            <Users size={16} aria-hidden /> ดูรายชื่อ {chosen.name}
-          </Link>
         )}
       </div>
       {adding && (
