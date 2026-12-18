@@ -163,6 +163,21 @@ class Enrollment(Base):
     group: Mapped[StudentGroup | None] = relationship()
 
 
+class Attendance(Base):
+    """Whether a student came to class in a given week; one mark per student and week, changed in place."""
+
+    __tablename__ = "attendance"
+    __table_args__ = (UniqueConstraint("enrollment_id", "week"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    enrollment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), index=True)
+    week: Mapped[int] = mapped_column(Integer)
+    # present / late / absent / leave
+    status: Mapped[str] = mapped_column(String(10))
+    marked_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
 class JobStatus(str, enum.Enum):
     queued = "queued"
     downloading = "downloading"

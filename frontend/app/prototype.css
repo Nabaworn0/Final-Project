@@ -725,3 +725,42 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .course-workspace>.course-back,.course-back{margin:0 0 22px}
 .course-workspace .card-tool{display:grid}
 .course-back{width:fit-content;align-self:flex-start}
+.attendance{display:grid;gap:18px}
+.attendance-weeks{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.course-workspace .attendance-weeks button{display:grid;place-items:center;flex:none;min-width:64px;min-height:56px;padding:6px 10px;border:1px solid #cddbd9;border-radius:12px;background:#fff;color:#12323f;font:inherit;font-size:20px;font-weight:700;line-height:1.1;box-shadow:none;cursor:pointer}
+.attendance-weeks button small{font-size:11px;font-weight:600;color:#56686d}
+.course-workspace .attendance-weeks button.is-on{background:#17766d;border-color:#17766d;color:#fff}
+.attendance-weeks button.is-on small{color:#d9f0ec}
+.attendance-panel{display:grid;gap:14px;padding:24px;border:1px solid #d7e2e0;border-radius:16px;background:#fff;box-shadow:0 8px 22px #12323f0d}
+.attendance-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px}
+.attendance-head h3{margin:0;font-size:20px;color:#12323f}
+.attendance-live{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:13px;color:#56686d}
+.live-dot{width:9px;height:9px;border-radius:50%;background:#1f9d55;box-shadow:0 0 0 0 #1f9d5566;animation:live-pulse 2s infinite}
+@keyframes live-pulse{70%{box-shadow:0 0 0 8px #1f9d5500}100%{box-shadow:0 0 0 0 #1f9d5500}}
+@media (prefers-reduced-motion:reduce){.live-dot{animation:none}}
+.course-workspace .attendance-all{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 16px;border:1px solid #17766d;border-radius:10px;background:#17766d;color:#fff;font:inherit;font-size:15px;font-weight:600;box-shadow:none;cursor:pointer}
+.course-workspace .attendance-all:disabled{opacity:.5;cursor:not-allowed}
+.attendance-groups{display:flex;flex-wrap:wrap;gap:8px}
+.course-workspace .attendance-groups button{min-height:38px;padding:6px 16px;border:1px solid #cddbd9;border-radius:999px;background:#fff;color:#12323f;font:inherit;font-size:14px;font-weight:600;box-shadow:none;cursor:pointer}
+.course-workspace .attendance-groups button.is-on{background:#12323f;border-color:#12323f;color:#fff}
+.attendance-counts{display:flex;flex-wrap:wrap;gap:8px}
+.attendance-counts span{display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:10px;font-size:14px;font-weight:600;background:#f1f5f4;color:#3d5157}
+.attendance-counts b{font-size:18px}
+.attendance-counts .is-present{background:#e6f5ec;color:#16653a}.attendance-counts .is-late{background:#fdf3dc;color:#7a5200}
+.attendance-counts .is-absent{background:#fde8eb;color:#9b1c31}.attendance-counts .is-leave{background:#e8eefb;color:#234f94}
+.attendance-table td{vertical-align:middle}
+.attendance-marks{display:inline-flex;gap:6px}
+.course-workspace .attendance-marks button{min-width:52px;min-height:38px;padding:4px 10px;border:1px solid #cddbd9;border-radius:9px;background:#fff;color:#3d5157;font:inherit;font-size:14px;font-weight:600;box-shadow:none;cursor:pointer}
+.course-workspace .attendance-marks button:hover{border-color:#12323f}
+.course-workspace .attendance-marks .mark-present.is-on{background:#1f7a46;border-color:#1f7a46;color:#fff}
+.course-workspace .attendance-marks .mark-late.is-on{background:#9a6400;border-color:#9a6400;color:#fff}
+.course-workspace .attendance-marks .mark-absent.is-on{background:#b4233b;border-color:#b4233b;color:#fff}
+.course-workspace .attendance-marks .mark-leave.is-on{background:#2a5db0;border-color:#2a5db0;color:#fff}
+.attendance-table tr.is-absent td{background:#fff7f8}
+.attendance-totals{font-size:13px;color:#56686d;white-space:nowrap}
+@media (max-width:620px){.attendance-panel{padding:16px}.course-workspace .attendance-marks button{min-width:44px;padding:4px 6px}}
+.attendance .course-table-wrap{max-height:none;border-radius:12px}
+.attendance-table th,.attendance-table td{padding:10px 14px;text-align:left;white-space:nowrap}
+.attendance-table td:nth-child(3){white-space:normal;min-width:180px}
+.attendance-table td:first-child,.attendance-table td:nth-child(4){text-align:center}
+.attendance>*{min-width:0}

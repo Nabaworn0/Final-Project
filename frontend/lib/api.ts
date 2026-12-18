@@ -30,6 +30,20 @@ export type Cohort = {
 };
 export type CourseDetail = CourseSummary & { cohorts: Cohort[] };
 
+export type AttendanceStatus = "present" | "late" | "absent" | "leave";
+export type AttendanceSheet = {
+  cohort_id: string;
+  week: number;
+  rows: {
+    seq: number;
+    group_number: number | null;
+    student: User;
+    status: AttendanceStatus | null;
+    marked_at: string | null;
+    totals: Partial<Record<AttendanceStatus, number>>;
+  }[];
+};
+
 export type ImportReport = {
   dry_run: boolean;
   cohorts: { name: string; students: number; groups: number; ungrouped: number }[];

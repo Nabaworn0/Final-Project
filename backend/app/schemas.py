@@ -632,3 +632,29 @@ class PracticeStudent(BaseModel):
     sessions: int
     analyzed: int
     last_practice_at: datetime | None
+
+
+AttendanceStatus = Literal["present", "late", "absent", "leave"]
+
+
+class AttendanceMark(BaseModel):
+    student_id: uuid.UUID
+    week: int = Field(ge=1, le=20)
+    # null clears the mark
+    status: AttendanceStatus | None
+
+
+class AttendanceRow(BaseModel):
+    seq: int
+    group_number: int | None
+    student: UserOut
+    status: AttendanceStatus | None
+    marked_at: datetime | None
+    # the student's marks over all weeks so far, e.g. {"present": 3, "absent": 1}
+    totals: dict[str, int]
+
+
+class AttendanceSheet(BaseModel):
+    cohort_id: uuid.UUID
+    week: int
+    rows: list[AttendanceRow]

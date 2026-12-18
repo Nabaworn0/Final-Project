@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { FileSpreadsheet, Plus } from "lucide-react";
+import { AttendanceSheetView } from "@/components/attendance-sheet";
 import { CohortBar } from "@/components/cohort-bar";
 import { CourseCards, CourseFields } from "@/components/course-cards";
 import { Modal } from "@/components/modal";
@@ -19,6 +20,7 @@ function CoursesWorkspace() {
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [error, setError] = useState("");
   const courseId = params.get("course");
+  const room = params.get("room");
 
   const loadCourses = useCallback(() => api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)), []);
   useEffect(() => { loadCourses(); }, [loadCourses]);
@@ -30,7 +32,8 @@ function CoursesWorkspace() {
       {courses === null && !error && <p className="muted">กำลังโหลด…</p>}
       {courses && !courseId && <CourseList courses={courses} onCreated={loadCourses} />}
       {courses && courseId && !course && <p className="form-message is-error" role="alert">ไม่พบรายวิชานี้ · <Link href="/instructor/courses">กลับไปเลือกรายวิชา</Link></p>}
-      {course && <CourseRooms course={course} onChanged={loadCourses} />}
+      {course && !room && <CourseRooms course={course} onChanged={loadCourses} />}
+      {course && room && <AttendanceSheetView courseId={course.id} room={room} />}
     </div>
   );
 }
@@ -89,8 +92,8 @@ function CourseRooms({ course, onChanged }: { course: CourseSummary; onChanged: 
 
   return (
     <>
-      <CohortBar courseId={course.id} room={null} reload={reload} pick="ดูรายชื่อ"
-        hrefFor={(r) => (r ? `/instructor/students?course=${course.id}&room=${encodeURIComponent(r)}` : here)}
+      <CohortBar courseId={course.id} room={null} reload={reload} pick="เช็คชื่อ"
+        hrefFor={(r) => (r ? `${here}&room=${encodeURIComponent(r)}` : here)}
         onAdded={onChanged} onDeleted={onChanged}
         actions={<button type="button" className="cohort-add is-import" onClick={() => setImporting(true)}><FileSpreadsheet size={16} aria-hidden /> นำเข้า Excel</button>} />
       <Modal open={importing} onClose={() => setImporting(false)} title="นำเข้ารายชื่อจาก Excel" wide>
