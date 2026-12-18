@@ -3,7 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { api, type Cohort, type CourseDetail, type CourseSummary, type Group, type User } from "@/lib/api";
+import { CourseCards } from "@/components/course-cards";
+import { api, type Cohort, type CourseDetail, type Group, type User } from "@/lib/api";
 
 export default function Page() {
   return <Suspense><ResponsibleWorkspace /></Suspense>;
@@ -16,16 +17,13 @@ function splitName(fullName: string) {
 
 function ResponsibleWorkspace() {
   const params = useSearchParams();
-  const [courseId, setCourseId] = useState<string | null>(params.get("course"));
+  const courseId = params.get("course");
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [instructors, setInstructors] = useState<User[]>([]);
   const [error, setError] = useState("");
   const cohortId = params.get("cohort");
   const room = params.get("room");
 
-  useEffect(() => {
-    if (!courseId) api<CourseSummary[]>("/courses").then((list) => setCourseId(list[0]?.id ?? "")).catch((e) => setError(e.message));
-  }, [courseId]);
   const load = useCallback(() => {
     if (courseId) api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
   }, [courseId]);
@@ -37,12 +35,13 @@ function ResponsibleWorkspace() {
   const cohort = course?.cohorts.find((c) => c.id === cohortId || sameRoom(c.name, room)) ?? null;
   const roomHref = (r: string | null) => `/instructor/students?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
+  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/students?course=${id}`} /></div>;
+
   return (
     <div className="course-workspace responsible-workspace">
-      <CohortBar courseId={courseId ?? undefined} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} pick="ดูรายชื่อ" onAdded={load} />
+      <CohortBar courseId={courseId} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} pick="ดูรายชื่อ" onAdded={load} />
 
       {error && <p className="form-message is-error" role="alert">{error}</p>}
-      {courseId === "" && <section className="course-panel course-empty">ยังไม่มีรายวิชา — เริ่มจากเมนู “รายวิชาและรายชื่อ”</section>}
 
       {cohort && cohort.students.length === 0 && (
         <p className="course-hint">ห้องนี้ยังไม่มีนักศึกษา — นำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ” โดยตั้งชื่อแผ่นงานว่า “{cohort.name}” (และ “แบ่งกลุ่ม {cohort.name}” ถ้ามีการแบ่งกลุ่ม)</p>

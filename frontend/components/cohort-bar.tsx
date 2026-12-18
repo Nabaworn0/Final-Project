@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Plus, Users } from "lucide-react";
+import { ArrowLeft, Plus, Users } from "lucide-react";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
@@ -77,6 +77,8 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
 
   // no room chosen on a menu that picks one: the room cards, with "+ เพิ่มห้อง" in their heading
   if (inPicker) return (
+    <>
+    <Link className="cohort-back course-back" href={withoutCourse(hrefFor(null))}><ArrowLeft size={20} aria-hidden /> ทุกรายวิชา</Link>
     <section className="classroom-picker" aria-labelledby="cohort-picker-title">
       <div className="classroom-picker-heading is-row">
         <div>
@@ -101,6 +103,7 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
       </div>
       {course.cohorts.length === 0 && <p className="course-hint">ยังไม่มีห้อง — กด “เพิ่มห้อง” หรือนำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ”</p>}
     </section>
+    </>
   );
 
   return (
@@ -124,6 +127,15 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
 }
 
 /** Room names are unique within a course regardless of letter case. */
+/** The same menu address without its course and room, i.e. back to the course cards. */
+function withoutCourse(href: string) {
+  const [path, query = ""] = href.split("?");
+  const q = new URLSearchParams(query);
+  q.delete("course");
+  q.delete("room");
+  return q.toString() ? `${path}?${q}` : path;
+}
+
 export const sameRoom = (a: string, b: string | null) => !!b && a.toLowerCase() === b.toLowerCase();
 
 /** The pencil and the bin on a room card. Renaming changes which sheet of a roster file fills the room. */

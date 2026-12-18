@@ -3,8 +3,9 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
+import { CourseCards } from "@/components/course-cards";
 import {
-  api, EXAM_LABEL, score, type ComparedStudent, type CourseSummary, type EvaluatorComparison, type ExamKind,
+  api, EXAM_LABEL, score, type ComparedStudent, type EvaluatorComparison, type ExamKind,
   type Rubric,
 } from "@/lib/api";
 
@@ -17,19 +18,15 @@ const BAR = "#257de0";
 function Comparison() {
   const params = useSearchParams();
   const router = useRouter();
-  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [rubric, setRubric] = useState<Rubric | null>(null);
   const [data, setData] = useState<EvaluatorComparison | null>(null);
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const courseId = params.get("course") ?? courses?.[0]?.id;
+  const courseId = params.get("course");
   const kind: ExamKind = params.get("kind") === "final" ? "final" : "midterm";
   const room = params.get("room");
 
-  useEffect(() => {
-    api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message));
-  }, []);
   useEffect(() => {
     if (courseId) api<EvaluatorComparison>(`/courses/${courseId}/evaluator-comparison/${kind}`)
       .then(async (d) => { setRubric(await api<Rubric>(`/rubrics/${d.rubric_id}`)); setData(d); })
@@ -47,6 +44,8 @@ function Comparison() {
   const rows = onlyFlagged ? flagged : students;
   const maxDiff = Math.max(5, ...(data?.evaluators.map((e) => Math.abs(e.mean_difference ?? 0)) ?? []));
 
+  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/evaluator-comparison?course=${id}&kind=${kind}`} /></div>;
+
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
@@ -54,11 +53,7 @@ function Comparison() {
           <div className="segmented" role="group" aria-label="ครั้งสอบ">
             {(["midterm", "final"] as const).map((k) => <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? "is-on" : ""} onClick={() => go({ kind: k })}>{EXAM_LABEL[k]}</button>)}
           </div>
-          {!room && courses && courses.length > 1 && (
-            <select value={courseId} onChange={(e) => go({ course: e.target.value })} aria-label="รายวิชา">
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name} · {c.semester}/{c.academic_year}</option>)}
-            </select>
-          )}
+          
         </div>
       </section>
       <CohortBar courseId={courseId} room={room} hrefFor={(r) => roomHref(r)} pick="เทียบคะแนนกรรมการ" />

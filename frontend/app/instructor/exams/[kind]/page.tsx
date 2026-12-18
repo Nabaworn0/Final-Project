@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
+import { CourseCards } from "@/components/course-cards";
 import { useUser } from "@/components/session";
 import {
-  api, EVAL_STATUS_LABEL, EXAM_LABEL, score, type CourseSummary, type ExamBoard, type ExamGroup, type ExamKind,
+  api, EVAL_STATUS_LABEL, EXAM_LABEL, score, type ExamBoard, type ExamGroup, type ExamKind,
   type Person,
 } from "@/lib/api";
 
@@ -17,15 +18,12 @@ export default function Page() {
 function Board() {
   const { kind } = useParams<{ kind: ExamKind }>();
   const params = useSearchParams();
-  const router = useRouter();
-  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [board, setBoard] = useState<ExamBoard | null>(null);
   const [error, setError] = useState("");
-  const courseId = params.get("course") ?? courses?.[0]?.id;
+  const courseId = params.get("course");
   const room = params.get("room");
   const valid = kind === "midterm" || kind === "final";
 
-  useEffect(() => { api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)); }, []);
   const load = useCallback(() => {
     if (courseId && valid) api<ExamBoard>(`/courses/${courseId}/exams/${kind}`).then(setBoard).catch((e) => setError(e.message));
   }, [courseId, kind, valid]);
@@ -36,20 +34,15 @@ function Board() {
   const mine = groups.filter((g) => g.i_am_committee);
   const roomHref = (r: string | null) => `/instructor/exams/${kind}?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
+  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/exams/${kind}?course=${id}`} /></div>;
+
   return (
     <div className="course-workspace midterm-workspace">
       <section className="course-sheet-heading">
-        {!room && courses && courses.length > 1 && (
-          <div className="course-sheet-actions">
-            <select value={courseId} onChange={(e) => router.push(`/instructor/exams/${kind}?course=${e.target.value}`)} aria-label="รายวิชา">
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name} · {c.semester}/{c.academic_year}</option>)}
-            </select>
-          </div>
-        )}
+        
       </section>
       <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick={`ดู${EXAM_LABEL[kind]}`} />
       {error && <div className="login-error" role="alert">{error}</div>}
-      {courses?.length === 0 && <p className="muted">ยังไม่มีรายวิชา</p>}
       {board === null && courseId && !error && <p className="muted">กำลังโหลด…</p>}
       {board && room && (
         <>

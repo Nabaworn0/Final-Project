@@ -1,11 +1,12 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
+import { CourseCards } from "@/components/course-cards";
 import { CriteriaChart } from "@/components/criteria-chart";
 import {
-  api, EXAM_COLOR, EXAM_LABEL, score, thaiDate, type CourseProgress, type CourseSummary, type ExamSummary,
+  api, EXAM_COLOR, EXAM_LABEL, score, thaiDate, type CourseProgress, type ExamSummary,
   type ProgressStudent, type Rubric,
 } from "@/lib/api";
 
@@ -21,19 +22,14 @@ function criteriaAverage(rubric: Rubric, rows: ExamSummary[]) {
 
 function Progress() {
   const params = useSearchParams();
-  const router = useRouter();
-  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [progress, setProgress] = useState<CourseProgress | null>(null);
   const [rubric, setRubric] = useState<Rubric | null>(null);
   const [group, setGroup] = useState("all");
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const courseId = params.get("course") ?? courses?.[0]?.id;
+  const courseId = params.get("course");
   const room = params.get("room");
 
-  useEffect(() => {
-    api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message));
-  }, []);
   useEffect(() => {
     if (courseId) api<CourseProgress>(`/courses/${courseId}/progress`)
       .then(async (p) => { setRubric(await api<Rubric>(`/rubrics/${p.rubric_id}`)); setProgress(p); })
@@ -51,15 +47,13 @@ function Progress() {
   const evaluated = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].submitted, 0);
   const expected = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].committee, 0);
 
+  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/progress?course=${id}`} /></div>;
+
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
         <div className="course-sheet-actions">
-          {!room && courses && courses.length > 1 && (
-            <select value={courseId} onChange={(e) => { setProgress(null); setGroup("all"); router.push(`/instructor/progress?course=${e.target.value}`); }} aria-label="รายวิชา">
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name} · {c.semester}/{c.academic_year}</option>)}
-            </select>
-          )}
+          
           {groups.length > 1 && (
             <select value={picked} onChange={(e) => setGroup(e.target.value)} aria-label="กลุ่ม">
               <option value="all">ทุกกลุ่ม</option>
@@ -70,7 +64,6 @@ function Progress() {
       </section>
       <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูพัฒนาการ" />
       {error && <div className="login-error" role="alert">{error}</div>}
-      {courses?.length === 0 && <p className="muted">ยังไม่มีรายวิชา</p>}
       {!progress && courseId && !error && <p className="muted">กำลังโหลด…</p>}
 
       {progress && rubric && room && (

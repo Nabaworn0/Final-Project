@@ -1,8 +1,9 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
+import { CourseCards } from "@/components/course-cards";
 import { useUser } from "@/components/session";
 import { api, thaiDate, type WeeklyStudent } from "@/lib/api";
 
@@ -13,7 +14,6 @@ export default function Page() {
 function Weekly() {
   const user = useUser();
   const params = useSearchParams();
-  const router = useRouter();
   const [students, setStudents] = useState<WeeklyStudent[] | null>(null);
   const [error, setError] = useState("");
   const [open, setOpen] = useState<WeeklyStudent | null>(null);
@@ -22,9 +22,7 @@ function Weekly() {
   useEffect(() => { load(); }, [load]);
 
   const canWrite = user.role === "instructor";
-  // the courses this list covers, newest term first as the API returns them
-  const courses = [...new Map((students ?? []).map((s) => [s.course_id, `${s.course} · ${s.term}`])).entries()];
-  const courseId = params.get("course") ?? courses[0]?.[0];
+  const courseId = params.get("course");
   const room = params.get("room");
   const roomHref = (r: string | null) => `/instructor/weekly?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
   const shown = (students ?? []).filter((s) => s.course_id === courseId && (!room || sameRoom(s.cohort, room)));
@@ -37,16 +35,12 @@ function Weekly() {
     groups.set(key, group);
   }
 
+  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/weekly?course=${id}`} /></div>;
+
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        {!room && courses.length > 1 && (
-          <div className="course-sheet-actions">
-            <select value={courseId} onChange={(e) => router.push(`/instructor/weekly?course=${e.target.value}`)} aria-label="รายวิชา">
-              {courses.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-            </select>
-          </div>
-        )}
+        
       </section>
       <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูและเขียน Feedback" />
       {error && <div className="login-error" role="alert">{error}</div>}

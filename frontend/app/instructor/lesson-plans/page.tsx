@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { api, thaiDate, type CourseSummary, type PracticeStudent } from "@/lib/api";
+import { CourseCards } from "@/components/course-cards";
+import { api, thaiDate, type PracticeStudent } from "@/lib/api";
 
 export default function Page() {
   return <Suspense><PlansByRoom /></Suspense>;
@@ -13,16 +14,13 @@ export default function Page() {
 /** How each student of a room is getting on with practice: their plans, and how often they checked a clip with the AI. */
 function PlansByRoom() {
   const params = useSearchParams();
-  const router = useRouter();
-  const [courses, setCourses] = useState<CourseSummary[] | null>(null);
   const [rows, setRows] = useState<{ courseId: string; list: PracticeStudent[] } | null>(null);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
-  const courseId = params.get("course") ?? courses?.[0]?.id;
+  const courseId = params.get("course");
   const room = params.get("room");
   const roomHref = (r: string | null) => `/instructor/lesson-plans?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
-  useEffect(() => { api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)); }, []);
   useEffect(() => {
     if (courseId) api<PracticeStudent[]>(`/courses/${courseId}/practice-activity`)
       .then((list) => setRows({ courseId, list })).catch((e) => setError(e.message));
@@ -36,20 +34,15 @@ function PlansByRoom() {
   const withPlan = inRoom.filter((s) => s.plans.length).length;
   const practised = inRoom.filter((s) => s.sessions).length;
 
+  if (!courseId) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/lesson-plans?course=${id}`} /></div>;
+
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        {!room && courses && courses.length > 1 && (
-          <div className="course-sheet-actions">
-            <select value={courseId} onChange={(e) => router.push(`/instructor/lesson-plans?course=${e.target.value}`)} aria-label="รายวิชา">
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name} · {c.semester}/{c.academic_year}</option>)}
-            </select>
-          </div>
-        )}
+        
       </section>
       <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูความเคลื่อนไหว" />
       {error && <div className="login-error" role="alert">{error}</div>}
-      {courses?.length === 0 && <p className="muted">ยังไม่มีรายวิชา</p>}
       {room && !loaded && courseId && !error && <p className="muted">กำลังโหลด…</p>}
 
       {room && loaded && (

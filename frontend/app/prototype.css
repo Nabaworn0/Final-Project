@@ -722,3 +722,6 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .course-crumb{margin-bottom:22px}
 @media (max-width:620px){.page-back button,.cohort-back{min-height:44px;font-size:15px}}
 .cohort-bar:not(:has(a,button,p,form,input)){display:none}
+.course-workspace>.course-back,.course-back{margin:0 0 22px}
+.course-workspace .card-tool{display:grid}
+.course-back{width:fit-content;align-self:flex-start}

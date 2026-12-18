@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { ArrowLeft, FileSpreadsheet, Plus } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
 import { CohortBar } from "@/components/cohort-bar";
+import { CourseCards } from "@/components/course-cards";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { Modal } from "@/components/modal";
 import { api, type CourseSummary, type ImportReport } from "@/lib/api";
@@ -63,32 +64,23 @@ function CourseList({ courses, onCreated }: { courses: CourseSummary[]; onCreate
 
   return (
     <>
-      <div className="course-card-grid">
-        {courses.map((c, n) => (
-          <div className="course-card-wrap" key={c.id}>
-            <Link className={`course-card tone-${n % 4}`} href={`/instructor/courses?course=${c.id}`}>
-              <small>ภาคเรียน {c.semester}/{c.academic_year}</small>
-              <strong>{c.code}</strong>
-              <span className="course-card-name">{c.name}</span>
-              <span className="course-card-foot"><span>{c.cohort_count} ห้อง · {c.student_count} คน</span><b>ดูห้องเรียน →</b></span>
-            </Link>
-            <div className="card-tools">
-              <EditButton what={`รายวิชา ${c.code}`} onDone={onCreated}
-                save={(f) => api(`/courses/${c.id}`, { method: "PATCH", json: {
-                  code: f.get("code"), name: f.get("name"), academic_year: Number(f.get("academic_year")), semester: Number(f.get("semester")) } })}>
-                <CourseFields course={c} />
-              </EditButton>
-              <DeleteButton what={`รายวิชา ${c.code}`} onDone={onCreated}
-                note={c.cohort_count ? `ห้องเรียนที่ว่าง ${c.cohort_count} ห้องในรายวิชานี้จะถูกลบด้วย และกู้คืนไม่ได้` : "กู้คืนไม่ได้"}
-                blocked={c.student_count ? `รายวิชานี้มีนักศึกษา ${c.student_count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับรายวิชานี้ จึงลบได้เฉพาะรายวิชาที่ยังไม่มีนักศึกษา` : undefined}
-                run={() => api(`/courses/${c.id}`, { method: "DELETE" })} />
-            </div>
-          </div>
-        ))}
+      <CourseCards courses={courses} hrefFor={(id) => `/instructor/courses?course=${id}`} tools={(c) => (
+        <>
+          <EditButton what={`รายวิชา ${c.code}`} onDone={onCreated}
+            save={(f) => api(`/courses/${c.id}`, { method: "PATCH", json: {
+              code: f.get("code"), name: f.get("name"), academic_year: Number(f.get("academic_year")), semester: Number(f.get("semester")) } })}>
+            <CourseFields course={c} />
+          </EditButton>
+          <DeleteButton what={`รายวิชา ${c.code}`} onDone={onCreated}
+            note={c.cohort_count ? `ห้องเรียนที่ว่าง ${c.cohort_count} ห้องในรายวิชานี้จะถูกลบด้วย และกู้คืนไม่ได้` : "กู้คืนไม่ได้"}
+            blocked={c.student_count ? `รายวิชานี้มีนักศึกษา ${c.student_count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับรายวิชานี้ จึงลบได้เฉพาะรายวิชาที่ยังไม่มีนักศึกษา` : undefined}
+            run={() => api(`/courses/${c.id}`, { method: "DELETE" })} />
+        </>
+      )}>
         <button type="button" className="course-card is-new" onClick={() => { setCreating(true); setError(""); }}>
           <Plus size={28} aria-hidden /><span>สร้างรายวิชา</span>
         </button>
-      </div>
+      </CourseCards>
       <Modal open={creating} onClose={() => setCreating(false)} title="สร้างรายวิชา">
         <form className="modal-form" onSubmit={onCreate}>
           <CourseFields />
@@ -124,9 +116,6 @@ function CourseRooms({ course, onChanged }: { course: CourseSummary; onChanged: 
 
   return (
     <>
-      <div className="course-crumb">
-        <Link className="cohort-back" href="/instructor/courses"><ArrowLeft size={16} aria-hidden /> ทุกรายวิชา</Link>
-      </div>
       <CohortBar courseId={course.id} room={null} reload={reload} pick="ดูรายชื่อ"
         hrefFor={(r) => (r ? `/instructor/students?course=${course.id}&room=${encodeURIComponent(r)}` : here)}
         onAdded={onChanged} onDeleted={onChanged}
