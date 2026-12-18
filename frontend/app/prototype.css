@@ -687,3 +687,27 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .course-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:0 0 18px;font-size:16px;color:#3d5157}
 .course-crumb strong{color:#12323f}
 .classroom-picker-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;flex:none}
+.course-card-wrap,.room-card{position:relative;display:flex}
+.course-card-wrap>.course-card{flex:1;min-width:0}
+.course-card-wrap .course-card{padding-right:96px}
+.card-tools{position:absolute;top:12px;right:12px;z-index:1;display:flex;gap:6px}
+.card-tool,.course-workspace .card-tool,.classroom-picker-grid .room-card .card-tool{display:grid;grid-template-columns:none;place-items:center;width:38px;height:38px;min-height:0;padding:0;gap:0;border:1px solid #cddbd9;border-radius:10px;background:#fff;color:#0f5f57;box-shadow:none;transform:none;cursor:pointer}
+.card-tool.is-delete,.course-workspace .card-tool.is-delete,.classroom-picker-grid .room-card .card-tool.is-delete{border-color:#f0c9cf;color:#9b1c31}
+.card-tool:hover,.course-workspace .card-tool:hover,.classroom-picker-grid .room-card .card-tool:hover{background:#eef7f5;border-color:#17766d;transform:none;box-shadow:none}
+.card-tool.is-delete:hover,.course-workspace .card-tool.is-delete:hover,.classroom-picker-grid .room-card .card-tool.is-delete:hover{background:#fdf0f2;border-color:#9b1c31}
+.card-tool:focus-visible{outline:3px solid #17766d;outline-offset:2px}
+.classroom-picker-grid .room-card .classroom-choice-link{padding-right:100px}
+.modal-note{margin:0;font-size:13px;color:#56686d}
+.room-card .room-delete-dialog .room-delete-actions button,.course-card-wrap .room-delete-dialog .room-delete-actions button{display:inline-flex;align-items:center;justify-content:center;flex:1;max-width:170px;min-height:44px;padding:8px 18px;border:1px solid #9b1c31;border-radius:10px;background:#9b1c31;color:#fff;box-shadow:none;transform:none;font-size:15px;font-weight:600}
+.room-card .room-delete-dialog .room-delete-actions button.secondary,.course-card-wrap .room-delete-dialog .room-delete-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
+.room-card .app-modal,.course-card-wrap .app-modal{text-align:left;font-weight:400}
+.room-card .app-modal .modal-actions button,.course-card-wrap .app-modal .modal-actions button{display:inline-flex;align-items:center;grid-template-columns:none;min-height:42px;padding:8px 18px;border:1px solid #17766d;border-radius:10px;background:#17766d;color:#fff;box-shadow:none;transform:none;font-size:15px}
+.room-card .app-modal .modal-actions button.secondary,.course-card-wrap .app-modal .modal-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
+.room-card .app-modal .app-modal-close{display:grid;grid-template-columns:none;width:38px;height:38px;min-height:0;padding:0;box-shadow:none;transform:none;background:#fff;border:1px solid #d7e2e0}
+.course-card-wrap .course-card{padding-right:22px}
+.course-card-wrap .course-card small{padding-right:92px;min-height:38px;display:flex;align-items:center;margin-top:-8px}
+.course-card-foot{flex-wrap:wrap}
+.classroom-picker-grid .room-card .classroom-choice-link{padding-right:24px;padding-top:58px}
+.course-card-grid{grid-template-columns:repeat(auto-fill,minmax(270px,1fr))}
+.course-card strong{font-size:clamp(24px,2.2vw,30px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.course-card-foot span,.course-card-foot b{white-space:nowrap}

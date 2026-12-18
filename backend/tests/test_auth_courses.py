@@ -242,3 +242,28 @@ def test_delete_only_an_empty_classroom(client):
     assert client.delete(f"/api/v1/cohorts/{empty['id']}", headers=h).status_code == 404
     names = [c["name"] for c in client.get(f"/api/v1/courses/{course['id']}", headers=h).json()["cohorts"]]
     assert "TCT-9EMPTY" not in names and "CED-9TEST" in names
+
+
+def test_rename_and_delete_courses_and_rename_rooms(client):
+    h = as_user(INSTRUCTOR)
+    a = client.post("/api/v1/courses", headers=h, json={"code": "REN-A", "name": "x", "academic_year": 2568, "semester": 1}).json()
+    b = client.post("/api/v1/courses", headers=h, json={"code": "REN-B", "name": "y", "academic_year": 2568, "semester": 1}).json()
+
+    r = client.patch(f"/api/v1/courses/{a['id']}", json={"code": " REN-A2 ", "name": "ฝึกสอน ใหม่", "semester": 2}, headers=h)
+    assert r.status_code == 200 and (r.json()["code"], r.json()["name"], r.json()["semester"]) == ("REN-A2", "ฝึกสอน ใหม่", 2)
+    assert client.patch(f"/api/v1/courses/{b['id']}", json={"code": "REN-A2", "semester": 2}, headers=h).status_code == 409
+    assert client.patch(f"/api/v1/courses/{a['id']}", json={"code": "x"}, headers=as_user(STUDENT)).status_code == 403
+
+    room = client.post(f"/api/v1/courses/{a['id']}/cohorts", json={"name": "TCT-9A"}, headers=h).json()
+    client.post(f"/api/v1/courses/{a['id']}/cohorts", json={"name": "TCT-9B"}, headers=h)
+    assert client.patch(f"/api/v1/cohorts/{room['id']}", json={"name": "tct-9b"}, headers=h).status_code == 409
+    assert client.patch(f"/api/v1/cohorts/{room['id']}", json={"name": "tct-9a"}, headers=h).status_code == 200  # same room, new case
+    renamed = client.patch(f"/api/v1/cohorts/{room['id']}", json={"name": "TCT-9C"}, headers=h)
+    assert renamed.status_code == 200 and renamed.json()["name"] == "TCT-9C"
+
+    # a course whose rooms are empty can go, rooms and all; one with students cannot
+    assert client.delete(f"/api/v1/courses/{a['id']}", headers=h).status_code == 204
+    assert client.get(f"/api/v1/courses/{a['id']}", headers=h).status_code == 404
+    client.post(f"/api/v1/courses/{b['id']}/import", files={"file": ("r.xlsx", make_workbook())}, headers=h)
+    r = client.delete(f"/api/v1/courses/{b['id']}", headers=h)
+    assert r.status_code == 409 and "มีนักศึกษา" in r.json()["detail"]

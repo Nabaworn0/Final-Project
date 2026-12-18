@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { AlertTriangle, ArrowLeft, Plus, Trash2, Users } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeft, Plus, Users } from "lucide-react";
+import { DeleteButton, EditButton } from "@/components/item-actions";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
 /**
@@ -92,7 +93,9 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
             <Link className="classroom-choice-link" href={hrefFor(c.name)}>
               <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>{pick} →</b>
             </Link>
-            <DeleteRoom cohort={c} onDeleted={() => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.filter((y) => y.id !== c.id) } : x)); onDeleted?.(c); }} />
+            <RoomTools cohort={c}
+              onRenamed={(made) => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.map((y) => (y.id === made.id ? made : y)) } : x)); onAdded?.(made); }}
+              onDeleted={() => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.filter((y) => y.id !== c.id) } : x)); onDeleted?.(c); }} />
           </div>
         ))}
       </div>
@@ -125,63 +128,20 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
 /** Room names are unique within a course regardless of letter case. */
 export const sameRoom = (a: string, b: string | null) => !!b && a.toLowerCase() === b.toLowerCase();
 
-/**
- * The bin on a room card. Only a room without students can go (the API refuses the rest, since their
- * evaluations and feedback hang on the room), and only after a second click to confirm.
- */
-export function DeleteRoom({ cohort, onDeleted }: { cohort: Pick<Cohort, "id" | "name" | "students">; onDeleted: () => void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+/** The pencil and the bin on a room card. Renaming changes which sheet of a roster file fills the room. */
+function RoomTools({ cohort, onRenamed, onDeleted }: { cohort: Cohort; onRenamed: (c: Cohort) => void; onDeleted: () => void }) {
   const count = cohort.students.length;
-
-  // a modal <dialog> sits in the middle of the screen, dims the page, keeps focus inside and closes on Esc
-  const open = () => { setError(""); dialog.current?.showModal(); };
-  const close = () => dialog.current?.close();
-
-  async function remove() {
-    setBusy(true);
-    setError("");
-    try {
-      await api(`/cohorts/${cohort.id}`, { method: "DELETE" });
-      close();
-      onDeleted();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "ลบห้องไม่สำเร็จ");
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
-    <>
-      <button type="button" className="room-delete" aria-label={`ลบห้อง ${cohort.name}`} title={`ลบห้อง ${cohort.name}`} onClick={open}>
-        <Trash2 size={18} aria-hidden />
-      </button>
-      <dialog ref={dialog} className="room-delete-dialog" aria-labelledby={`del-${cohort.id}`}
-        onCancel={(e) => { if (busy) e.preventDefault(); }}
-        onClick={(e) => { if (e.target === dialog.current && !busy) close(); }}>
-        <div className="room-delete-body">
-          <span className={count > 0 ? "room-delete-icon is-warn" : "room-delete-icon"} aria-hidden>
-            {count > 0 ? <AlertTriangle size={26} /> : <Trash2 size={26} />}
-          </span>
-          <h2 id={`del-${cohort.id}`}>{count > 0 ? `ลบห้อง ${cohort.name} ไม่ได้` : `ลบห้อง ${cohort.name}?`}</h2>
-          {count > 0
-            ? <p>ห้องนี้มีนักศึกษา {count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับห้องนี้ จึงลบได้เฉพาะห้องที่ยังไม่มีนักศึกษา</p>
-            : <p>กลุ่มที่ว่างในห้องนี้จะถูกลบด้วย และกู้คืนไม่ได้</p>}
-          {error && <p className="room-delete-error" role="alert">{error}</p>}
-          <div className="room-delete-actions">
-            {count > 0 ? (
-              <button type="button" className="secondary" onClick={close} autoFocus>ปิด</button>
-            ) : (
-              <>
-                <button type="button" className="secondary" onClick={close} disabled={busy} autoFocus>ยกเลิก</button>
-                <button type="button" className="danger" onClick={remove} disabled={busy}>{busy ? "กำลังลบ…" : "ลบห้อง"}</button>
-              </>
-            )}
-          </div>
-        </div>
-      </dialog>
-    </>
+    <div className="card-tools">
+      <EditButton what={`ห้อง ${cohort.name}`} onDone={() => {}}
+        save={async (f) => onRenamed(await api<Cohort>(`/cohorts/${cohort.id}`, { method: "PATCH", json: { name: String(f.get("name")).trim() } }))}>
+        <label>ชื่อห้อง<input name="name" defaultValue={cohort.name} maxLength={80} required autoFocus /></label>
+        <p className="modal-note">การนำเข้า Excel จะเติมนักศึกษาเข้าห้องที่ชื่อตรงกับชื่อแผ่นงาน</p>
+      </EditButton>
+      <DeleteButton what={`ห้อง ${cohort.name}`}
+        note="กลุ่มที่ว่างในห้องนี้จะถูกลบด้วย และกู้คืนไม่ได้"
+        blocked={count > 0 ? `ห้องนี้มีนักศึกษา ${count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับห้องนี้ จึงลบได้เฉพาะห้องที่ยังไม่มีนักศึกษา` : undefined}
+        run={() => api(`/cohorts/${cohort.id}`, { method: "DELETE" })} onDone={onDeleted} />
+    </div>
   );
 }

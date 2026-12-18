@@ -11,7 +11,7 @@ from ..config import settings
 from ..db import get_session
 from ..models import Cohort, Course, Enrollment, ExamCommittee, StudentGroup, User, UserRole
 from ..schemas import (
-    CohortIn, CohortOut, CourseDetail, CourseIn, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
+    CohortIn, CohortOut, CourseDetail, CourseIn, CoursePatch, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
     ImportCohortReport, ImportReport, UserOut,
 )
 from ..security import hash_password
@@ -64,6 +64,37 @@ def list_courses(user: Annotated[User, Depends(current_user)], session: DB):
         )
     counts, rooms = _student_counts(session), _room_counts(session)
     return [_summary(c, counts, rooms) for c in session.scalars(query)]
+
+
+@router.patch("/courses/{course_id}", response_model=CourseSummary)
+def update_course(course_id: uuid.UUID, body: CoursePatch, _: Staff, session: DB):
+    course = session.get(Course, course_id)
+    if course is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบรายวิชา")
+    for key, value in body.model_dump(exclude_unset=True, exclude_none=True).items():
+        value = value.strip() if isinstance(value, str) else value
+        if value == "":
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "กรอกรหัสและชื่อวิชา")
+        setattr(course, key, value)
+    try:
+        session.commit()
+    except IntegrityError:
+        raise HTTPException(status.HTTP_409_CONFLICT, "มีรายวิชานี้ในภาคการศึกษานี้แล้ว") from None
+    return _summary(course, _student_counts(session), _room_counts(session))
+
+
+@router.delete("/courses/{course_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_course(course_id: uuid.UUID, _: Staff, session: DB):
+    """Remove a course with no students, with its empty rooms; one with students keeps their results."""
+    course = session.get(Course, course_id)
+    if course is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบรายวิชา")
+    students = _student_counts(session).get(course.id, 0)
+    if students:
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            f"รายวิชา {course.code} มีนักศึกษา {students} คน ลบได้เฉพาะรายวิชาที่ยังไม่มีนักศึกษา")
+    session.delete(course)
+    session.commit()
 
 
 def _load_course(session: Session, course_id: uuid.UUID) -> Course:
@@ -207,6 +238,22 @@ def add_cohort(course_id: uuid.UUID, body: CohortIn, _: Staff, session: DB):
     session.add(cohort)
     session.commit()
     return CohortOut(id=cohort.id, name=cohort.name, groups=[], students=[])
+
+
+@router.patch("/cohorts/{cohort_id}", response_model=CohortOut)
+def rename_cohort(cohort_id: uuid.UUID, body: CohortIn, _: Staff, session: DB):
+    cohort = session.get(Cohort, cohort_id)
+    if cohort is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบห้อง")
+    name = body.name.strip()
+    if not name:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "กรอกชื่อห้อง")
+    if session.scalar(select(Cohort.id).where(Cohort.course_id == cohort.course_id, Cohort.id != cohort.id,
+                                              func.lower(Cohort.name) == name.lower())):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"มีห้อง {name} ในรายวิชานี้แล้ว")
+    cohort.name = name
+    session.commit()
+    return next(c for c in get_course(cohort.course_id, _, session).cohorts if c.id == cohort.id)
 
 
 @router.delete("/cohorts/{cohort_id}", status_code=status.HTTP_204_NO_CONTENT)

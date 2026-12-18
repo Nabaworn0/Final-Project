@@ -195,6 +195,13 @@ class ImportReport(BaseModel):
     warnings: list[str]
 
 
+class CoursePatch(BaseModel):
+    code: str | None = Field(None, min_length=1, max_length=40)
+    name: str | None = Field(None, min_length=1, max_length=200)
+    academic_year: int | None = Field(None, ge=2500, le=2700)
+    semester: int | None = Field(None, ge=1, le=3)
+
+
 class CohortIn(BaseModel):
     name: str = Field(min_length=1, max_length=80, description="ชื่อห้องตรงกับชื่อแผ่นงานในไฟล์รายชื่อ เช่น CED-3DERA")
 
