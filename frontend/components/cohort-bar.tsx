@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, Plus, Trash2, Users } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { AlertTriangle, ArrowLeft, Plus, Trash2, Users } from "lucide-react";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
 /**
@@ -126,48 +126,58 @@ export const sameRoom = (a: string, b: string | null) => !!b && a.toLowerCase() 
  * evaluations and feedback hang on the room), and only after a second click to confirm.
  */
 export function DeleteRoom({ cohort, onDeleted }: { cohort: Pick<Cohort, "id" | "name" | "students">; onDeleted: () => void }) {
-  const [asking, setAsking] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const count = cohort.students.length;
+
+  // a modal <dialog> sits in the middle of the screen, dims the page, keeps focus inside and closes on Esc
+  const open = () => { setError(""); dialog.current?.showModal(); };
+  const close = () => dialog.current?.close();
 
   async function remove() {
     setBusy(true);
     setError("");
     try {
       await api(`/cohorts/${cohort.id}`, { method: "DELETE" });
+      close();
       onDeleted();
     } catch (err) {
       setError(err instanceof Error ? err.message : "ลบห้องไม่สำเร็จ");
+    } finally {
       setBusy(false);
     }
   }
 
   return (
     <>
-      <button type="button" className="room-delete" aria-label={`ลบห้อง ${cohort.name}`} title={`ลบห้อง ${cohort.name}`}
-        onClick={() => { setAsking(true); setError(""); }}>
+      <button type="button" className="room-delete" aria-label={`ลบห้อง ${cohort.name}`} title={`ลบห้อง ${cohort.name}`} onClick={open}>
         <Trash2 size={18} aria-hidden />
       </button>
-      {asking && (
-        <div className="room-delete-confirm" role="alertdialog" aria-label={`ลบห้อง ${cohort.name}`}>
-          {count > 0 ? (
-            <>
-              <p>ห้อง <strong>{cohort.name}</strong> มีนักศึกษา {count} คน จึงลบไม่ได้ เพราะผลประเมินและ Feedback ผูกกับห้องนี้</p>
-              <div><button type="button" className="secondary" onClick={() => setAsking(false)} autoFocus>ปิด</button></div>
-            </>
-          ) : (
-            <>
-              <p>ลบห้อง <strong>{cohort.name}</strong>? กลุ่มที่ว่างในห้องนี้จะถูกลบด้วย</p>
-              {error && <p className="room-delete-error" role="alert">{error}</p>}
-              <div>
+      <dialog ref={dialog} className="room-delete-dialog" aria-labelledby={`del-${cohort.id}`}
+        onCancel={(e) => { if (busy) e.preventDefault(); }}
+        onClick={(e) => { if (e.target === dialog.current && !busy) close(); }}>
+        <div className="room-delete-body">
+          <span className={count > 0 ? "room-delete-icon is-warn" : "room-delete-icon"} aria-hidden>
+            {count > 0 ? <AlertTriangle size={26} /> : <Trash2 size={26} />}
+          </span>
+          <h2 id={`del-${cohort.id}`}>{count > 0 ? `ลบห้อง ${cohort.name} ไม่ได้` : `ลบห้อง ${cohort.name}?`}</h2>
+          {count > 0
+            ? <p>ห้องนี้มีนักศึกษา {count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับห้องนี้ จึงลบได้เฉพาะห้องที่ยังไม่มีนักศึกษา</p>
+            : <p>กลุ่มที่ว่างในห้องนี้จะถูกลบด้วย และกู้คืนไม่ได้</p>}
+          {error && <p className="room-delete-error" role="alert">{error}</p>}
+          <div className="room-delete-actions">
+            {count > 0 ? (
+              <button type="button" className="secondary" onClick={close} autoFocus>ปิด</button>
+            ) : (
+              <>
+                <button type="button" className="secondary" onClick={close} disabled={busy} autoFocus>ยกเลิก</button>
                 <button type="button" className="danger" onClick={remove} disabled={busy}>{busy ? "กำลังลบ…" : "ลบห้อง"}</button>
-                <button type="button" className="secondary" onClick={() => setAsking(false)} disabled={busy} autoFocus>ยกเลิก</button>
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
-      )}
+      </dialog>
     </>
   );
 }

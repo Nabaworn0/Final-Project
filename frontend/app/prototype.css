@@ -631,3 +631,24 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .classroom-picker-grid .room-card:nth-child(3n+2) .classroom-choice-link{--r:#2563a8;--rb:#e1ecfa}
 .classroom-picker-grid .room-card:nth-child(3n+3) .classroom-choice-link{--r:#6d4bb0;--rb:#ece6f8}
 .classroom-picker-grid .room-card .classroom-choice-link{padding-right:60px}
+.room-delete-dialog{width:min(440px,calc(100vw - 32px));padding:0;border:0;border-radius:16px;background:#fff;color:#12323f;box-shadow:0 24px 64px #12323f40}
+.room-delete-dialog::backdrop{background:#12323f80;backdrop-filter:blur(2px)}
+.room-delete-dialog[open]{animation:room-dialog-in .16s ease-out}
+@keyframes room-dialog-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.room-delete-dialog[open]{animation:none}}
+.room-delete-body{display:grid;justify-items:center;gap:10px;padding:28px 28px 24px;text-align:center}
+.room-delete-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#fdf0f2;color:#9b1c31}
+.room-delete-icon.is-warn{background:#fff4dc;color:#9a5b00}
+.room-delete-body h2{margin:4px 0 0;font-size:21px;font-weight:700}
+.room-delete-body p{margin:0;font-size:15px;line-height:1.6;color:#3d5157}
+.room-delete-body .room-delete-error{color:#9b1c31;font-weight:600}
+.room-delete-actions{display:flex;justify-content:center;gap:10px;margin-top:10px;width:100%}
+.room-delete-actions button{flex:1;max-width:170px;min-height:44px;padding:8px 18px;border:1px solid #9b1c31;border-radius:10px;background:#9b1c31;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.room-delete-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
+.room-delete-actions button:hover:not(:disabled){filter:brightness(.95)}
+.room-delete-actions button:disabled{opacity:.6;cursor:not-allowed}
+.room-delete-actions button:focus-visible{outline:3px solid #17766d;outline-offset:2px}
+.room-card .room-delete-dialog .room-delete-actions button{display:inline-flex;align-items:center;justify-content:center;grid-template-columns:none;flex:1;max-width:170px;min-height:44px;padding:8px 18px;gap:0;border:1px solid #9b1c31;border-radius:10px;background:#9b1c31;color:#fff;box-shadow:none;transform:none;text-align:center;font-size:15px;font-weight:600}
+.room-card .room-delete-dialog .room-delete-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
+.room-card .room-delete-dialog{text-align:center;font-weight:400}
+.room-delete-dialog{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px)}
