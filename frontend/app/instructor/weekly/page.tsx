@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import { useUser } from "@/components/session";
-import { api, courseLabel, thaiDate, type WeeklyStudent } from "@/lib/api";
+import { api, thaiDate, type WeeklyStudent } from "@/lib/api";
 
 export default function Page() {
   return <Suspense><Weekly /></Suspense>;
@@ -32,7 +32,7 @@ function Weekly() {
   const groups = new Map<string, { title: string; rows: WeeklyStudent[] }>();
   for (const s of shown) {
     const key = s.group_id ?? s.enrollment_id;
-    const group = groups.get(key) ?? { title: `${courseLabel(s)} · กลุ่ม ${s.group_number}`, rows: [] };
+    const group = groups.get(key) ?? { title: `กลุ่ม ${s.group_number}`, rows: [] };
     group.rows.push(s);
     groups.set(key, group);
   }
@@ -40,7 +40,7 @@ function Weekly() {
   return (
     <div className="course-workspace">
       <section className="course-sheet-heading">
-        {courses.length > 1 && (
+        {!room && courses.length > 1 && (
           <div className="course-sheet-actions">
             <select value={courseId} onChange={(e) => router.push(`/instructor/weekly?course=${e.target.value}`)} aria-label="รายวิชา">
               {courses.map(([id, label]) => <option key={id} value={id}>{label}</option>)}

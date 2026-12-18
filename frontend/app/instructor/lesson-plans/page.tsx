@@ -39,7 +39,7 @@ function PlansByRoom() {
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
-        {courses && courses.length > 1 && (
+        {!room && courses && courses.length > 1 && (
           <div className="course-sheet-actions">
             <select value={courseId} onChange={(e) => router.push(`/instructor/lesson-plans?course=${e.target.value}`)} aria-label="รายวิชา">
               {courses.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name} · {c.semester}/{c.academic_year}</option>)}

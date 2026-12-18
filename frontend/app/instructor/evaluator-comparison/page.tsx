@@ -54,7 +54,7 @@ function Comparison() {
           <div className="segmented" role="group" aria-label="ครั้งสอบ">
             {(["midterm", "final"] as const).map((k) => <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? "is-on" : ""} onClick={() => go({ kind: k })}>{EXAM_LABEL[k]}</button>)}
           </div>
-          {courses && courses.length > 1 && (
+          {!room && courses && courses.length > 1 && (
             <select value={courseId} onChange={(e) => go({ course: e.target.value })} aria-label="รายวิชา">
               {courses.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name} · {c.semester}/{c.academic_year}</option>)}
             </select>

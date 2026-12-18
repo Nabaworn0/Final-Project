@@ -39,7 +39,7 @@ function Board() {
   return (
     <div className="course-workspace midterm-workspace">
       <section className="course-sheet-heading">
-        {courses && courses.length > 1 && (
+        {!room && courses && courses.length > 1 && (
           <div className="course-sheet-actions">
             <select value={courseId} onChange={(e) => router.push(`/instructor/exams/${kind}?course=${e.target.value}`)} aria-label="รายวิชา">
               {courses.map((c) => <option key={c.id} value={c.id}>{c.code} {c.name} · {c.semester}/{c.academic_year}</option>)}
@@ -107,7 +107,6 @@ function GroupCard({ kind, group, instructors, onChanged }: { kind: ExamKind; gr
     <article className="midterm-group-card">
       <header>
         <div>
-          <p className="card-label">{group.cohort}</p>
           <h3>กลุ่มที่ {group.number}{group.room ? ` · ห้อง ${group.room}` : ""}</h3>
           <span>{group.schedule ?? "ยังไม่ระบุวันเวลา"} · อาจารย์ประจำกลุ่ม: {group.instructor?.full_name ?? "ยังไม่กำหนด"}</span>
         </div>

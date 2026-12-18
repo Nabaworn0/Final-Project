@@ -91,13 +91,6 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
   const items = nav.filter((n) => !n.roles || n.roles.includes(user.role));
   const title = Object.entries(titles).find(([prefix]) => pathname.startsWith(prefix))?.[1] ?? "";
   const area = portal === "ADMIN" ? "ผู้ดูแลระบบ" : portal === "INSTRUCTOR" ? "อาจารย์" : "นักศึกษา";
-  // the name of a page in this area, for the back button ("ย้อนกลับ · รายวิชาและรายชื่อ")
-  const titleFor = (url: string) => {
-    const path = url.split("?")[0];
-    const named = [...Object.entries(titles), ...nav.map((n) => [n.href, n.label] as [string, string])]
-      .filter(([prefix]) => path.startsWith(prefix)).sort((a, b) => b[0].length - a[0].length);
-    return named[0]?.[1] ?? null;
-  };
   // top-right account label: only the role for local accounts; the person's name with the role
   // in brackets under it once they sign in through KMUTNB SSO
   const roleText = user.role === "admin" ? "Admin" : user.role === "instructor" ? "บุคลากร" : "นักศึกษา";
@@ -141,7 +134,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
             </div>
           </header>
           <div className="system-content">
-            <Suspense><BackBar roots={items.map((i) => i.href)} titleFor={titleFor} /></Suspense>
+            <Suspense><BackBar roots={items.map((i) => i.href)} /></Suspense>
             {children}
           </div>
         </section>
