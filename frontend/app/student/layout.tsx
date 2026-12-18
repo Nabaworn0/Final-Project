@@ -2,15 +2,16 @@
 
 import { WorkspaceShell, type NavItem } from "@/components/workspace-shell";
 import type { Role } from "@/lib/api";
+import { Award, FileText, LayoutDashboard, Mic, User } from "lucide-react";
 
 const roles: Role[] = ["student"];
 
 const nav: NavItem[] = [
-  { href: "/student/dashboard", label: "หน้าหลัก" },
-  { href: "/student/lesson-plans", label: "แผนการสอน" },
-  { href: "/student/teaching-sessions", label: "ซ้อมสอนกับ AI" },
-  { href: "/student/results", label: "ผลการประเมิน" },
-  { href: "/student/profile", label: "โปรไฟล์" },
+  { href: "/student/dashboard", label: "หน้าหลัก", icon: LayoutDashboard },
+  { href: "/student/lesson-plans", label: "แผนการสอน", icon: FileText },
+  { href: "/student/teaching-sessions", label: "ซ้อมสอนกับ AI", icon: Mic },
+  { href: "/student/results", label: "ผลการประเมิน", icon: Award },
+  { href: "/student/profile", label: "โปรไฟล์", icon: User },
 ];
 
 const titles = {

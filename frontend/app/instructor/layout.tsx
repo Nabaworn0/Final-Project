@@ -2,18 +2,19 @@
 
 import { WorkspaceShell, type NavItem } from "@/components/workspace-shell";
 import type { Role } from "@/lib/api";
+import { BookOpen, CalendarDays, ClipboardCheck, ClipboardList, FileText, Scale, TrendingUp, Users } from "lucide-react";
 
 const roles: Role[] = ["instructor", "admin"];
 
 const nav: NavItem[] = [
-  { href: "/instructor/courses", label: "รายวิชาและรายชื่อ" },
-  { href: "/instructor/students", label: "จัดกลุ่มและอาจารย์" },
-  { href: "/instructor/lesson-plans", label: "แผนการสอนนักศึกษา" },
-  { href: "/instructor/weekly", label: "ซ้อมสอนรายสัปดาห์" },
-  { href: "/instructor/exams/midterm", label: "สอบกลางภาค" },
-  { href: "/instructor/exams/final", label: "สอบปลายภาค" },
-  { href: "/instructor/progress", label: "พัฒนาการและ Feedback" },
-  { href: "/instructor/evaluator-comparison", label: "เปรียบเทียบกรรมการ" },
+  { href: "/instructor/courses", label: "รายวิชาและรายชื่อ", icon: BookOpen },
+  { href: "/instructor/students", label: "จัดกลุ่มและอาจารย์", icon: Users },
+  { href: "/instructor/lesson-plans", label: "แผนการสอนนักศึกษา", icon: FileText },
+  { href: "/instructor/weekly", label: "ซ้อมสอนรายสัปดาห์", icon: CalendarDays },
+  { href: "/instructor/exams/midterm", label: "สอบกลางภาค", icon: ClipboardCheck },
+  { href: "/instructor/exams/final", label: "สอบปลายภาค", icon: ClipboardList },
+  { href: "/instructor/progress", label: "พัฒนาการและ Feedback", icon: TrendingUp },
+  { href: "/instructor/evaluator-comparison", label: "เปรียบเทียบกรรมการ", icon: Scale },
 ];
 
 const titles = {

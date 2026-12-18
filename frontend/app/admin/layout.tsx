@@ -2,17 +2,18 @@
 
 import { WorkspaceShell, type NavItem } from "@/components/workspace-shell";
 import type { Role } from "@/lib/api";
+import { BookOpen, Cpu, GraduationCap, LayoutDashboard, ListChecks, Presentation, UserCog } from "lucide-react";
 
 const roles: Role[] = ["admin"];
 
 const nav: NavItem[] = [
-  { href: "/admin/overview", label: "ภาพรวมระบบ" },
-  { href: "/admin/courses", label: "รายวิชา" },
-  { href: "/admin/instructors", label: "บัญชีอาจารย์" },
-  { href: "/admin/students", label: "บัญชีนักศึกษา" },
-  { href: "/admin/rubrics", label: "เกณฑ์รูบริก" },
-  { href: "/admin/ai", label: "ตั้งค่า AI" },
-  { href: "/instructor/courses", label: "พื้นที่อาจารย์ ↗" },
+  { href: "/admin/overview", label: "ภาพรวมระบบ", icon: LayoutDashboard },
+  { href: "/admin/courses", label: "รายวิชา", icon: BookOpen },
+  { href: "/admin/instructors", label: "บัญชีอาจารย์", icon: UserCog },
+  { href: "/admin/students", label: "บัญชีนักศึกษา", icon: GraduationCap },
+  { href: "/admin/rubrics", label: "เกณฑ์รูบริก", icon: ListChecks },
+  { href: "/admin/ai", label: "ตั้งค่า AI", icon: Cpu },
+  { href: "/instructor/courses", label: "พื้นที่อาจารย์ ↗", icon: Presentation },
 ];
 
 const titles = {

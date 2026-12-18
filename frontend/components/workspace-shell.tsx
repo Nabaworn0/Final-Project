@@ -3,14 +3,15 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { KeyRound, LogOut, Menu, X, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { BackBar } from "@/components/back-bar";
 import { homeFor, SessionContext } from "@/components/session";
 import { api, type Role, type User } from "@/lib/api";
 
-export type NavItem = { href: string; label: string; soon?: boolean; roles?: Role[] };
+export type NavItem = { href: string; label: string; icon: LucideIcon; soon?: boolean; roles?: Role[] };
 
-/** Sidebar layout from the prototype; checks the session and the role before showing anything. */
+/** Menu down the left side (a drawer on phones); checks the session and the role before showing anything. */
 export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, children }: {
   portal: "ADMIN" | "INSTRUCTOR" | "STUDENT";
   roles: Role[];
@@ -104,39 +105,40 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
 
   return (
     <SessionContext.Provider value={user}>
-      <main className={`system-shell top-shell ${portal !== "STUDENT" ? "instructor-shell" : ""} ${menuOpen ? "menu-open" : ""}`}>
-        {/* menu across the top: account row, then the section tabs (a drop-down list on phones) */}
-        <header className="top-nav">
-          <div className="top-nav-row">
-            <Link className="wordmark top-brand" href={home} onClick={() => setMenuOpen(false)}>
-              <Image className="brand-logo top-brand-logo" src="/ced-logo-mark.png" width={40} height={40} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
-              <span><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
-            </Link>
+      <main className={`system-shell side-shell ${menuOpen ? "menu-open" : ""}`}>
+        <aside id="side-nav" className="side-nav">
+          <Link className="side-brand" href={home} onClick={() => setMenuOpen(false)}>
+            <Image src="/ced-logo-mark.png" width={44} height={44} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
+            <span><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
+          </Link>
+          <button className="side-close" type="button" aria-label="ปิดเมนู" onClick={() => setMenuOpen(false)}><X aria-hidden="true" /></button>
+          <nav className="side-links" aria-label={`เมนู${area}`}>
+            {items.map((item) => {
+              const Icon = item.icon;
+              if (item.soon) {
+                return <a key={item.label} className="nav-soon" aria-disabled="true" title="จะเปิดใช้ในส่วนถัดไป"><span className="side-icon"><Icon aria-hidden="true" /></span><span>{item.label}</span></a>;
+              }
+              const active = pathname.startsWith(item.href);
+              return (
+                <Link key={item.href} href={item.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>
+                  <span className="side-icon"><Icon aria-hidden="true" /></span><span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+          <div className="side-foot">
+            <Link href="/change-password" onClick={() => setMenuOpen(false)}><span className="side-icon"><KeyRound aria-hidden="true" /></span><span>{homeLabel.replace(" ↗", "")}</span></Link>
+            <button type="button" onClick={logout}><span className="side-icon"><LogOut aria-hidden="true" /></span><span>ออกจากระบบ</span></button>
+          </div>
+        </aside>
+        <section className="system-main">
+          <header className="side-topbar">
+            <button className="side-menu-button" type="button" aria-expanded={menuOpen} aria-controls="side-nav" aria-label="เปิดเมนู" onClick={() => setMenuOpen(true)}><Menu aria-hidden="true" /></button>
+            <div className="side-title"><p>พื้นที่{area}</p><h1>{title}</h1></div>
             <div className="top-account">
               <span className="top-avatar" aria-hidden="true">{shownName.trim().charAt(0).toUpperCase() || "?"}</span>
               <div className="top-user"><strong>{shownName}</strong>{user.sso && <small>({roleText})</small>}</div>
-              <Link className="top-password" href="/change-password">{homeLabel.replace(" ↗", "")}</Link>
-              <button type="button" className="top-logout" onClick={logout}>ออกจากระบบ</button>
-              <button className="top-menu-button" type="button" aria-expanded={menuOpen} aria-controls="top-tabs" aria-label="เปิดเมนู" onClick={() => setMenuOpen(!menuOpen)}>☰</button>
             </div>
-          </div>
-          <nav id="top-tabs" className="top-tabs" aria-label={`เมนู${area}`}>
-            {items.map((item) => {
-              if (item.soon) {
-                return <a key={item.label} className="nav-soon" aria-disabled="true" title="จะเปิดใช้ในส่วนถัดไป">{item.label}<small>เร็ว ๆ นี้</small></a>;
-              }
-              const active = pathname.startsWith(item.href);
-              return <Link key={item.href} href={item.href} className={active ? "active" : ""} aria-current={active ? "page" : undefined} onClick={() => setMenuOpen(false)}>{item.label}</Link>;
-            })}
-            <div className="top-tabs-account">
-              <Link href="/change-password" onClick={() => setMenuOpen(false)}>เปลี่ยนรหัสผ่าน</Link>
-              <button type="button" onClick={logout}>ออกจากระบบ</button>
-            </div>
-          </nav>
-        </header>
-        <section className="system-main">
-          <header className="system-topbar top-page-title">
-            <div><p>พื้นที่{area}</p><h1>{title}</h1></div>
           </header>
           <div className="system-content">
             <Suspense><BackBar roots={items.map((i) => i.href)} titleFor={titleFor} /></Suspense>
