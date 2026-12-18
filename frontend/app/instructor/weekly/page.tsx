@@ -52,7 +52,7 @@ function Weekly() {
           </div>
         )}
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} />
+      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูและเขียน Feedback" />
       {error && <div className="login-error" role="alert">{error}</div>}
       {students === null && !error && <p className="muted">กำลังโหลด…</p>}
       {students?.length === 0 && (
@@ -60,8 +60,8 @@ function Weekly() {
           ยังไม่มีนักศึกษา: ต้องเป็นอาจารย์ประจำกลุ่มก่อน (ตั้งได้ที่หน้า &quot;ห้องเรียน&quot;)
         </p></section>
       )}
-      {students && students.length > 0 && shown.length === 0 && <p className="muted">ห้องนี้ไม่มีนักศึกษาในกลุ่มที่คุณดูแล</p>}
-      {[...groups].map(([key, { title, rows }]) => (
+      {room && students && students.length > 0 && shown.length === 0 && <p className="muted">ห้องนี้ไม่มีนักศึกษาในกลุ่มที่คุณดูแล</p>}
+      {room && [...groups].map(([key, { title, rows }]) => (
         <section className="weekly-student-table" key={key} style={{ marginBottom: 22 }}>
           <div className="weekly-table-heading"><div><h3>{title}</h3></div><span>{rows.length} คน</span></div>
           <div className="course-table-wrap"><table>

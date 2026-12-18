@@ -52,3 +52,38 @@ def test_progress_and_evaluator_comparison(client, setup):  # noqa: F811
     assert lenient["mean_difference"] in (8.12, 8.13)
     empty = client.get(f"/api/v1/courses/{setup['course']}/evaluator-comparison/final", headers=as_user(INSTRUCTOR))
     assert empty.json()["students"] == [] and empty.json()["evaluators"] == []
+
+
+def test_practice_activity_counts_plans_and_practice_without_showing_them(client, setup):  # noqa: F811
+    import uuid as _uuid
+
+    from sqlalchemy import select as _select
+
+    from app.db import SessionLocal
+    from app.models import AnalysisJob, JobStatus, TeachingSession, User
+
+    url = f"/api/v1/courses/{setup['course']}/practice-activity"
+    assert client.get(url, headers=as_user(STUDENT)).status_code == 403
+    before = {r["enrollment_id"]: r for r in client.get(url, headers=as_user(INSTRUCTOR)).json()}
+    assert set(before) == {setup["e1"], setup["e2"]}
+    assert before[setup["e1"]]["cohort"] == "CED-TEST" and before[setup["e1"]]["group_number"] == 1
+
+    title = f"ซ้อมลับ {_uuid.uuid4().hex[:6]}"
+    with SessionLocal() as s:
+        student = s.scalar(_select(User).where(User.email == STUDENT))
+        done = TeachingSession(student_id=student.id, title=title, youtube_url="https://youtu.be/x", youtube_id="x")
+        pending = TeachingSession(student_id=student.id, title=title, youtube_url="https://youtu.be/y", youtube_id="y")
+        s.add_all([done, pending])
+        s.flush()
+        s.add_all([AnalysisJob(session_id=done.id, status=JobStatus.done, engine="t"),
+                   AnalysisJob(session_id=done.id, status=JobStatus.failed, engine="t"),
+                   AnalysisJob(session_id=pending.id, status=JobStatus.queued, engine="t")])
+        s.commit()
+
+    r = client.get(url, headers=as_user(INSTRUCTOR))
+    after = {row["enrollment_id"]: row for row in r.json()}
+    assert after[setup["e1"]]["sessions"] == before[setup["e1"]]["sessions"] + 2
+    assert after[setup["e1"]]["analyzed"] == before[setup["e1"]]["analyzed"] + 1
+    assert after[setup["e1"]]["last_practice_at"] is not None
+    assert after[setup["e2"]]["sessions"] == before[setup["e2"]]["sessions"]
+    assert title not in r.text  # counts only: clip titles stay the student's own

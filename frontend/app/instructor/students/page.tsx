@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
@@ -46,27 +45,10 @@ function ResponsibleWorkspace() {
           <p>{cohort ? "นักศึกษาแบ่งเป็นกลุ่มตามห้องฝึกสอน โดยมีอาจารย์ผู้รับผิดชอบกลุ่มละ 1 คน" : "เลือกห้องเรียนเพื่อดูรายชื่อ การแบ่งกลุ่ม และอาจารย์ผู้รับผิดชอบ"}</p>
         </div>
       </section>
-      <CohortBar courseId={courseId ?? undefined} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} onAdded={load} />
+      <CohortBar courseId={courseId ?? undefined} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} pick="ดูรายชื่อ" onAdded={load} />
 
       {error && <p className="form-message is-error" role="alert">{error}</p>}
       {courseId === "" && <section className="course-panel course-empty">ยังไม่มีรายวิชา — เริ่มจากเมนู “รายวิชาและรายชื่อ”</section>}
-
-      {course && !cohort && (
-        <section className="classroom-picker" aria-labelledby="responsible-classroom-title">
-          <div className="classroom-picker-heading">
-            <h3 id="responsible-classroom-title">ห้องเรียน · {course.code}</h3>
-            <p>เลือกห้องเพื่อดูนักศึกษาแต่ละกลุ่มและอาจารย์ผู้รับผิดชอบ</p>
-          </div>
-          <div className="classroom-picker-grid">
-            {course.cohorts.map((c) => (
-              <Link className="classroom-choice-link" href={roomHref(c.name)} key={c.id}>
-                <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>ดูรายชื่อ →</b>
-              </Link>
-            ))}
-          </div>
-          {course.cohorts.length === 0 && <p className="course-hint">ยังไม่มีห้อง — กด “เพิ่มห้อง” หรือนำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ”</p>}
-        </section>
-      )}
 
       {cohort && cohort.students.length === 0 && (
         <p className="course-hint">ห้องนี้ยังไม่มีนักศึกษา — นำเข้าไฟล์ Excel ที่เมนู “รายวิชาและรายชื่อ” โดยตั้งชื่อแผ่นงานว่า “{cohort.name}” (และ “แบ่งกลุ่ม {cohort.name}” ถ้ามีการแบ่งกลุ่ม)</p>

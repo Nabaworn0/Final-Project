@@ -54,11 +54,11 @@ function Board() {
           </div>
         )}
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} />
+      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick={`ดู${EXAM_LABEL[kind]}`} />
       {error && <div className="login-error" role="alert">{error}</div>}
       {courses?.length === 0 && <p className="muted">ยังไม่มีรายวิชา</p>}
       {board === null && courseId && !error && <p className="muted">กำลังโหลด…</p>}
-      {board && (
+      {board && room && (
         <>
           <section className="midterm-summary">
             <span>กลุ่ม <strong>{groups.length}</strong></span>

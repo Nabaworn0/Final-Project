@@ -72,12 +72,12 @@ function Progress() {
           )}
         </div>
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} />
+      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูพัฒนาการ" />
       {error && <div className="login-error" role="alert">{error}</div>}
       {courses?.length === 0 && <p className="muted">ยังไม่มีรายวิชา</p>}
       {!progress && courseId && !error && <p className="muted">กำลังโหลด…</p>}
 
-      {progress && rubric && (
+      {progress && rubric && room && (
         <>
           <section className="stat-tiles">
             <div><span>นักศึกษา</span><strong>{students.length}</strong><small>ได้ Feedback แล้ว {students.filter((s) => s.feedback_weeks.length).length} คน</small></div>

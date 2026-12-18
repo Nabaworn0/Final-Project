@@ -217,6 +217,11 @@ export type ProgressStudent = {
   student_number: string | null; full_name: string; final_team: number | null; feedback_weeks: number[];
   latest_feedback: WeeklyFeedback | null; midterm: ExamSummary; final: ExamSummary;
 };
+export type PracticeStudent = {
+  enrollment_id: string; cohort: string; group_number: number | null; seq: number; student_number: string | null; full_name: string;
+  plans: { id: string; title: string; latest_version: number; updated_at: string }[];
+  sessions: number; analyzed: number; last_practice_at: string | null;
+};
 export type CourseProgress = { course_id: string; rubric_id: string; students: ProgressStudent[] };
 export type EvaluatorScore = { evaluator: Person; total: number; criteria: CriterionTotal[] };
 export type ComparedStudent = {

@@ -9,18 +9,18 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session, selectinload
 
 from ..auth import require_role
 from ..db import get_session
 from ..models import (
-    Cohort, Course, Enrollment, Evaluation, EvaluationStatus, ExamCommittee, ExamKind, StudentGroup, User, UserRole,
-    WeeklyFeedback,
+    AnalysisJob, Cohort, Course, Enrollment, Evaluation, EvaluationStatus, ExamCommittee, ExamKind, JobStatus, LessonPlan,
+    LessonPlanVersion, StudentGroup, TeachingSession, User, UserRole, WeeklyFeedback,
 )
 from ..schemas import (
     ComparedStudent, CourseProgress, CriterionTotal, EvaluatorComparison, EvaluatorScore, EvaluatorTendency,
-    ExamSummary, PersonOut, ProgressStudent, WeeklyFeedbackOut,
+    ExamSummary, PersonOut, PracticePlan, PracticeStudent, ProgressStudent, WeeklyFeedbackOut,
 )
 from .evaluations import _totals, active_rubric
 
@@ -160,3 +160,34 @@ def evaluator_comparison(course_id: uuid.UUID, kind: ExamKind, _: Staff, session
     tendencies.sort(key=lambda t: t.evaluator.full_name)
     return EvaluatorComparison(course_id=course_id, rubric_id=rubric_id, kind=kind.value, threshold=FLAG_DIFFERENCE,
                                students=students, evaluators=tendencies)
+
+
+@router.get("/courses/{course_id}/practice-activity", response_model=list[PracticeStudent])
+def practice_activity(course_id: uuid.UUID, _: Staff, session: DB):
+    """Per student of a course: their lesson plans and how much they practised with the AI (counts, no content)."""
+    enrollments = _course_enrollments(session, course_id)
+    ids = [e.student_id for e in enrollments]
+    plans: dict[uuid.UUID, list[PracticePlan]] = {}
+    for plan, latest in session.execute(
+            select(LessonPlan, func.max(LessonPlanVersion.version_no))
+            .join(LessonPlanVersion, LessonPlanVersion.plan_id == LessonPlan.id)
+            .where(LessonPlan.owner_id.in_(ids)).group_by(LessonPlan.id)
+            .order_by(LessonPlan.updated_at.desc())):
+        plans.setdefault(plan.owner_id, []).append(PracticePlan(
+            id=plan.id, title=plan.title, latest_version=latest, updated_at=plan.updated_at))
+    practice = {row.student_id: row for row in session.execute(
+        select(TeachingSession.student_id, func.count(distinct(TeachingSession.id)).label("sessions"),
+               func.count(distinct(AnalysisJob.session_id)).filter(AnalysisJob.status == JobStatus.done).label("analyzed"),
+               func.max(TeachingSession.created_at).label("last"))
+        .outerjoin(AnalysisJob, AnalysisJob.session_id == TeachingSession.id)
+        .where(TeachingSession.student_id.in_(ids)).group_by(TeachingSession.student_id))}
+    out = []
+    for e in enrollments:
+        p = practice.get(e.student_id)
+        out.append(PracticeStudent(
+            enrollment_id=e.id, cohort=e.cohort.name, group_number=e.group.number if e.group else None, seq=e.seq,
+            student_number=e.student.student_number, full_name=e.student.full_name,
+            plans=plans.get(e.student_id, []), sessions=p.sessions if p else 0, analyzed=p.analyzed if p else 0,
+            last_practice_at=p.last if p else None,
+        ))
+    return out

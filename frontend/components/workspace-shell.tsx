@@ -108,7 +108,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
       <main className={`system-shell side-shell ${menuOpen ? "menu-open" : ""}`}>
         <aside id="side-nav" className="side-nav">
           <Link className="side-brand" href={home} onClick={() => setMenuOpen(false)}>
-            <Image src="/ced-logo-mark.png" width={44} height={44} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
+            <Image src="/ced-logo-mark.png" width={110} height={90} alt="ตราภาควิชาคอมพิวเตอร์ศึกษา" loading="eager" />
             <span><strong>CED Assessment</strong><small>FTE · KMUTNB</small></span>
           </Link>
           <button className="side-close" type="button" aria-label="ปิดเมนู" onClick={() => setMenuOpen(false)}><X aria-hidden="true" /></button>

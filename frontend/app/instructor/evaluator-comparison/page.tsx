@@ -65,11 +65,11 @@ function Comparison() {
           )}
         </div>
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={(r) => roomHref(r)} />
+      <CohortBar courseId={courseId} room={room} hrefFor={(r) => roomHref(r)} pick="เทียบคะแนนกรรมการ" />
       {error && <div className="login-error" role="alert">{error}</div>}
       {!data && courseId && !error && <p className="muted">กำลังโหลด…</p>}
 
-      {data && rubric && (
+      {data && rubric && room && (
         <>
           <section className="stat-tiles">
             <div><span>นักศึกษาที่มีผล</span><strong>{students.length}</strong><small>มีกรรมการ ≥ 2 คน {students.filter((s) => s.scores.length > 1).length} คน</small></div>

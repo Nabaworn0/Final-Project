@@ -599,3 +599,28 @@ class AiStatus(BaseModel):
     settings: AiSettings
     defaults: AiSettings
     asr_engine: str
+
+
+class PracticePlan(BaseModel):
+    id: uuid.UUID
+    title: str
+    latest_version: int
+    updated_at: datetime
+
+
+class PracticeStudent(BaseModel):
+    """What a student has done to practise: plans uploaded and how often they checked a clip with the AI.
+
+    Counts and dates only: the clips and AI results stay the student's own (decided 2026-12-08).
+    """
+
+    enrollment_id: uuid.UUID
+    cohort: str
+    group_number: int | None
+    seq: int
+    student_number: str | None
+    full_name: str
+    plans: list[PracticePlan]
+    sessions: int
+    analyzed: int
+    last_practice_at: datetime | None
