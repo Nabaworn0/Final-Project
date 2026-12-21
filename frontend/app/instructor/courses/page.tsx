@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
-import { FileSpreadsheet, Plus } from "lucide-react";
+import { FileSpreadsheet, Plus, Download } from "lucide-react";
 import { AttendanceSheetView } from "@/components/attendance-sheet";
 import { CohortBar } from "@/components/cohort-bar";
 import { CourseCards, CourseFields } from "@/components/course-cards";
@@ -145,11 +145,16 @@ function RosterImport({ courseId, cohortId, room, onImported }: { courseId: stri
       <div className="course-editor-heading">
         <div>
           <p className="course-hint">
-            ไฟล์ .xlsx ของภาควิชา: ระบบใช้แผ่นงานชื่อ “{room}” (และ “แบ่งกลุ่ม {room}” ถ้ามี) หรือแผ่นงานเดียวในไฟล์ · ห้องอื่นในไฟล์จะไม่ถูกแตะ
-            · นักศึกษาใหม่ได้บัญชี s&lt;รหัส&gt;@email.kmutnb.ac.th
-            รหัสผ่านเริ่มต้นคือรหัสนักศึกษา · นำเข้าซ้ำได้ ระบบไม่สร้างบัญชีซ้ำ
+            เลือกไฟล์ <b>รายชื่อนักศึกษาลงทะเบียน</b> (repclasslist.xlsx) ที่ดาวน์โหลดจากเว็บไซต์ได้เลย ไม่ต้องแก้ไฟล์
+            · หรือไฟล์ของภาควิชาที่มีแผ่นงานชื่อ “{room}”
+          </p>
+          <p className="course-hint">
+            นักศึกษาใหม่ได้บัญชี s&lt;เลขประจำตัว&gt;@email.kmutnb.ac.th รหัสผ่านเริ่มต้นคือเลขประจำตัว · นำเข้าซ้ำได้ ไม่สร้างบัญชีซ้ำ
           </p>
         </div>
+        <a className="ghost-link roster-template-link" href="/templates/roster-template.xlsx" download="แม่แบบรายชื่อนักศึกษา.xlsx">
+          <Download size={16} aria-hidden /> ดาวน์โหลดแม่แบบ
+        </a>
         <label className="solid-link" style={{ cursor: "pointer", whiteSpace: "nowrap" }}>
           {file ? "เปลี่ยนไฟล์" : "เลือกไฟล์ Excel"}
           <input className="course-file-input" type="file" accept=".xlsx" disabled={busy}
@@ -170,7 +175,7 @@ function RosterImport({ courseId, cohortId, room, onImported }: { courseId: stri
               </tbody>
             </table>
           </div>
-          {preview.warnings.map((w) => <p key={w} className="form-message is-error">{w}</p>)}
+          {preview.warnings.map((w) => <p key={w} className="form-message is-warn">{w}</p>)}
           <div className="course-actions">
             <button type="button" disabled={busy} onClick={() => send(file, false)}>ยืนยันนำเข้า</button>
             <button type="button" className="secondary" onClick={() => { setPreview(null); setFile(null); }}>ยกเลิก</button>

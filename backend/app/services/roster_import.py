@@ -1,7 +1,12 @@
 """Read the department's roster workbook (.xlsx).
 
 Each roster sheet (e.g. "CED-2DERA") is one cohort: a header row that contains
-"รหัสนักศึกษา", then one student per row. Attendance columns (ครั้งที่ 1-10) are ignored.
+"รหัสนักศึกษา" (or "เลขประจำตัว"), then one student per row. Attendance columns are ignored.
+Two layouts are read:
+- the department's sheet: ชื่อ and สกุล in two columns;
+- the registration website's class list (repclasslist.xlsx): a page heading (semester, course
+  code, section, teacher), then ลำดับ | เลขประจำตัว | ชื่อ - สกุล | กลุ่มเรียน | สัปดาห์ 1-16,
+  the whole name with its title (นาย / นางสาว) in one cell.
 A sheet named "แบ่งกลุ่ม <cohort>" splits that cohort into groups laid out side by side:
 row 1 holds "กลุ่มที่ N" | "อาจารย์ - ห้อง" | room code, row 2 the headers, then students.
 """
@@ -14,6 +19,11 @@ from openpyxl import load_workbook
 
 GROUP_PREFIX = "แบ่งกลุ่ม"
 ID_HEADER = "รหัสนักศึกษา"
+ID_HEADERS = (ID_HEADER, "เลขประจำตัว")
+# titles the registration website puts before the first name; longest first
+TITLES = re.compile(r"^(?:นางสาว|น\.ส\.|นาง|นาย|ว่าที่\s*ร\.?\s*ต\.?\s*(?:หญิง)?|ดร\.)\s*")
+TERM = re.compile(r"ภาคการศึกษา\s*(\d)\s*/\s*(\d{4})")
+COURSE_CODE = re.compile(r"วิชา\s+(\d{6,})")
 
 
 class RosterError(ValueError):
@@ -44,6 +54,18 @@ class RosterCohort:
     name: str
     students: list[RosterStudent] = field(default_factory=list)
     groups: list[RosterGroup] = field(default_factory=list)
+    # from the page heading of the registration website's list, when there is one
+    semester: int | None = None
+    academic_year: int | None = None
+    course_code: str | None = None
+
+
+def split_name(value: object) -> tuple[str, str]:
+    """'นายสมชาย  ใจดี' -> ('สมชาย', 'ใจดี'): drop the title, first word is the first name."""
+    text = _text(value)
+    bare = TITLES.sub("", text, count=1)
+    parts = (bare or text).split(" ", 1)
+    return parts[0], parts[1] if len(parts) > 1 else ""
 
 
 def normalize_student_number(value: object) -> str | None:
@@ -59,22 +81,41 @@ def _text(value: object) -> str:
 
 
 def _read_roster(rows: list[tuple]) -> list[RosterStudent]:
-    header_index = next((i for i, row in enumerate(rows) if any(_text(c) == ID_HEADER for c in row)), None)
+    header_index = next((i for i, row in enumerate(rows) if any(_text(c) in ID_HEADERS for c in row)), None)
     if header_index is None:
         return []
     header = [_text(c) for c in rows[header_index]]
-    id_col = header.index(ID_HEADER)
+    id_col = next(i for i, h in enumerate(header) if h in ID_HEADERS)
     name_col = next((i for i, h in enumerate(header) if h.startswith("ชื่อ")), id_col + 1)
-    surname_col = header.index("สกุล") if "สกุล" in header else name_col + 1
+    if "สกุล" in header:
+        surname_col: int | None = header.index("สกุล")
+    elif name_col + 1 >= len(header) or not header[name_col + 1]:
+        surname_col = name_col + 1  # "ชื่อ - สกุล" spread over two columns
+    else:
+        surname_col = None  # the whole name in one cell, the next column is something else
     students: list[RosterStudent] = []
     for row in rows[header_index + 1:]:
         number = normalize_student_number(row[id_col] if id_col < len(row) else None)
         if number is None:
             continue
-        first = _text(row[name_col]) if name_col < len(row) else ""
-        last = _text(row[surname_col]) if surname_col < len(row) else ""
+        cell = row[name_col] if name_col < len(row) else None
+        if surname_col is None:
+            first, last = split_name(cell)
+        else:
+            first = TITLES.sub("", _text(cell), count=1) or _text(cell)
+            last = _text(row[surname_col]) if surname_col < len(row) else ""
         students.append(RosterStudent(number, first, last, len(students) + 1))
     return students
+
+
+def _read_heading(rows: list[tuple], cohort: "RosterCohort") -> None:
+    for row in rows[:10]:
+        for cell in row:
+            text = _text(cell)
+            if (m := TERM.search(text)) and cohort.semester is None:
+                cohort.semester, cohort.academic_year = int(m.group(1)), int(m.group(2))
+            if (m := COURSE_CODE.search(text)) and cohort.course_code is None:
+                cohort.course_code = m.group(1)
 
 
 def _read_groups(rows: list[tuple]) -> tuple[list[RosterGroup], dict[str, RosterStudent]]:
@@ -113,6 +154,7 @@ def parse_roster(data: bytes) -> list[RosterCohort]:
         students = _read_roster(rows)
         if students:
             cohorts[name] = RosterCohort(name, students)
+            _read_heading(rows, cohorts[name])
     for name, rows in sheets.items():
         if not name.startswith(GROUP_PREFIX):
             continue
@@ -129,5 +171,5 @@ def parse_roster(data: bytes) -> list[RosterCohort]:
                 known.add(number)
         cohort.groups = sorted(groups, key=lambda g: g.number)
     if not cohorts:
-        raise RosterError(f"ไม่พบแผ่นงานที่มีหัวคอลัมน์ “{ID_HEADER}”")
+        raise RosterError(f"ไม่พบแผ่นงานที่มีหัวคอลัมน์ “{ID_HEADER}” หรือ “เลขประจำตัว”")
     return sorted(cohorts.values(), key=lambda c: c.name)

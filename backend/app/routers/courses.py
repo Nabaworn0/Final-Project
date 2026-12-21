@@ -182,8 +182,13 @@ async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, sessio
             name=c.name, students=len(c.students), groups=len(c.groups),
             ungrouped=sum(1 for s in c.students if s.student_number not in grouped),
         ))
+        if c.semester and (c.semester, c.academic_year) != (course.semester, course.academic_year):
+            warnings.append(f"ไฟล์เป็นภาคการศึกษา {c.semester}/{c.academic_year} "
+                            f"แต่รายวิชานี้คือ {course.semester}/{course.academic_year} ตรวจว่าเลือกไฟล์ถูกเทอม")
+        if c.course_code and c.course_code != course.code.replace("-", "").strip():
+            warnings.append(f"ไฟล์เป็นรหัสวิชา {c.course_code} แต่รายวิชานี้ใช้รหัส {course.code}")
         if not c.groups:
-            warnings.append(f"{c.name}: ไม่พบแผ่นงาน “แบ่งกลุ่ม {c.name}” นักศึกษาจะยังไม่มีห้อง")
+            warnings.append(f"{c.name}: ไฟล์ไม่มีการแบ่งกลุ่ม นักศึกษาจะยังไม่มีกลุ่ม จัดได้ในเมนู “จัดกลุ่ม”")
     for number, user in existing.items():
         if user.role != UserRole.student:
             warnings.append(f"รหัส {number} เป็นบัญชีที่ไม่ใช่นักศึกษา จะข้ามไป")

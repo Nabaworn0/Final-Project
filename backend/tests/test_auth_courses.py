@@ -297,3 +297,49 @@ def test_import_into_one_room_only(client):
     assert len(rooms["tct-9test"]["students"]) == 1
     missing = client.post(url + "/import", params={"cohort": other["id"]}, files={"file": ("r.xlsx", make_workbook())}, headers=h)
     assert missing.status_code == 422 and "ห้องอื่น" in missing.json()["detail"]
+
+
+def make_classlist(term: str = "2/2569") -> bytes:
+    """A fake class list laid out like the registration website's repclasslist.xlsx."""
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sheet"
+    ws.append(["มหาวิทยาลัยเทคโนโลยีพระจอมเกล้าพระนครเหนือ"] + [None] * 7 + ["รายชื่อนักศึกษาลงทะเบียน"])
+    ws.append([f" มจพ. กรุงเทพฯ  ภาคการศึกษา {term}"])
+    ws.append(["ระดับปริญญาตรีเทียบโอน 2 - 3 ปี"])
+    ws.append(["วิชา  999999999  วิชาทดสอบ   3(3-0-6)  ตอน  2", None, None, None, None, "ผู้สอน อาจารย์ ทดสอบ"])
+    ws.append(["วันเวลาเรียน พฤ. 09:00-12:00 ห้องเรียน 99-999", None, None, None, None, "วันเวลาสอบ -"])
+    ws.append([])
+    ws.append(["ลำดับ", "เลขประจำตัว", "ชื่อ - สกุล", "กลุ่มเรียน", "สัปดาห์"])
+    ws.append([" ", "นักศึกษา", " ", " ", "1", "2", "3"])
+    ws.append(["1", "99-999999-4001-1", "นายสมชาย  ทดลองดี", "WEB-9TEST รอบเช้า"])
+    ws.append(["2", "99-999999-4002-1", "นางสาวสมหญิง  ตัวอย่าง ณ ทดสอบ", "WEB-9TEST รอบเช้า"])
+    ws.append(["พิมพ์ ณ วันที่ 12/21/2026 5:42:04 PM", None, None, None, "1/1"])
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def test_parse_registration_class_list():
+    [c] = parse_roster(make_classlist())
+    assert [(s.student_number, s.first_name, s.last_name, s.seq) for s in c.students] == [
+        ("9999999940011", "สมชาย", "ทดลองดี", 1),
+        ("9999999940021", "สมหญิง", "ตัวอย่าง ณ ทดสอบ", 2),
+    ]
+    assert (c.semester, c.academic_year, c.course_code, c.groups) == (2, 2569, "999999999", [])
+
+
+def test_import_registration_class_list_into_a_room(client):
+    h = as_user(INSTRUCTOR)
+    course = client.post("/api/v1/courses", headers=h, json={"code": "999999999", "name": "x", "academic_year": 2569, "semester": 2}).json()
+    url = f"/api/v1/courses/{course['id']}"
+    room = client.post(url + "/cohorts", json={"name": "web-9test"}, headers=h).json()
+    params = {"cohort": room["id"], "dry_run": "true"}
+    preview = client.post(url + "/import", params=params, files={"file": ("repclasslist.xlsx", make_classlist())}, headers=h).json()
+    assert preview["new_accounts"] == 2 and not any("ภาคการศึกษา" in w or "รหัสวิชา" in w for w in preview["warnings"])
+    wrong = client.post(url + "/import", params=params, files={"file": ("r.xlsx", make_classlist("1/2569"))}, headers=h).json()
+    assert any("1/2569" in w for w in wrong["warnings"])
+    params["dry_run"] = "false"
+    assert client.post(url + "/import", params=params, files={"file": ("r.xlsx", make_classlist())}, headers=h).status_code == 200
+    [cohort] = client.get(url, headers=h).json()["cohorts"]
+    assert [s["student"]["full_name"] for s in cohort["students"]] == ["สมชาย ทดลองดี", "สมหญิง ตัวอย่าง ณ ทดสอบ"]

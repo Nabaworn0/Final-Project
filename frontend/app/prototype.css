@@ -811,3 +811,5 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .attendance-term th{white-space:normal;padding:10px 8px}.attendance-term td{padding:10px 8px}
 .classroom-picker-heading.is-tools{justify-content:flex-end;margin-bottom:18px}
 .attendance-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+.roster-template-link{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.form-message.is-warn{background:#fff7e0;border-color:#f0d58a;color:#7a5a00}
