@@ -77,7 +77,7 @@
 ```
 backend/
   app/
-    routers/       auth, users, courses, lesson_plans, teaching_sessions, evaluations, dashboard, admin
+    routers/       auth, sso, users, courses, lesson_plans, teaching_sessions, evaluations, dashboard, admin
     services/      extraction, miap_mapping, roster_import, youtube, asr, llm, pipeline, storage, runtime_settings
     models.py  schemas.py  rubric_data.py  worker.py  main.py
   alembic/versions/  migration 0001–0009
@@ -223,7 +223,7 @@ npx --prefix frontend tsc --noEmit -p frontend   # TypeScript
 | 4 | การประเมิน: Feedback รายสัปดาห์, สอบกลางภาค/ปลายภาค (คู่), กรรมการหลายคน, หน้าผลของนักศึกษา | ✅ |
 | 5 | Dashboard นักศึกษา/อาจารย์, เปรียบเทียบคะแนนระหว่างกรรมการ | ✅ |
 | 6 | หน้าผู้ดูแล: เกณฑ์รูบริก (รุ่นใหม่ + เปิดใช้), ตั้งค่า AI (สถานะ, โมเดล, ความยาวคลิป) | ✅ |
-| 7 | KMUTNB SSO (รอสิทธิ์จากมหาวิทยาลัย) | ⬜ |
+| 7 | KMUTNB SSO: โค้ดพร้อม รอลงทะเบียนแอป ([docs/SSO.md](docs/SSO.md)) | 🟡 |
 | 8 | Deploy ขึ้นเซิร์ฟเวอร์ของภาควิชา | ⬜ |
 | 9 | ทดลองใช้จริง (นักศึกษา 30 คน, อาจารย์ 3 คน: ก.พ. 2570) และประเมินผล | ⬜ |
 

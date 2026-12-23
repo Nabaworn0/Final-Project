@@ -47,7 +47,8 @@ def list_users(
     session: Annotated[Session, Depends(get_session)],
     role: UserRole | None = None,
 ) -> list[User]:
-    query = select(User).order_by(User.role, User.full_name)
+    # staff still asking for access through SSO are listed by /users/access-requests, not here
+    query = select(User).where(User.access_request.is_(None)).order_by(User.role, User.full_name)
     if role is not None:
         query = query.where(User.role == role)
     return list(session.scalars(query))
@@ -111,5 +112,46 @@ def update_user(
             setattr(user, key, value.strip() if isinstance(value, str) else value)
     if body.is_active is False:
         session.execute(delete(AuthSession).where(AuthSession.user_id == user.id))
+    session.commit()
+    return user
+
+
+# Instructor access asked for through KMUTNB SSO (routers/sso.py)
+@router.get("/access-requests", response_model=list[UserOut])
+def access_requests(
+    _: Annotated[User, Depends(require_role(UserRole.admin))],
+    session: Annotated[Session, Depends(get_session)],
+) -> list[User]:
+    return list(session.scalars(select(User).where(User.access_request == "pending").order_by(User.created_at)))
+
+
+def _request(session: Session, user_id: uuid.UUID) -> User:
+    user = session.get(User, user_id)
+    if user is None or user.access_request != "pending":
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบคำขอนี้ หรือมีการตัดสินแล้ว")
+    return user
+
+
+@router.post("/{user_id}/access-request/approve", response_model=UserOut)
+def approve_access(
+    user_id: uuid.UUID,
+    _: Annotated[User, Depends(require_role(UserRole.admin))],
+    session: Annotated[Session, Depends(get_session)],
+) -> User:
+    user = _request(session, user_id)
+    user.access_request = None
+    user.is_active = True
+    session.commit()
+    return user
+
+
+@router.post("/{user_id}/access-request/reject", response_model=UserOut)
+def reject_access(
+    user_id: uuid.UUID,
+    _: Annotated[User, Depends(require_role(UserRole.admin))],
+    session: Annotated[Session, Depends(get_session)],
+) -> User:
+    user = _request(session, user_id)
+    user.access_request = "rejected"
     session.commit()
     return user

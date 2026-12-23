@@ -30,6 +30,9 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
     # True until the user replaces the initial password (the student number).
     must_change_password: Mapped[bool] = mapped_column(default=False)
+    # staff who came in through KMUTNB SSO without an account: new / pending / rejected
+    # (inactive until an admin approves; NULL for every ordinary account)
+    access_request: Mapped[str | None] = mapped_column(String(10))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

@@ -9,6 +9,7 @@ export type User = {
   must_change_password: boolean;
   sso?: boolean; // signed in through KMUTNB SSO
   is_active: boolean;
+  access_request?: "new" | "pending" | "rejected" | null; // staff asking for instructor access through SSO
 };
 
 export type CourseSummary = {

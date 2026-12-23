@@ -8,8 +8,28 @@ export default function InstructorsPage() {
   const [list, setList] = useState<User[] | null>(null);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
-  const load = () => api<User[]>("/users?role=instructor").then(setList).catch((e) => setMessage({ text: e.message, error: true }));
+  const [requests, setRequests] = useState<User[]>([]);
+
+  const load = () => {
+    api<User[]>("/users?role=instructor").then(setList).catch((e) => setMessage({ text: e.message, error: true }));
+    // staff who signed in through KMUTNB SSO and asked for instructor access
+    api<User[]>("/users/access-requests").then(setRequests).catch(() => setRequests([]));
+  };
   useEffect(() => { load(); }, []);
+
+  async function decide(user: User, decision: "approve" | "reject") {
+    if (decision === "reject" && !confirm(`ปฏิเสธคำขอของ ${user.full_name}?`)) return;
+    setMessage(null);
+    try {
+      await api(`/users/${user.id}/access-request/${decision}`, { method: "POST" });
+      setMessage({ text: decision === "approve"
+        ? `อนุมัติ ${user.full_name} แล้ว — เข้าสู่ระบบด้วย KMUTNB SSO ได้ทันที`
+        : `ปฏิเสธคำขอของ ${user.full_name} แล้ว` });
+      load();
+    } catch (e) {
+      setMessage({ text: (e as Error).message, error: true });
+    }
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,6 +47,28 @@ export default function InstructorsPage() {
 
   return (
     <div className="course-workspace">
+      {requests.length > 0 && (
+        <section className="weekly-student-table access-requests">
+          <div className="weekly-table-heading"><h3>คำขอสิทธิ์อาจารย์ (KMUTNB SSO)</h3><span>{requests.length} คำขอรออนุมัติ</span></div>
+          <div className="course-table-wrap">
+            <table>
+              <thead><tr><th style={{ minWidth: 200 }}>ชื่อ-สกุล</th><th>อีเมล</th><th>จัดการ</th></tr></thead>
+              <tbody>
+                {requests.map((u) => (
+                  <tr key={u.id}>
+                    <td>{u.full_name}</td>
+                    <td>{u.email}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <button type="button" className="weekly-feedback-action" onClick={() => decide(u, "approve")}>อนุมัติ</button>{" "}
+                      <button type="button" className="weekly-feedback-action" onClick={() => decide(u, "reject")}>ปฏิเสธ</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       <section className="course-sheet-editor">
         <div className="course-editor-heading"><div><h3>เพิ่มอาจารย์</h3></div></div>
         <form onSubmit={onSubmit}>

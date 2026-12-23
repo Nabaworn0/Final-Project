@@ -19,6 +19,18 @@ class Settings(BaseSettings):
     session_hours: int = 12
     cookie_secure: bool = False
     cors_origins: list[str] = ["http://localhost:3000"]
+    # one-click sign-in to the seeded test student/instructor on the login page (testing only)
+    demo_login: bool = False
+    # KMUTNB SSO (OAuth 2.0). Off until client id, secret and redirect URI are all set.
+    # The redirect URI must match the one registered at sso.kmutnb.ac.th exactly, e.g.
+    # http://localhost:3000/api/v1/auth/sso/callback (the web app forwards /api/v1 here).
+    sso_base_url: str = "https://sso.kmutnb.ac.th"
+    sso_client_id: str = ""
+    sso_client_secret: str = ""
+    sso_redirect_uri: str = ""
+    sso_scope: str = "openid profile email student_info"
+    # PKCE (S256) is listed in the SSO discovery document; turn off if the server refuses it
+    sso_pkce: bool = True
     # background jobs (Celery) and speech recognition
     redis_url: str = "redis://localhost:6379/0"
     asr_engine: str = "openthai-edge"

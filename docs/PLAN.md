@@ -82,7 +82,7 @@
 | evaluations | แบบประเมิน, กรรมการ, คู่ปลายภาค, ร่าง/ส่ง/ดึงกลับ, ผลของนักศึกษา, Feedback รายสัปดาห์ | ✅ |
 | dashboard | `GET /courses/{id}/progress`, `GET /courses/{id}/evaluator-comparison/{kind}` | ✅ |
 | admin | `GET/POST /rubrics`, `POST /rubrics/{id}/activate`, `DELETE /rubrics/{id}`, `GET /admin/ai`, `PUT /admin/ai/settings` | ✅ |
-| SSO | KMUTNB OAuth 2.0 callback | ⬜ |
+| SSO | KMUTNB OAuth 2.0 + PKCE: login, callback, ผูกบัญชี (docs/SSO.md) รอ Client ID | 🟡 |
 
 ## 6. หน้าจอ
 

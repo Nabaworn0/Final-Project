@@ -120,6 +120,7 @@ class UserOut(BaseModel):
     student_number: str | None
     must_change_password: bool
     is_active: bool
+    access_request: str | None = None
     # signed in through KMUTNB SSO: the top bar then shows the person's name
     sso_subject: str | None = Field(default=None, exclude=True)
 
