@@ -133,7 +133,7 @@ function RoomTools({ cohort, onRenamed, onDeleted }: { cohort: Cohort; onRenamed
         <p className="modal-note">การนำเข้า Excel จะเติมนักศึกษาเข้าห้องที่ชื่อตรงกับชื่อแผ่นงาน</p>
       </EditButton>
       <DeleteButton what={`ห้อง ${cohort.name}`}
-        note="กลุ่มที่ว่างในห้องนี้จะถูกลบด้วย และกู้คืนไม่ได้"
+        note="กลุ่มที่ว่างในห้องนี้จะถูกลบด้วย"
         blocked={count > 0 ? `ห้องนี้มีนักศึกษา ${count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับห้องนี้ จึงลบได้เฉพาะห้องที่ยังไม่มีนักศึกษา` : undefined}
         run={() => api(`/cohorts/${cohort.id}`, { method: "DELETE" })} onDone={onDeleted} />
     </div>

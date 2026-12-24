@@ -1,69 +1,36 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
-import { AlertTriangle, Pencil, Trash2 } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Pencil, Trash2 } from "lucide-react";
+import { askConfirm } from "@/components/confirm-dialog";
 import { Modal } from "@/components/modal";
 
 /**
- * The bin on a card. It asks in a dialog in the middle of the screen; when `blocked` is set the thing cannot
- * go (e.g. a room with students, whose evaluations hang on it) and the dialog says why instead.
+ * The bin on a card. It asks first; when `blocked` is set the thing cannot go (e.g. a room with students,
+ * whose evaluations hang on it) and the dialog says why instead.
  */
-export function DeleteButton({ what, note, blocked, run, onDone }: {
+export function DeleteButton({ what, note, blocked, permanent = true, run, onDone }: {
   /** e.g. "ห้อง TCT-1" */
   what: string;
-  note: string;
+  note?: string;
   blocked?: string;
+  /** false when it can be brought back (an account that is only switched off) */
+  permanent?: boolean;
   run: () => Promise<unknown>;
   onDone: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const close = () => dialog.current?.close();
-
   async function remove() {
-    setBusy(true);
-    setError("");
-    try {
-      await run();
-      close();
-      onDone();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "ลบไม่สำเร็จ");
-    } finally {
-      setBusy(false);
-    }
+    const ok = await askConfirm({
+      title: blocked ? `ลบ${what} ไม่ได้` : `ลบ${what}?`,
+      note: blocked ?? note, blocked: !!blocked, permanent, run, confirmLabel: "ลบ", busyLabel: "กำลังลบ…",
+    });
+    if (ok) onDone();
   }
 
   return (
-    <>
-      <button type="button" className="card-tool is-delete" aria-label={`ลบ${what}`} title={`ลบ${what}`}
-        onClick={() => { setError(""); dialog.current?.showModal(); }}>
-        <Trash2 size={18} aria-hidden />
-      </button>
-      <dialog ref={dialog} className="room-delete-dialog" aria-label={`ลบ${what}`}
-        onCancel={(e) => { if (busy) e.preventDefault(); }}
-        onClick={(e) => { if (e.target === dialog.current && !busy) close(); }}>
-        <div className="room-delete-body">
-          <span className={blocked ? "room-delete-icon is-warn" : "room-delete-icon"} aria-hidden>
-            {blocked ? <AlertTriangle size={26} /> : <Trash2 size={26} />}
-          </span>
-          <h2>{blocked ? `ลบ${what} ไม่ได้` : `ลบ${what}?`}</h2>
-          <p>{blocked ?? note}</p>
-          {error && <p className="room-delete-error" role="alert">{error}</p>}
-          <div className="room-delete-actions">
-            {blocked ? (
-              <button type="button" className="secondary" onClick={close} autoFocus>ปิด</button>
-            ) : (
-              <>
-                <button type="button" className="secondary" onClick={close} disabled={busy} autoFocus>ยกเลิก</button>
-                <button type="button" className="danger" onClick={remove} disabled={busy}>{busy ? "กำลังลบ…" : "ลบ"}</button>
-              </>
-            )}
-          </div>
-        </div>
-      </dialog>
-    </>
+    <button type="button" className="card-tool is-delete" aria-label={`ลบ${what}`} title={`ลบ${what}`} onClick={remove}>
+      <Trash2 size={18} aria-hidden />
+    </button>
   );
 }
 

@@ -611,47 +611,11 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .classroom-picker-grid .room-card{flex:1 1 260px;max-width:340px}
 .classroom-picker-grid .room-card .classroom-choice-link{flex:1;max-width:none}
 .room-card>a{flex:1;min-width:0}
-.room-delete{position:absolute;top:12px;right:12px;display:grid;place-items:center;width:38px;height:38px;padding:0;border:1px solid #f0c9cf;border-radius:10px;background:#fff;color:#9b1c31;cursor:pointer;opacity:.85}
-.course-workspace .room-delete{min-height:38px;padding:0;border:1px solid #f0c9cf;border-radius:10px;background:#fff;color:#9b1c31}
-.room-delete:hover,.course-workspace .room-delete:hover{opacity:1;background:#fdf0f2;border-color:#9b1c31}
-.room-delete:focus-visible{outline:3px solid #9b1c31;outline-offset:2px;opacity:1}
-.room-delete-confirm{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:18px 20px;border:1px solid #e3b5bd;border-radius:12px;background:#fffafb;box-shadow:0 12px 28px #12323f1f}
-.room-delete-confirm p{margin:0;font-size:14px;line-height:1.5;color:#12323f}
-.room-delete-confirm .room-delete-error{color:#9b1c31;font-weight:600}
-.room-delete-confirm div{display:flex;gap:8px;flex-wrap:wrap}
-.room-delete-confirm button,.course-workspace .room-delete-confirm button{min-height:38px;padding:6px 16px;border:1px solid #9b1c31;border-radius:8px;background:#9b1c31;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
-.room-delete-confirm button.secondary,.course-workspace .room-delete-confirm button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
-.room-delete-confirm button:disabled{opacity:.6;cursor:not-allowed}
-.classroom-picker-grid .room-card .room-delete{display:grid;grid-template-columns:none;place-items:center;width:38px;height:38px;min-height:0;padding:0;gap:0;border:1px solid #f0c9cf;border-radius:10px;background:#fff;box-shadow:none;color:#9b1c31;transform:none}
-.classroom-picker-grid .room-card .room-delete:hover{background:#fdf0f2;border-color:#9b1c31;transform:none;box-shadow:none}
-.classroom-picker-grid .room-card .room-delete-confirm button{display:inline-flex;grid-template-columns:none;min-height:38px;padding:6px 16px;box-shadow:none;transform:none;border-radius:8px}
-.classroom-picker-grid .room-card .room-delete-confirm button:not(.secondary){background:#9b1c31;color:#fff;border-color:#9b1c31}
-.classroom-picker-grid .room-card .room-delete-confirm button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
 .classroom-picker-grid .room-card:nth-child(3n+1) .classroom-choice-link{--r:#17766d;--rb:#dff3ef}
 .classroom-picker-grid .room-card:nth-child(3n+2) .classroom-choice-link{--r:#2563a8;--rb:#e1ecfa}
 .classroom-picker-grid .room-card:nth-child(3n+3) .classroom-choice-link{--r:#6d4bb0;--rb:#ece6f8}
 .classroom-picker-grid .room-card .classroom-choice-link{padding-right:60px}
-.room-delete-dialog{width:min(440px,calc(100vw - 32px));padding:0;border:0;border-radius:16px;background:#fff;color:#12323f;box-shadow:0 24px 64px #12323f40}
-.room-delete-dialog::backdrop{background:#12323f80;backdrop-filter:blur(2px)}
-.room-delete-dialog[open]{animation:room-dialog-in .16s ease-out}
 @keyframes room-dialog-in{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.room-delete-dialog[open]{animation:none}}
-.room-delete-body{display:grid;justify-items:center;gap:10px;padding:28px 28px 24px;text-align:center}
-.room-delete-icon{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:#fdf0f2;color:#9b1c31}
-.room-delete-icon.is-warn{background:#fff4dc;color:#9a5b00}
-.room-delete-body h2{margin:4px 0 0;font-size:21px;font-weight:700}
-.room-delete-body p{margin:0;font-size:15px;line-height:1.6;color:#3d5157}
-.room-delete-body .room-delete-error{color:#9b1c31;font-weight:600}
-.room-delete-actions{display:flex;justify-content:center;gap:10px;margin-top:10px;width:100%}
-.room-delete-actions button{flex:1;max-width:170px;min-height:44px;padding:8px 18px;border:1px solid #9b1c31;border-radius:10px;background:#9b1c31;color:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
-.room-delete-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
-.room-delete-actions button:hover:not(:disabled){filter:brightness(.95)}
-.room-delete-actions button:disabled{opacity:.6;cursor:not-allowed}
-.room-delete-actions button:focus-visible{outline:3px solid #17766d;outline-offset:2px}
-.room-card .room-delete-dialog .room-delete-actions button{display:inline-flex;align-items:center;justify-content:center;grid-template-columns:none;flex:1;max-width:170px;min-height:44px;padding:8px 18px;gap:0;border:1px solid #9b1c31;border-radius:10px;background:#9b1c31;color:#fff;box-shadow:none;transform:none;text-align:center;font-size:15px;font-weight:600}
-.room-card .room-delete-dialog .room-delete-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
-.room-card .room-delete-dialog{text-align:center;font-weight:400}
-.room-delete-dialog{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px)}
 .app-modal{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px);width:min(480px,calc(100vw - 32px));padding:0;border:0;border-radius:16px;background:#fff;color:#12323f;box-shadow:0 24px 64px #12323f40;overflow:auto}
 .app-modal.is-wide{width:min(760px,calc(100vw - 32px))}
 .app-modal::backdrop{background:#12323f80;backdrop-filter:blur(2px)}
@@ -698,8 +662,6 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .card-tool:focus-visible{outline:3px solid #17766d;outline-offset:2px}
 .classroom-picker-grid .room-card .classroom-choice-link{padding-right:100px}
 .modal-note{margin:0;font-size:13px;color:#56686d}
-.room-card .room-delete-dialog .room-delete-actions button,.course-card-wrap .room-delete-dialog .room-delete-actions button{display:inline-flex;align-items:center;justify-content:center;flex:1;max-width:170px;min-height:44px;padding:8px 18px;border:1px solid #9b1c31;border-radius:10px;background:#9b1c31;color:#fff;box-shadow:none;transform:none;font-size:15px;font-weight:600}
-.room-card .room-delete-dialog .room-delete-actions button.secondary,.course-card-wrap .room-delete-dialog .room-delete-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
 .room-card .app-modal,.course-card-wrap .app-modal{text-align:left;font-weight:400}
 .room-card .app-modal .modal-actions button,.course-card-wrap .app-modal .modal-actions button{display:inline-flex;align-items:center;grid-template-columns:none;min-height:42px;padding:8px 18px;border:1px solid #17766d;border-radius:10px;background:#17766d;color:#fff;box-shadow:none;transform:none;font-size:15px}
 .room-card .app-modal .modal-actions button.secondary,.course-card-wrap .app-modal .modal-actions button.secondary{background:#fff;color:#12323f;border-color:#b9c9c7}
@@ -844,3 +806,28 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .access-requests .weekly-table-heading span{color:#8a6110}
 .roster-template-link{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 .form-message.is-warn{background:#fff7e0;border-color:#f0d58a;color:#7a5a00}
+/* the site's one confirm dialog (components/confirm-dialog.tsx) */
+.confirm-dialog{--c:#9b1c31;--c-dark:#7f1427;--c-soft:#fdf0f2;--c-ring:#f8dce1;position:fixed;inset:0;margin:auto;width:min(420px,calc(100vw - 32px));height:fit-content;max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:20px;background:#fff;color:#12323f;box-shadow:0 28px 72px #12323f4d;overflow:auto}
+.confirm-dialog.is-warn{--c:#8f5400;--c-dark:#744400;--c-soft:#fff6e3;--c-ring:#fce9c2}
+.confirm-dialog.is-primary{--c:#17766d;--c-dark:#115d56;--c-soft:#e9f6f3;--c-ring:#cfeae4}
+.confirm-dialog::backdrop{background:#12323f8c;backdrop-filter:blur(3px)}
+.confirm-dialog[open]{animation:room-dialog-in .18s ease-out}
+.confirm-dialog[open]::backdrop{animation:confirm-fade .18s ease-out}
+@keyframes confirm-fade{from{opacity:0}}
+.confirm-body{display:grid;justify-items:center;padding:32px 28px 24px;text-align:center}
+.confirm-icon{display:grid;place-items:center;width:60px;height:60px;margin:8px 8px 22px;border-radius:50%;background:var(--c-ring);color:var(--c);box-shadow:0 0 0 9px var(--c-soft)}
+.confirm-body h2{margin:0;font-size:22px;font-weight:700;line-height:1.4;overflow-wrap:anywhere;text-wrap:balance}
+.confirm-text{display:grid;justify-items:center;gap:12px;width:100%;margin-top:10px}
+.confirm-text p{margin:0;font-size:15px;line-height:1.65;color:#3d5157;text-wrap:pretty}
+.confirm-target{max-width:100%;padding:8px 16px;border:1px solid #d7e2e0;border-radius:10px;background:#f4f8f7;font-size:16px;font-weight:600;line-height:1.5;overflow-wrap:anywhere}
+.confirm-text .confirm-permanent{display:inline-flex;align-items:center;gap:6px;color:var(--c);font-size:14px;font-weight:600}
+.confirm-error{width:100%;margin:16px 0 0;padding:10px 14px;border-radius:10px;background:#fdf0f2;color:#9b1c31;font-size:14px;font-weight:600;line-height:1.5}
+.confirm-actions{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:12px;width:100%;margin-top:26px}
+.confirm-actions button{min-height:48px;padding:8px 14px;border:1px solid var(--c);border-radius:12px;background:var(--c);color:#fff;font-size:16px;font-weight:600;transition:background .15s,border-color .15s}
+.confirm-actions .is-confirm:hover:not(:disabled){background:var(--c-dark);border-color:var(--c-dark)}
+.confirm-actions .is-cancel{border-color:#b9c9c7;background:#fff;color:#12323f}
+.confirm-actions .is-cancel:hover:not(:disabled){background:#f0f5f4}
+.confirm-actions button:disabled{opacity:.6;cursor:not-allowed}
+.confirm-actions button:focus-visible{outline:3px solid #17766d;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.confirm-dialog[open],.confirm-dialog[open]::backdrop{animation:none}}
+@media (max-width:420px){.confirm-body{padding:26px 20px 20px}}

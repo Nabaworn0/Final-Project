@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
+import { askConfirm } from "@/components/confirm-dialog";
 import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
 import { useUser } from "@/components/session";
 import { api, thaiDate, type WeeklyStudent } from "@/lib/api";
@@ -114,7 +115,7 @@ function FeedbackDialog({ student, canWrite, onClose, onSaved }: {
   }
 
   async function remove(w: number) {
-    if (!confirm(`ลบ Feedback สัปดาห์ที่ ${w}?`)) return;
+    if (!(await askConfirm({ title: `ลบ Feedback สัปดาห์ที่ ${w}?`, permanent: true, confirmLabel: "ลบ" }))) return;
     setPending(true);
     try {
       await api(`/weekly-feedback/${student.enrollment_id}/${w}`, { method: "DELETE" });

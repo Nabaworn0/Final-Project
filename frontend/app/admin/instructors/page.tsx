@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { UserX } from "lucide-react";
+import { askConfirm } from "@/components/confirm-dialog";
 import { UserTable } from "@/components/user-table";
 import { api, type User } from "@/lib/api";
 
@@ -18,7 +20,7 @@ export default function InstructorsPage() {
   useEffect(() => { load(); }, []);
 
   async function decide(user: User, decision: "approve" | "reject") {
-    if (decision === "reject" && !confirm(`ปฏิเสธคำขอของ ${user.full_name}?`)) return;
+    if (decision === "reject" && !(await askConfirm({ title: "ปฏิเสธคำขอนี้?", target: user.full_name, tone: "warn", icon: UserX, confirmLabel: "ปฏิเสธคำขอ" }))) return;
     setMessage(null);
     try {
       await api(`/users/${user.id}/access-request/${decision}`, { method: "POST" });

@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ClipboardCheck } from "lucide-react";
+import { askConfirm } from "@/components/confirm-dialog";
 import { api, score, thaiDate, type Rubric, type RubricDraft, type RubricSummary } from "@/lib/api";
 
 const toDraft = (r: Rubric): RubricDraft => ({
@@ -51,12 +53,15 @@ export default function RubricsPage() {
     }
   }
 
-  const activate = (r: RubricSummary) => {
-    if (!confirm(`เปิดใช้แบบประเมินรุ่นที่ ${r.version}?\nการประเมินที่เริ่มหลังจากนี้จะใช้รุ่นนี้ ส่วนที่เริ่มไปแล้วยังใช้รุ่นเดิม`)) return;
+  const activate = async (r: RubricSummary) => {
+    if (!(await askConfirm({
+      title: `เปิดใช้แบบประเมินรุ่นที่ ${r.version}?`, tone: "primary", icon: ClipboardCheck, confirmLabel: "เปิดใช้",
+      note: "การประเมินที่เริ่มหลังจากนี้จะใช้รุ่นนี้ ส่วนที่เริ่มไปแล้วยังใช้รุ่นเดิม",
+    }))) return;
     act(async () => { await api(`/rubrics/${r.id}/activate`, { method: "POST" }); await load(); await open(r.id); }, `เปิดใช้รุ่นที่ ${r.version} แล้ว`);
   };
-  const remove = (r: RubricSummary) => {
-    if (!confirm(`ลบแบบประเมินรุ่นที่ ${r.version}? (ลบถาวร)`)) return;
+  const remove = async (r: RubricSummary) => {
+    if (!(await askConfirm({ title: `ลบแบบประเมินรุ่นที่ ${r.version}?`, permanent: true, confirmLabel: "ลบ" }))) return;
     act(async () => {
       await api(`/rubrics/${r.id}`, { method: "DELETE" });
       const rows = await load();

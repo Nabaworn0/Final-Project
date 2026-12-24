@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { CircleStop } from "lucide-react";
 import { AudioPlayer } from "@/components/audio-player";
+import { askConfirm } from "@/components/confirm-dialog";
 import { JobStatus } from "@/components/job-status";
 import { StageTimingView } from "@/components/stage-timing";
 import { YouTubePlayer, type PlayerHandle } from "@/components/youtube-player";
@@ -71,7 +73,11 @@ export function TeachingSessionView({ id }: { id: string }) {
   }
 
   async function cancel() {
-    if (!confirm("ยกเลิกการวิเคราะห์ครั้งนี้? คลิปและผลครั้งก่อน (ถ้ามี) ยังอยู่ และเริ่มวิเคราะห์ใหม่ได้ภายหลัง")) return;
+    if (!(await askConfirm({
+      title: "หยุดการวิเคราะห์ครั้งนี้?", target: ts?.title, tone: "warn", icon: CircleStop,
+      confirmLabel: "หยุดวิเคราะห์", cancelLabel: "วิเคราะห์ต่อ",
+      note: "คลิปและผลครั้งก่อน (ถ้ามี) ยังอยู่ และเริ่มวิเคราะห์ใหม่ได้ภายหลัง",
+    }))) return;
     setCancelling(true);
     setError("");
     try {
@@ -86,8 +92,11 @@ export function TeachingSessionView({ id }: { id: string }) {
   }
 
   async function remove() {
-    const what = ts?.source === "audio" ? "ไฟล์เสียง" : "คลิปบน YouTube ไม่ถูกลบ";
-    if (!confirm(`ลบ “${ts?.title}” พร้อมข้อความถอดเสียงและผลวิเคราะห์? ลบแล้วกู้คืนไม่ได้ (${ts?.source === "audio" ? `ลบ${what}ด้วย` : what})`)) return;
+    if (!(await askConfirm({
+      title: "ลบการซ้อมสอนนี้?", target: ts?.title, permanent: true, confirmLabel: "ลบ",
+      note: ts?.source === "audio" ? "ไฟล์เสียง ข้อความถอดเสียง และผลวิเคราะห์จะถูกลบทั้งหมด"
+        : "ข้อความถอดเสียงและผลวิเคราะห์จะถูกลบ ส่วนคลิปบน YouTube ยังอยู่",
+    }))) return;
     try {
       await api(`/teaching-sessions/${id}`, { method: "DELETE" });
       router.replace(listHref);

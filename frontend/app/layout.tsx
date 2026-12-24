@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Thai, Manrope } from "next/font/google";
+import { ConfirmHost } from "@/components/confirm-dialog";
 import "./globals.css";
 import "./prototype.css";
 
@@ -24,7 +25,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="th" className={`${plexThai.variable} ${manrope.variable}`}>
-      <body>{children}</body>
+      <body>{children}<ConfirmHost /></body>
     </html>
   );
 }

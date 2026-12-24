@@ -217,7 +217,7 @@ function InstructorSelect({ group, instructors, taken, onChange }: { group: Grou
 
 function DeleteGroup({ group, onChange }: { group: Group; onChange: () => void }) {
   return (
-    <DeleteButton what={`กลุ่มที่ ${group.number}`} note="กลุ่มนี้ยังไม่มีนักศึกษา ลบแล้วกู้คืนไม่ได้"
+    <DeleteButton what={`กลุ่มที่ ${group.number}`} note="กลุ่มนี้ยังไม่มีนักศึกษา"
       run={() => api(`/groups/${group.id}`, { method: "DELETE" })} onDone={onChange} />
   );
 }
@@ -256,7 +256,7 @@ function InstructorManager({ instructors, onChange }: { instructors: User[]; onC
                 <label>ชื่อ–สกุล<input name="full_name" defaultValue={u.full_name} required maxLength={200} autoFocus /></label>
                 <label>อีเมล<input name="email" type="email" defaultValue={u.email} required /></label>
               </EditButton>
-              <DeleteButton what={`อาจารย์ ${u.full_name}`} onDone={onChange}
+              <DeleteButton what={`อาจารย์ ${u.full_name}`} permanent={false} onDone={onChange}
                 note="บัญชีจะถูกปิด เข้าสู่ระบบไม่ได้ และไม่แสดงให้เลือกเป็นอาจารย์ประจำกลุ่ม ผลประเมินที่เคยให้ไว้ยังอยู่ (แอดมินเปิดบัญชีคืนได้)"
                 run={() => api(`/users/${u.id}`, { method: "PATCH", json: { is_active: false } })} />
             </div>}

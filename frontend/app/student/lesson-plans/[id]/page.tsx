@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
+import { askConfirm } from "@/components/confirm-dialog";
 import { LessonPlanDetail } from "@/components/lesson-plan-detail";
 import { api, type LessonPlan } from "@/lib/api";
 
@@ -41,7 +42,10 @@ function StudentPlan() {
   }
 
   async function remove() {
-    if (!confirm(`ลบแผน “${plan?.title}” และไฟล์ทุกเวอร์ชัน? ลบแล้วกู้คืนไม่ได้`)) return;
+    if (!(await askConfirm({
+      title: "ลบแผนการสอนนี้?", target: plan?.title, permanent: true, confirmLabel: "ลบแผน",
+      note: "ไฟล์ทุกเวอร์ชันของแผนนี้จะถูกลบด้วย",
+    }))) return;
     try {
       await api(`/lesson-plans/${id}`, { method: "DELETE" });
       router.replace("/student/lesson-plans");

@@ -45,7 +45,7 @@ export function CourseCards({ hrefFor, courses: given, onChanged, children }: {
               <CourseFields course={c} />
             </EditButton>
             <DeleteButton what={`รายวิชา ${c.code}`} onDone={changed}
-              note={c.cohort_count ? `ห้องเรียนที่ว่าง ${c.cohort_count} ห้องในรายวิชานี้จะถูกลบด้วย และกู้คืนไม่ได้` : "กู้คืนไม่ได้"}
+              note={c.cohort_count ? `ห้องเรียนที่ว่าง ${c.cohort_count} ห้องในรายวิชานี้จะถูกลบด้วย` : undefined}
               blocked={c.student_count ? `รายวิชานี้มีนักศึกษา ${c.student_count} คน ผลประเมินและ Feedback ของนักศึกษาผูกกับรายวิชานี้ จึงลบได้เฉพาะรายวิชาที่ยังไม่มีนักศึกษา` : undefined}
               run={() => api(`/courses/${c.id}`, { method: "DELETE" })} />
           </div>

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { UserMinus } from "lucide-react";
+import { askConfirm } from "@/components/confirm-dialog";
 import { api, type Cohort, type User } from "@/lib/api";
 
 const COLORS = ["#17766d", "#2563a8", "#6d4bb0", "#b4304b", "#9a5b00", "#0f7c8c", "#4d7c0f", "#a3368a"];
@@ -87,7 +89,10 @@ export function GroupWheel({ cohort, instructors, onChange, onError }: {
 
   async function resetStudents() {
     const grouped = cohort.students.filter((s) => s.group_number !== null);
-    if (!grouped.length || !window.confirm(`นำนักศึกษา ${grouped.length} คนออกจากกลุ่มทั้งหมด เพื่อสุ่มใหม่?`)) return;
+    if (!grouped.length || !(await askConfirm({
+      title: "นำทุกคนออกจากกลุ่ม?", tone: "warn", icon: UserMinus, confirmLabel: "นำออกทั้งหมด",
+      note: `นักศึกษา ${grouped.length} คนจะกลับไปเป็นยังไม่มีกลุ่ม เพื่อสุ่มใหม่`,
+    }))) return;
     try {
       for (const s of grouped) await api(`/cohorts/${cohort.id}/students/${s.student.id}`, { method: "PATCH", json: { group_id: null } });
       onChange();

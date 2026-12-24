@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { KeyRound, UserX } from "lucide-react";
+import { askConfirm } from "@/components/confirm-dialog";
 import { api, type User } from "@/lib/api";
 
 /** Account list with reset-password and enable/disable actions (admin only). */
@@ -16,7 +18,10 @@ export function UserTable({ title, users, onChange, columns, loading = false }: 
   async function resetPassword(user: User) {
     let body = {};
     if (user.role === "student") {
-      if (!confirm(`รีเซ็ตรหัสผ่านของ ${user.full_name} กลับเป็นรหัสนักศึกษา?`)) return;
+      if (!(await askConfirm({
+        title: "รีเซ็ตรหัสผ่าน?", target: user.full_name, tone: "warn", icon: KeyRound, confirmLabel: "รีเซ็ต",
+        note: "รหัสผ่านจะกลับเป็นรหัสนักศึกษา และต้องตั้งรหัสใหม่เมื่อเข้าระบบ",
+      }))) return;
     } else {
       const temp = prompt(`รหัสผ่านชั่วคราวใหม่ของ ${user.full_name} (อย่างน้อย 8 ตัว)`);
       if (!temp) return;
@@ -32,7 +37,10 @@ export function UserTable({ title, users, onChange, columns, loading = false }: 
   }
 
   async function toggleActive(user: User) {
-    if (user.is_active && !confirm(`ระงับบัญชีของ ${user.full_name}? ผู้ใช้จะเข้าระบบไม่ได้จนกว่าจะเปิดใหม่`)) return;
+    if (user.is_active && !(await askConfirm({
+      title: "ระงับบัญชีนี้?", target: user.full_name, tone: "warn", icon: UserX, confirmLabel: "ระงับบัญชี",
+      note: "ผู้ใช้จะเข้าระบบไม่ได้จนกว่าจะเปิดใหม่",
+    }))) return;
     try {
       await api(`/users/${user.id}`, { method: "PATCH", json: { is_active: !user.is_active } });
       onChange();

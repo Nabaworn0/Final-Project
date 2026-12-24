@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Send } from "lucide-react";
+import { askConfirm } from "@/components/confirm-dialog";
 import { api, EVAL_STATUS_LABEL, EXAM_LABEL, score, thaiDate, type Evaluation, type ExamKind, type Rubric } from "@/lib/api";
 
 const steps = (max: number) => Array.from({ length: max * 2 + 1 }, (_, i) => i / 2);
@@ -88,8 +90,11 @@ export default function Page() {
   }
 
   const save = () => run(() => api<Evaluation>(`/evaluations/${kind}/${enrollment}`, { method: "PUT", json: body() }), "บันทึกร่างแล้ว");
-  const submit = () => {
-    if (!confirm("ส่งผลการประเมินให้นักศึกษาเห็น? (ดึงกลับมาแก้ได้ภายหลัง)")) return;
+  const submit = async () => {
+    if (!(await askConfirm({
+      title: "ส่งผลการประเมิน?", tone: "primary", icon: Send, confirmLabel: "ส่งผล",
+      note: "นักศึกษาจะเห็นคะแนนและความคิดเห็นทันที ดึงกลับมาแก้ได้ภายหลัง",
+    }))) return;
     setSending(true);
     run(async () => {
       await api<Evaluation>(`/evaluations/${kind}/${enrollment}`, { method: "PUT", json: body() });
