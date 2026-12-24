@@ -14,6 +14,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 
 from sqlalchemy import select
+from sqlalchemy.orm.exc import StaleDataError
 
 from ..config import settings
 from ..db import SessionLocal
@@ -22,11 +23,36 @@ from . import asr, llm, runtime_settings
 from .youtube import DownloadError, download_audio
 
 log = logging.getLogger(__name__)
+CANCEL_CHECK_S = 1.0  # how often a running step looks whether the student cancelled
+
+
+class JobCancelled(Exception):
+    """The job's row is gone: the student cancelled the run or deleted the recording."""
+
+
+def _get(session, job_id) -> AnalysisJob:
+    job = session.get(AnalysisJob, job_id)
+    if job is None:
+        raise JobCancelled
+    return job
+
+
+def _check_cancelled(job_id) -> None:
+    with SessionLocal() as session:
+        if session.scalar(select(AnalysisJob.id).where(AnalysisJob.id == job_id)) is None:
+            raise JobCancelled
+
+
+def _fail(job_id, error: str) -> None:
+    try:
+        _update(job_id, status=JobStatus.failed, error=error, finished_at=datetime.now(UTC))
+    except (JobCancelled, StaleDataError):
+        log.info("job %s was cancelled", job_id)
 
 
 def _update(job_id, **fields) -> None:
     with SessionLocal() as session:
-        job = session.get(AnalysisJob, job_id)
+        job = _get(session, job_id)
         for key, value in fields.items():
             setattr(job, key, value)
         session.commit()
@@ -62,7 +88,7 @@ def _transcribe(job_id, video_id, uploaded, engine_name, audio_dir, downloader, 
     duration = round(len(audio) / asr.SAMPLE_RATE, 2)
     del audio
     with SessionLocal() as session:
-        job = session.get(AnalysisJob, job_id)
+        job = _get(session, job_id)
         job.transcript = Transcript(engine=engine.name, duration_s=duration,
                                     processing_s=round(time.monotonic() - started, 2), segments=segments)
         session.commit()
@@ -101,14 +127,22 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
 
     audio_dir = settings.upload_dir / "audio" / str(job_id)
     last = [0]
+    checked = [time.monotonic()]
 
     def progress(lo: int, hi: int) -> Callable[[float], None]:
         def report(fraction: float) -> None:
+            if time.monotonic() - checked[0] >= CANCEL_CHECK_S:
+                checked[0] = time.monotonic()
+                _check_cancelled(job_id)
             value = lo + int(fraction * (hi - lo))
             if value > last[0]:
                 last[0] = value
                 _update(job_id, progress=value)
         return report
+
+    def chat_unless_cancelled(*args) -> dict:
+        _check_cancelled(job_id)  # one call takes minutes on a CPU: don't start another for nobody
+        return chat(*args)
 
     try:
         if saved_segments is None:
@@ -126,27 +160,28 @@ def run_job(job_id, *, downloader: Callable = download_audio, engine_loader: Cal
             started = time.monotonic()
             try:
                 model = ai["llm_model"]
-                labels = llm.label_segments(segments, structured, chat, model, progress(50, 85))
-                stages = llm.review_stages(segments, labels, structured, chat, model, progress(85, 99))
+                labels = llm.label_segments(segments, structured, chat_unless_cancelled, model, progress(50, 85))
+                stages = llm.review_stages(segments, labels, structured, chat_unless_cancelled, model, progress(85, 99))
             finally:
                 if chat is llm.ollama_chat:
                     llm.unload(model)
             with SessionLocal() as session:
-                job = session.get(AnalysisJob, job_id)
+                job = _get(session, job_id)
                 job.alignment = AlignmentResult(
                     plan_version_id=plan_version_id, model=model,
                     processing_s=round(time.monotonic() - started, 2), segment_stages=labels, stages=stages)
                 session.commit()
 
         _update(job_id, status=JobStatus.done, progress=100, finished_at=datetime.now(UTC))
+    except JobCancelled:
+        log.info("job %s was cancelled", job_id)
     except DownloadError as exc:
-        _update(job_id, status=JobStatus.failed, error=str(exc), finished_at=datetime.now(UTC))
+        _fail(job_id, str(exc))
     except llm.LLMError as exc:
-        _update(job_id, status=JobStatus.failed, error=f"วิเคราะห์ด้วย LLM ไม่สำเร็จ: {exc}", finished_at=datetime.now(UTC))
+        _fail(job_id, f"วิเคราะห์ด้วย LLM ไม่สำเร็จ: {exc}")
     except Exception as exc:  # keep the worker alive; the job shows what went wrong
         log.exception("analysis job %s failed", job_id)
-        _update(job_id, status=JobStatus.failed, error=f"ประมวลผลไม่สำเร็จ: {type(exc).__name__}: {exc}",
-                finished_at=datetime.now(UTC))
+        _fail(job_id, f"ประมวลผลไม่สำเร็จ: {type(exc).__name__}: {exc}")
     finally:
         if not settings.keep_audio and audio_dir.exists():
             shutil.rmtree(audio_dir, ignore_errors=True)

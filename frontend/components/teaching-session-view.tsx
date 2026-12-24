@@ -28,6 +28,7 @@ export function TeachingSessionView({ id }: { id: string }) {
   const [error, setError] = useState("");
   const [follow, setFollow] = useState(true);
   const [pollKey, setPollKey] = useState(0);
+  const [cancelling, setCancelling] = useState(false);
 
   const loadResults = useCallback(async () => {
     const optional = <T,>(p: Promise<T>) => p.catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
@@ -69,6 +70,21 @@ export function TeachingSessionView({ id }: { id: string }) {
     }
   }
 
+  async function cancel() {
+    if (!confirm("ยกเลิกการวิเคราะห์ครั้งนี้? คลิปและผลครั้งก่อน (ถ้ามี) ยังอยู่ และเริ่มวิเคราะห์ใหม่ได้ภายหลัง")) return;
+    setCancelling(true);
+    setError("");
+    try {
+      setTs(await api<TeachingSession>(`/teaching-sessions/${id}/cancel`, { method: "POST" }));
+    } catch (e) {
+      // 409: it finished just before the click; the reload below shows the result
+      if (!(e instanceof ApiError && e.status === 409)) setError((e as Error).message);
+    } finally {
+      setCancelling(false);
+      setPollKey((k) => k + 1);
+    }
+  }
+
   async function remove() {
     const what = ts?.source === "audio" ? "ไฟล์เสียง" : "คลิปบน YouTube ไม่ถูกลบ";
     if (!confirm(`ลบ “${ts?.title}” พร้อมข้อความถอดเสียงและผลวิเคราะห์? ลบแล้วกู้คืนไม่ได้ (${ts?.source === "audio" ? `ลบ${what}ด้วย` : what})`)) return;
@@ -95,7 +111,8 @@ export function TeachingSessionView({ id }: { id: string }) {
     <div className="plan-detail session-detail">
       <div className="plan-detail-bar">
         <div>
-          {!isActive(job) && <button type="button" className="solid-link" onClick={reanalyze}>{job?.status === "failed" ? "ลองวิเคราะห์ใหม่" : "วิเคราะห์ใหม่"}</button>}
+          {!isActive(job) && <button type="button" className="solid-link" onClick={reanalyze}>{!job ? "เริ่มวิเคราะห์" : job.status === "failed" ? "ลองวิเคราะห์ใหม่" : "วิเคราะห์ใหม่"}</button>}
+          {isActive(job) && <button type="button" className="solid-link" onClick={cancel} disabled={cancelling}>{cancelling ? "กำลังยกเลิก…" : "ยกเลิกการวิเคราะห์"}</button>}
           <button type="button" className="danger-link" onClick={remove}>ลบ</button>
         </div>
       </div>

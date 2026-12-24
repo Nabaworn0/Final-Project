@@ -6,7 +6,7 @@ import pytest
 
 from app import worker
 from app.db import SessionLocal
-from app.models import AnalysisJob, JobStatus
+from app.models import AnalysisJob, JobStatus, LessonPlan, LessonPlanVersion
 from app.services import asr, pipeline
 from app.services.youtube import DownloadError, youtube_id
 from tests.conftest import ADMIN, INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
@@ -386,3 +386,72 @@ def test_the_clip_is_compared_with_the_plan_version_it_was_sent_with(client, que
         db.commit()
     a = client.get(f"/api/v1/teaching-sessions/{sid}/analysis", headers=as_user(STUDENT)).json()
     assert [s["planned_min"] for s in a["stages"]] == [t["planned_min"] for t in a["timing"]] == [8, 15]
+
+
+def test_cancel_before_the_worker_starts(client, queued):
+    h = as_user(STUDENT)
+    sid = client.post("/api/v1/teaching-sessions", json={"title": "ยกเลิก", "youtube_url": URL}, headers=h).json()["id"]
+    url = f"/api/v1/teaching-sessions/{sid}"
+    assert client.post(url + "/cancel", headers=as_user(OTHER_STUDENT)).status_code == 404
+    r = client.post(url + "/cancel", headers=h)
+    assert r.status_code == 200 and r.json()["latest_job"] is None
+    assert client.post(url + "/cancel", headers=h).status_code == 409
+
+    def never(*_):
+        raise AssertionError("a cancelled job must not run")
+
+    pipeline.run_job(queued[-1], downloader=never)
+    assert client.post(url + "/analyze", headers=h).json()["latest_job"]["status"] == "queued"
+
+
+def test_cancel_while_running_stops_and_keeps_the_earlier_result(client, queued, upload_dir, monkeypatch):
+    monkeypatch.setattr(pipeline, "CANCEL_CHECK_S", 0)
+    h = as_user(STUDENT)
+    sid = client.post("/api/v1/teaching-sessions", json={"title": "ยกเลิกกลางทาง", "youtube_url": URL}, headers=h).json()["id"]
+    url = f"/api/v1/teaching-sessions/{sid}"
+    pipeline.run_job(queued[-1], downloader=_fake_download, engine_loader=lambda *_: FakeEngine())
+    first = client.get(url, headers=h).json()["latest_job"]
+    assert first["status"] == "done"
+    client.post(url + "/analyze", headers=h)
+
+    class CancelledAtFirstPiece(FakeEngine):
+        def transcribe_piece(self, samples):
+            if self.calls == 0:
+                assert client.post(url + "/cancel", headers=h).status_code == 200
+            return super().transcribe_piece(samples)
+
+    engine = CancelledAtFirstPiece()
+    pipeline.run_job(queued[-1], downloader=_fake_download, engine_loader=lambda *_: engine)
+    assert engine.calls == 1  # the remaining pieces were not transcribed
+    assert client.get(url, headers=h).json()["latest_job"]["id"] == first["id"]
+    assert client.get(url + "/transcript", headers=h).json()["job_id"] == first["id"]
+    assert not (upload_dir / "audio" / str(queued[-1])).exists()
+
+
+def test_cancel_during_the_plan_comparison_asks_the_llm_nothing_more(client, queued, monkeypatch):
+    h = as_user(STUDENT)
+    sid = client.post("/api/v1/teaching-sessions", json={"title": "ยกเลิกตอนเทียบแผน", "youtube_url": URL}, headers=h).json()["id"]
+    url = f"/api/v1/teaching-sessions/{sid}"
+    structured = {"stages": [{"code": c, "content": c, "minutes": 1} for c in "MIAP"]}
+    with SessionLocal() as s:
+        plan = LessonPlan(owner_id=s.get(AnalysisJob, queued[-1]).session.student_id, title="แผนทดสอบยกเลิก")
+        s.add(plan)
+        s.flush()
+        version = LessonPlanVersion(plan_id=plan.id, version_no=1, original_filename="x.docx", file_format="docx",
+                                    file_path="x", file_size=1, sha256="0" * 64, extracted_text="", extraction_meta={},
+                                    structured=structured)
+        s.add(version)
+        s.flush()
+        s.get(AnalysisJob, queued[-1]).plan_version_id = version.id
+        s.commit()
+    asked = []
+
+    def chat(model, system, user, schema):
+        asked.append(user)
+        assert client.post(url + "/cancel", headers=h).status_code == 200
+        return {"labels": [{"i": i, "stage": "M"} for i in range(50)]}
+
+    pipeline.run_job(queued[-1], downloader=_fake_download, engine_loader=lambda *_: FakeEngine(), chat=chat)
+    assert len(asked) == 1
+    assert client.get(url, headers=h).json()["latest_job"] is None
+    assert client.get(url + "/analysis", headers=h).status_code == 404

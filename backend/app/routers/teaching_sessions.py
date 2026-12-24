@@ -173,6 +173,22 @@ def retry(session_id: uuid.UUID, user: Student, session: DB):
     return _out(_load(session, user, session_id))
 
 
+@router.post("/{session_id}/cancel", response_model=TeachingSessionOut)
+def cancel(session_id: uuid.UUID, user: Student, session: DB):
+    """Stop the running analysis. The run is dropped, so the recording and the result of an earlier run
+    stay; the worker sees the row is gone and stops at its next step."""
+    ts = _load(session, user, session_id)
+    job = session.scalar(select(AnalysisJob).where(AnalysisJob.session_id == ts.id)
+                         .order_by(AnalysisJob.created_at.desc()).limit(1)
+                         .with_for_update().execution_options(populate_existing=True))
+    if job is None or job.status not in ACTIVE:
+        raise HTTPException(status.HTTP_409_CONFLICT, "ไม่มีการวิเคราะห์ที่กำลังทำงานอยู่")
+    session.delete(job)
+    session.commit()
+    session.expire_all()
+    return _out(_load(session, user, session_id))
+
+
 @router.get("/{session_id}/transcript", response_model=TranscriptOut)
 def transcript(session_id: uuid.UUID, user: Student, session: DB):
     ts = _load(session, user, session_id)
