@@ -9,7 +9,7 @@ import { api, ApiError, type Role, type User } from "@/lib/api";
 
 // Testing several roles on one computer: a browser keeps one login per address, so each role
 // signs in on its own address (see README). Only on these addresses, and only while the API
-// runs in dev mode (it answers 404 to /auth/dev-handoff on a server).
+// runs in dev mode (it answers 404 to the handoff calls on a server).
 const ROLE_HOST: Record<Role, string> = { admin: "localhost", instructor: "127.0.0.2", student: "127.0.0.1" };
 
 // /login?sso_error=<code>, set by the API's KMUTNB SSO callback
@@ -56,10 +56,29 @@ export default function LoginPage() {
     setView(next);
   }
 
+  /** Sign in on the role's own address. False when this isn't a test address or the API is not in dev mode. */
+  async function signInOnRoleAddress(path: string, json: object): Promise<boolean> {
+    if (!Object.values(ROLE_HOST).includes(window.location.hostname)) return false;
+    const handoff = await api<{ user: User; token: string }>(path, { method: "POST", json })
+      .catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
+    if (!handoff) return false;
+    const host = ROLE_HOST[handoff.user.role];
+    if (host !== window.location.hostname) {
+      // the token goes in the #fragment, so it never reaches a server log
+      const port = window.location.port ? `:${window.location.port}` : "";
+      window.location.assign(`${window.location.protocol}//${host}${port}/login/handoff#${handoff.token}`);
+      return true;
+    }
+    await api("/auth/dev-handoff/redeem", { method: "POST", json: { token: handoff.token } });
+    router.replace(homeFor(handoff.user));
+    return true;
+  }
+
   async function demoLogin(role: "student" | "instructor") {
     setBusy(true);
     setError("");
     try {
+      if (await signInOnRoleAddress("/auth/demo/handoff", { role })) return;
       const user = await api<User>("/auth/demo/login", { method: "POST", json: { role } });
       router.replace(homeFor(user));
     } catch (e) {
@@ -75,22 +94,7 @@ export default function LoginPage() {
     setError("");
     try {
       const credentials = { username: form.get("username"), password: form.get("password") };
-      if (Object.values(ROLE_HOST).includes(window.location.hostname)) {
-        const handoff = await api<{ user: User; token: string }>("/auth/dev-handoff", { method: "POST", json: credentials })
-          .catch((e) => { if (e instanceof ApiError && e.status === 404) return null; throw e; });
-        if (handoff) {
-          const host = ROLE_HOST[handoff.user.role];
-          if (host !== window.location.hostname) {
-            // the token goes in the #fragment, so it never reaches a server log
-            const port = window.location.port ? `:${window.location.port}` : "";
-            window.location.href = `${window.location.protocol}//${host}${port}/login/handoff#${handoff.token}`;
-            return;
-          }
-          await api("/auth/dev-handoff/redeem", { method: "POST", json: { token: handoff.token } });
-          router.replace(homeFor(handoff.user));
-          return;
-        }
-      }
+      if (await signInOnRoleAddress("/auth/dev-handoff", credentials)) return;
       const user = await api<User>("/auth/login", { method: "POST", json: credentials });
       router.replace(homeFor(user));
     } catch (e) {
