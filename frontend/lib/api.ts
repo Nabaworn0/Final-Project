@@ -196,6 +196,7 @@ export type ExamStudent = {
   enrollment_id: string; seq: number; student_id: string; student_number: string | null; full_name: string;
   final_team: number | null; my_evaluation_id: string | null; my_status: EvaluationStatus | null; my_total: number | null;
   submitted_count: number;
+  former_count: number; // of those, by someone not on the group's committee now
 };
 export type ExamGroup = {
   group_id: string; cohort: string; number: number; room: string | null; schedule: string | null;
@@ -227,7 +228,7 @@ export const courseLabel = (c: { course: string; term: string; cohort: string })
 export const score = (n: number | null | undefined) => (n === null || n === undefined ? "–" : Number.isInteger(n) ? String(n) : n.toFixed(n * 10 % 1 === 0 ? 1 : 2));
 
 // --- dashboards (Part 5) ---
-export type ExamSummary = { submitted: number; committee: number; average_total: number | null; criteria: CriterionTotal[] };
+export type ExamSummary = { submitted: number; former: number; committee: number; average_total: number | null; criteria: CriterionTotal[] };
 export type ProgressStudent = {
   enrollment_id: string; cohort: string; group_number: number | null; group_instructor: string | null; seq: number;
   student_number: string | null; full_name: string; final_team: number | null; feedback_weeks: number[];

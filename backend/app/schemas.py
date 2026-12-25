@@ -368,6 +368,8 @@ class ExamStudent(BaseModel):
     my_status: Literal["draft", "submitted"] | None = None
     my_total: float | None = None
     submitted_count: int = 0
+    # of those, by someone no longer on the group's committee (the student changed group, or it was edited)
+    former_count: int = 0
 
 
 class ExamGroup(BaseModel):
@@ -490,6 +492,8 @@ class ExamSummary(BaseModel):
     """One student's exam: the average of the submitted evaluations."""
 
     submitted: int
+    # of those, by someone not on the student's present committee; they still count in the average
+    former: int = 0
     committee: int
     average_total: float | None
     criteria: list[CriterionTotal]

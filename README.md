@@ -25,7 +25,8 @@
 - **Dashboard**: กราฟคะแนนรายจุดประเมิน กลางภาคเทียบปลายภาค และจุดที่ควรพัฒนา
 
 ### อาจารย์
-- **ห้องเรียน**: รายวิชา ชั้นเรียน กลุ่ม และอาจารย์ประจำกลุ่ม นำเข้ารายชื่อจาก Excel ได้ และระบบสร้างบัญชีนักศึกษาให้
+- **รายชื่อ**: รายวิชาและห้องเรียน นำเข้ารายชื่อจาก Excel ในแต่ละห้อง (ระบบสร้างบัญชีนักศึกษาให้) เช็คชื่อรายสัปดาห์ และนำนักศึกษาที่นำเข้าผิดออกจากห้องได้
+- **จัดกลุ่ม**: แบ่งกลุ่ม กำหนดอาจารย์ประจำกลุ่ม ลากย้ายนักศึกษา หรือสุ่มด้วยวงล้อ
 - **ซ้อมสอนรายสัปดาห์**: อาจารย์ประจำกลุ่มเขียน Feedback รายสัปดาห์ (ไม่มีคะแนน)
 - **สอบกลางภาค / ปลายภาค**:
   - กำหนดกรรมการสอบของแต่ละกลุ่ม ซึ่งต้องไม่ใช่อาจารย์ประจำกลุ่ม
@@ -42,7 +43,7 @@
 ### ความปลอดภัย
 - เข้าสู่ระบบด้วย session cookie เก็บเฉพาะ hash ของ token และรหัสผ่านแบบ PBKDF2
 - แยกสิทธิ์ตามบทบาท (RBAC: student / instructor / admin) และบังคับเปลี่ยนรหัสผ่านครั้งแรก
-- ออกแบบให้เชื่อม KMUTNB SSO (OAuth 2.0) ภายหลังได้
+- เข้าสู่ระบบด้วย KMUTNB SSO (OAuth 2.0) ได้ บุคลากรที่ยังไม่มีบัญชีส่งคำขอสิทธิ์อาจารย์ให้ผู้ดูแลอนุมัติ
 
 ---
 
@@ -77,10 +78,10 @@
 ```
 backend/
   app/
-    routers/       auth, sso, users, courses, lesson_plans, teaching_sessions, evaluations, dashboard, admin
-    services/      extraction, miap_mapping, roster_import, youtube, asr, llm, pipeline, storage, runtime_settings
+    routers/       auth, sso, demo, users, courses, attendance, lesson_plans, teaching_sessions, evaluations, dashboard, admin
+    services/      extraction, miap_mapping, roster_import, youtube, asr, llm, pipeline, storage, sso, timing, runtime_settings
     models.py  schemas.py  rubric_data.py  worker.py  main.py
-  alembic/versions/  migration 0001–0009
+  alembic/versions/  migration 0001–0012
   scripts/seed_dev.py  บัญชีทดสอบสำหรับเครื่องพัฒนา
   tests/             pytest
 frontend/
@@ -168,8 +169,14 @@ docker compose up -d
 แล้วรันเฉพาะหน้าเว็บ โดยให้หน้าเว็บไปเรียก API ของเครื่องหลัก ทั้งสองเครื่องต้องอยู่ Wi-Fi / LAN เดียวกัน
 
 **เครื่องหลัก:** เปิด Docker ทิ้งไว้ (`docker compose up -d`) แล้วดู IP ของเครื่องด้วย `ipconfig`
-(บรรทัด IPv4 ของ Wi-Fi เช่น `192.168.50.28`) — `docker-compose.yml` เปิดให้วง LAN เข้าได้เฉพาะ API (พอร์ต 8000)
-ฐานข้อมูล, Redis และ Ollama เข้าได้จากเครื่องหลักเท่านั้น
+(บรรทัด IPv4 ของ Wi-Fi เช่น `192.168.50.28`)
+
+ปกติทุกพอร์ตเข้าได้จากเครื่องตัวเองเท่านั้น ถ้าจะให้โน้ตบุ๊กเรียก API ให้สร้างไฟล์ `.env` ที่โฟลเดอร์หลักของโปรเจกต์
+**บนเครื่องหลัก** ใส่บรรทัดนี้แล้วรัน `docker compose up -d api` (ฐานข้อมูล, Redis และ Ollama ยังเข้าได้จากเครื่องหลักเท่านั้น):
+
+```
+API_BIND=0.0.0.0
+```
 
 **โน้ตบุ๊ก (PowerShell):**
 
@@ -185,8 +192,9 @@ npm run dev                                  # เปิด http://localhost:300
 - แก้ backend (`backend/`) แล้ว `git push` จากโน้ตบุ๊ก จากนั้น `git pull` บนเครื่องหลัก API จะโหลดโค้ดใหม่เอง
   (ถ้าแก้ `requirements.txt` หรือไฟล์ migration ให้รัน `docker compose up -d --build` บนเครื่องหลัก)
 - IP ของเครื่องหลักอาจเปลี่ยนเมื่อต่อ Wi-Fi ใหม่ ถ้าโน้ตบุ๊กเข้าระบบไม่ได้ให้ดู `ipconfig` อีกครั้ง
-- ระบบตอนนี้อยู่ในโหมด dev (`AUTH_MODE: dev`) ซึ่งใครอยู่ในวง LAN เดียวกันก็เรียก API ในชื่อผู้ใช้ใดก็ได้
-  ผ่าน header `X-Dev-User` ใช้วิธีนี้เฉพาะเน็ตที่บ้านหรือเครือข่ายที่ไว้ใจได้ ไม่ใช้กับ Wi-Fi สาธารณะ
+- ระบบตอนนี้อยู่ในโหมด dev (`AUTH_MODE: dev`) เมื่อเปิด `API_BIND=0.0.0.0` ใครอยู่ในวง LAN เดียวกันก็เรียก API ในชื่อผู้ใช้ใดก็ได้
+  ผ่าน header `X-Dev-User` ใช้วิธีนี้เฉพาะเน็ตที่บ้านหรือเครือข่ายที่ไว้ใจได้ **ห้ามเปิดบน Wi-Fi มหาวิทยาลัยหรือที่สาธารณะ**
+- หน้าเว็บจาก `npm run dev` เปิดได้จากเครื่องที่รันเท่านั้น (`frontend/scripts/dev.mjs`)
 
 #### โน้ตบุ๊กอยู่คนละที่ (เช่นที่มหาวิทยาลัย) ผ่าน Tailscale
 
@@ -223,7 +231,7 @@ npx --prefix frontend tsc --noEmit -p frontend   # TypeScript
 | 4 | การประเมิน: Feedback รายสัปดาห์, สอบกลางภาค/ปลายภาค (คู่), กรรมการหลายคน, หน้าผลของนักศึกษา | ✅ |
 | 5 | Dashboard นักศึกษา/อาจารย์, เปรียบเทียบคะแนนระหว่างกรรมการ | ✅ |
 | 6 | หน้าผู้ดูแล: เกณฑ์รูบริก (รุ่นใหม่ + เปิดใช้), ตั้งค่า AI (สถานะ, โมเดล, ความยาวคลิป) | ✅ |
-| 7 | KMUTNB SSO: โค้ดพร้อม รอลงทะเบียนแอป ([docs/SSO.md](docs/SSO.md)) | 🟡 |
+| 7 | KMUTNB SSO: ใช้งานได้บนเครื่องพัฒนา (Development Mode) เหลือขอ Approved Mode หลัง deploy ([docs/SSO.md](docs/SSO.md)) | 🟡 |
 | 8 | Deploy ขึ้นเซิร์ฟเวอร์ของภาควิชา | ⬜ |
 | 9 | ทดลองใช้จริง (นักศึกษา 30 คน, อาจารย์ 3 คน: ก.พ. 2570) และประเมินผล | ⬜ |
 

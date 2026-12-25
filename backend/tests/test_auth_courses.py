@@ -343,3 +343,25 @@ def test_import_registration_class_list_into_a_room(client):
     assert client.post(url + "/import", params=params, files={"file": ("r.xlsx", make_classlist())}, headers=h).status_code == 200
     [cohort] = client.get(url, headers=h).json()["cohorts"]
     assert [s["student"]["full_name"] for s in cohort["students"]] == ["สมชาย ทดลองดี", "สมหญิง ตัวอย่าง ณ ทดสอบ"]
+
+
+def test_remove_a_wrongly_imported_student(client):
+    h = as_user(INSTRUCTOR)
+    course = client.post("/api/v1/courses", headers=h, json={
+        "code": "RMV", "name": "x", "academic_year": 2568, "semester": 2}).json()
+    client.post(f"/api/v1/courses/{course['id']}/import", files={"file": ("r.xlsx", make_workbook())}, headers=h)
+
+    def room():
+        detail = client.get(f"/api/v1/courses/{course['id']}", headers=h).json()
+        return next(c for c in detail["cohorts"] if c["name"] == "CED-9TEST")
+    before = room()
+    student = before["students"][0]["student"]
+    url = f"/api/v1/cohorts/{before['id']}/students/{student['id']}"
+    client.put(f"/api/v1/cohorts/{before['id']}/attendance",
+               json=[{"student_id": student["id"], "week": 1, "status": "present"}], headers=h)
+    assert client.delete(url, headers=as_user(STUDENT)).status_code == 403
+    assert client.delete(url, headers=h).status_code == 204
+    assert student["id"] not in {s["student"]["id"] for s in room()["students"]}
+    assert client.delete(url, headers=h).status_code == 404
+    # the account is kept
+    assert student["id"] in {u["id"] for u in client.get("/api/v1/users?role=student", headers=h).json()}

@@ -45,7 +45,7 @@ function Progress() {
   const roomHref = (r: string | null) => `/instructor/progress?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
   const mids = students.filter((s) => s.midterm.submitted).map((s) => s.midterm);
   const fins = students.filter((s) => s.final.submitted).map((s) => s.final);
-  const evaluated = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].submitted, 0);
+  const evaluated = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].submitted - s[k].former, 0);
   const expected = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].committee, 0);
 
   if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/progress?course=${id}`} /></div>;
@@ -109,7 +109,7 @@ function Progress() {
 
 function Exam({ e }: { e: ExamSummary }) {
   if (!e.submitted) return <span className="muted">{e.committee ? `รอผล (0/${e.committee})` : "–"}</span>;
-  return <><b>{score(e.average_total)}</b> <small className="muted">({e.submitted}/{e.committee})</small></>;
+  return <><b>{score(e.average_total)}</b> <small className="muted">({e.submitted - e.former}/{e.committee}{e.former > 0 && ` · กรรมการเดิม ${e.former}`})</small></>;
 }
 
 function Row({ s, open, toggle, rubric }: { s: ProgressStudent; open: boolean; toggle: () => void; rubric: Rubric }) {

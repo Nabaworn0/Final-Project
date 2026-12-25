@@ -35,7 +35,7 @@ def test_progress_and_evaluator_comparison(client, setup):  # noqa: F811
     assert first["feedback_weeks"] == [1, 2] and first["latest_feedback"]["week"] == 2
     assert first["midterm"]["submitted"] == 2 and first["midterm"]["committee"] == 2
     assert first["midterm"]["average_total"] == 83.75 and len(first["midterm"]["criteria"]) == 12
-    assert first["final"] == {"submitted": 0, "committee": 1, "average_total": None, "criteria": []}
+    assert first["final"] == {"submitted": 0, "former": 0, "committee": 1, "average_total": None, "criteria": []}
     for who in (STUDENT, OTHER_STUDENT):
         assert client.get(f"/api/v1/courses/{setup['course']}/progress", headers=as_user(who)).status_code == 403
 

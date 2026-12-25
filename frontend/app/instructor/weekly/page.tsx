@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
@@ -50,7 +51,7 @@ function Weekly() {
       {students === null && !error && <p className="muted">กำลังโหลด…</p>}
       {students?.length === 0 && (
         <section className="weekly-student-table"><p className="sheet-empty-cell" style={{ padding: 24 }}>
-          ยังไม่มีนักศึกษา: ต้องเป็นอาจารย์ประจำกลุ่มก่อน (ตั้งได้ที่หน้า &quot;ห้องเรียน&quot;)
+          ยังไม่มีนักศึกษา: ต้องเป็นอาจารย์ประจำกลุ่มก่อน (ตั้งได้ที่เมนู <Link href="/instructor/students" style={{ textDecoration: "underline" }}>จัดกลุ่ม</Link>)
         </p></section>
       )}
       {room && students && students.length > 0 && shown.length === 0 && <p className="muted">ห้องนี้ไม่มีนักศึกษาในกลุ่มที่คุณดูแล</p>}

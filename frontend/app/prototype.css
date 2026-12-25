@@ -831,3 +831,8 @@ tr.is-selected>td{background:#eef7f5}.progress-table td>small.muted{display:bloc
 .confirm-actions button:focus-visible{outline:3px solid #17766d;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.confirm-dialog[open],.confirm-dialog[open]::backdrop{animation:none}}
 @media (max-width:420px){.confirm-body{padding:26px 20px 20px}}
+
+/* why a group has no scoring button, and scores that came from an earlier committee */
+.exam-hint, .committee-panel .exam-hint { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: #fff7e2; color: #6b4a00; font-size: 14px; line-height: 1.6; }
+.exam-hint a { color: inherit; font-weight: 600; text-decoration: underline; }
+.former-note { display: block; color: #6b7280; font-size: 12px; }

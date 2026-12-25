@@ -66,17 +66,18 @@ def _average(values: list[float]) -> float | None:
     return round(sum(values) / len(values), 2) if values else None
 
 
-def _summary(evaluations: list[Evaluation], committee: int, rubric_id: uuid.UUID) -> ExamSummary:
+def _summary(evaluations: list[Evaluation], committee: set[uuid.UUID], rubric_id: uuid.UUID) -> ExamSummary:
     """Totals average every submitted evaluation; per-point averages only those on the course's form
     (another version can have other points)."""
     if not evaluations:
-        return ExamSummary(submitted=0, committee=committee, average_total=None, criteria=[])
+        return ExamSummary(submitted=0, committee=len(committee), average_total=None, criteria=[])
     per = [_totals(e, e.rubric) for e in evaluations]
     same = [p for e, p in zip(evaluations, per, strict=True) if e.rubric_id == rubric_id]
     criteria = [CriterionTotal(number=c.number, max_score=c.max_score,
                                score=_average([p[1][i].score for p in same if p[1][i].score is not None]))
                 for i, c in enumerate(same[0][1])] if same else []
-    return ExamSummary(submitted=len(evaluations), committee=committee,
+    return ExamSummary(submitted=len(evaluations), committee=len(committee),
+                       former=sum(1 for e in evaluations if e.evaluator_id not in committee),
                        average_total=_average([p[0] for p in per if p[0] is not None]), criteria=criteria)
 
 
@@ -90,10 +91,10 @@ def course_progress(course_id: uuid.UUID, _: Staff, session: DB):
     by_student: dict[tuple[uuid.UUID, ExamKind], list[Evaluation]] = {}
     for e in submitted:
         by_student.setdefault((e.enrollment_id, e.kind), []).append(e)
-    committee: dict[tuple[uuid.UUID, ExamKind], int] = {}
+    committee: dict[tuple[uuid.UUID, ExamKind], set[uuid.UUID]] = {}
     group_ids = {e.group_id for e in enrollments if e.group_id}
     for row in session.scalars(select(ExamCommittee).where(ExamCommittee.group_id.in_(group_ids))) if group_ids else []:
-        committee[(row.group_id, row.kind)] = committee.get((row.group_id, row.kind), 0) + 1
+        committee.setdefault((row.group_id, row.kind), set()).add(row.instructor_id)
     feedback: dict[uuid.UUID, list[WeeklyFeedback]] = {}
     for f in session.scalars(select(WeeklyFeedback).where(WeeklyFeedback.enrollment_id.in_(ids))
                              .options(selectinload(WeeklyFeedback.instructor))
@@ -112,8 +113,8 @@ def course_progress(course_id: uuid.UUID, _: Staff, session: DB):
             latest_feedback=WeeklyFeedbackOut(id=latest.id, week=latest.week, comment=latest.comment,
                                               instructor=PersonOut.model_validate(latest.instructor),
                                               updated_at=latest.updated_at) if latest else None,
-            midterm=_summary(by_student.get((e.id, ExamKind.midterm), []), committee.get((e.group_id, ExamKind.midterm), 0), rubric_id),
-            final=_summary(by_student.get((e.id, ExamKind.final), []), committee.get((e.group_id, ExamKind.final), 0), rubric_id),
+            midterm=_summary(by_student.get((e.id, ExamKind.midterm), []), committee.get((e.group_id, ExamKind.midterm), set()), rubric_id),
+            final=_summary(by_student.get((e.id, ExamKind.final), []), committee.get((e.group_id, ExamKind.final), set()), rubric_id),
         ))
     return CourseProgress(course_id=course_id, rubric_id=rubric_id, students=students)
 

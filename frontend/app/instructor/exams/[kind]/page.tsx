@@ -54,7 +54,7 @@ function Board() {
             <span>กลุ่มที่คุณเป็นกรรมการ <strong>{mine.length}</strong></span>
           </section>
           <section className="midterm-group-grid">
-            {groups.length === 0 && <p className="muted">ห้องนี้ยังไม่มีกลุ่ม</p>}
+            {groups.length === 0 && <p className="exam-hint">ห้องนี้ยังไม่มีกลุ่ม จึงยังให้คะแนนไม่ได้ · แบ่งกลุ่มนักศึกษาก่อนที่เมนู <Link href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(room)}`}>จัดกลุ่ม</Link></p>}
             {groups.map((g) => <GroupCard key={g.group_id} kind={kind} group={g} instructors={board.instructors} onChanged={load} />)}
           </section>
         </>
@@ -95,6 +95,12 @@ function GroupCard({ kind, group, instructors, onChanged }: { kind: ExamKind; gr
     }
   }
 
+  // why there is no "ประเมิน" button here
+  const whyNot = user.role !== "instructor" || group.i_am_committee ? null
+    : group.instructor?.id === user.id
+      ? <>คุณเป็นอาจารย์ประจำกลุ่มนี้ จึงให้คะแนนสอบกลุ่มนี้ไม่ได้ ต้องให้อาจารย์ท่านอื่นเป็นกรรมการ · ส่วน Feedback เขียนได้ที่เมนู <Link href="/instructor/weekly">ซ้อมสอนรายสัปดาห์</Link></>
+      : <>คุณยังไม่ได้เป็นกรรมการ{EXAM_LABEL[kind]}ของกลุ่มนี้ จึงยังไม่มีปุ่มประเมิน · กด “แก้ไขกรรมการ” แล้วเลือกชื่อของคุณ</>;
+
   const teams = new Map<number, number>();
   for (const s of group.students) if (s.final_team) teams.set(s.final_team, (teams.get(s.final_team) ?? 0) + 1);
 
@@ -120,6 +126,7 @@ function GroupCard({ kind, group, instructors, onChanged }: { kind: ExamKind; gr
             <button type="button" className="secondary" onClick={() => { setPicked(group.committee.map((p) => p.id)); setEditing(true); }}>แก้ไขกรรมการ</button>
           </div>
         )}
+        {!editing && whyNot && <p className="exam-hint">{whyNot}</p>}
         {editing && (
           <div className="committee-editor">
             {candidates.map((p) => (
@@ -157,7 +164,10 @@ function GroupCard({ kind, group, instructors, onChanged }: { kind: ExamKind; gr
                   onBlur={(e) => { if (e.target.value !== String(s.final_team ?? "")) setTeam(s.enrollment_id, e.target.value); }} />
                 {s.final_team && teams.get(s.final_team) === 1 && <small className="team-alone">ยังไม่มีคู่</small>}
               </td>}
-              <td>{s.submitted_count} / {group.committee.length}</td>
+              <td>
+                {s.submitted_count - s.former_count} / {group.committee.length}
+                {s.former_count > 0 && <small className="former-note">+ {s.former_count} จากกรรมการเดิม</small>}
+              </td>
               {group.i_am_committee && <td>
                 <Link className={s.my_status === "submitted" ? "eval-link is-done" : "eval-link"} href={`/instructor/exams/${kind}/${s.enrollment_id}`}>
                   {s.my_status ? `${EVAL_STATUS_LABEL[s.my_status]} · ${score(s.my_total)}/100` : "ประเมิน →"}

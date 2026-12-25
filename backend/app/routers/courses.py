@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..auth import current_user, require_role
 from ..config import settings
 from ..db import get_session
-from ..models import Cohort, Course, Enrollment, ExamCommittee, StudentGroup, User, UserRole
+from ..models import Cohort, Course, Enrollment, Evaluation, ExamCommittee, StudentGroup, User, UserRole, WeeklyFeedback
 from ..schemas import (
     CohortIn, CohortOut, CourseDetail, CourseIn, CoursePatch, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
     ImportCohortReport, ImportReport, UserOut,
@@ -25,6 +25,13 @@ DB = Annotated[Session, Depends(get_session)]
 
 def student_email(number: str) -> str:
     return f"s{number}@email.kmutnb.ac.th"
+
+
+def _set_group(enrollment: Enrollment, group_id: uuid.UUID | None) -> None:
+    """Final-exam pairs are numbered within a group, so a student who changes group leaves the pair."""
+    if enrollment.group_id != group_id:
+        enrollment.final_team = None
+    enrollment.group_id = group_id
 
 
 def _student_counts(session: Session) -> dict[uuid.UUID, int]:
@@ -240,7 +247,7 @@ async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, sessio
             else:
                 enrollment.seq = s.seq
                 if group:
-                    enrollment.group_id = group.id
+                    _set_group(enrollment, group.id)
     session.commit()
     return report
 
@@ -353,5 +360,20 @@ def move_student(cohort_id: uuid.UUID, student_id: uuid.UUID, body: EnrollmentPa
         group = session.get(StudentGroup, body.group_id)
         if group is None or group.cohort_id != cohort_id:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "กลุ่มนี้ไม่ได้อยู่ในชั้นเรียนเดียวกัน")
-    enrollment.group_id = body.group_id
+    _set_group(enrollment, body.group_id)
+    session.commit()
+
+
+@router.delete("/cohorts/{cohort_id}/students/{student_id}", status_code=status.HTTP_204_NO_CONTENT)
+def remove_student(cohort_id: uuid.UUID, student_id: uuid.UUID, _: Staff, session: DB):
+    """Take a student out of a room (a wrong import). Their account, plans and recordings stay; their
+    attendance in this room goes. Not possible once they have scores or feedback here."""
+    enrollment = session.scalar(select(Enrollment).where(
+        Enrollment.cohort_id == cohort_id, Enrollment.student_id == student_id).with_for_update())
+    if enrollment is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบนักศึกษาในห้องนี้")
+    for model, what in ((Evaluation, "ผลประเมินสอบ"), (WeeklyFeedback, "Feedback รายสัปดาห์")):
+        if session.scalar(select(model.id).where(model.enrollment_id == enrollment.id).limit(1)):
+            raise HTTPException(status.HTTP_409_CONFLICT, f"นักศึกษาคนนี้มี{what}ในห้องนี้แล้ว จึงนำออกไม่ได้")
+    session.delete(enrollment)
     session.commit()

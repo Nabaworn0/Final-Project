@@ -1,6 +1,6 @@
 # ER Diagram — ฐานข้อมูลระบบสนับสนุนการวัดประเมินผลในรายวิชาฝึกปฏิบัติการสอน
 
-สถานะ ณ 2026-12-17 (Alembic migration 0001–0010) · PostgreSQL 17 · 20 ตาราง 29 ความสัมพันธ์ (ตรวจกับฐานข้อมูลจริงแล้ว)
+สถานะ ณ 2026-12-25 (Alembic migration 0001–0012) · PostgreSQL 17 · 21 ตาราง 31 ความสัมพันธ์ (ตรวจกับฐานข้อมูลจริงแล้ว)
 Part 4 เพิ่มตารางการประเมิน: Feedback รายสัปดาห์ · กรรมการสอบ · ผลประเมินกลางภาค/ปลายภาคตามแบบประเมินของภาควิชา (12 ข้อ 65 ข้อย่อย 100 คะแนน)
 
 รูปสำหรับใส่เล่ม (สร้างจากโค้ด Mermaid ด้านล่างด้วย `docs/database/render.mjs`): [er-diagram.png](er-diagram.png) · [er-diagram.svg](er-diagram.svg) (ขยายได้ไม่แตก)
@@ -14,9 +14,10 @@ erDiagram
         enum role "student | instructor | admin"
         varchar student_number UK "13 หลัก (นักศึกษา)"
         varchar password_hash "PBKDF2"
-        varchar sso_subject UK "KMUTNB SSO (ภายหลัง)"
+        varchar sso_subject UK "username ของ KMUTNB SSO"
         boolean is_active
         boolean must_change_password
+        varchar access_request "new | pending | rejected (คำขอสิทธิ์อาจารย์)"
         timestamptz created_at
     }
     auth_sessions {
@@ -121,6 +122,14 @@ erDiagram
         timestamptz created_at
         timestamptz updated_at
     }
+    attendance {
+        uuid id PK
+        uuid enrollment_id FK
+        int week "1-20"
+        varchar status "present | late | absent | leave"
+        uuid marked_by FK
+        timestamptz marked_at
+    }
     lesson_plans {
         uuid id PK
         uuid owner_id FK
@@ -215,6 +224,8 @@ erDiagram
     rubric_items ||--o{ evaluation_scores : "ให้คะแนน"
     enrollments ||--o{ weekly_feedback : "ได้รับ Feedback"
     users ||--o{ weekly_feedback : "เขียน Feedback"
+    enrollments ||--o{ attendance : "เช็คชื่อ"
+    users |o--o{ attendance : "ผู้เช็คชื่อ"
     users |o--o{ app_settings : "แก้ค่าล่าสุด"
 ```
 
@@ -239,8 +250,10 @@ erDiagram
 | `evaluations`, `evaluation_scores` | ผลประเมิน 1 แถวต่อ (ครั้งสอบ × นักศึกษา × กรรมการ) + คะแนนรายข้อย่อย + ความคิดเห็น | นักศึกษาเห็นเมื่อกรรมการกดส่ง (`submitted`) · ปลายภาคสอนเป็นคู่ตาม `enrollments.final_team` แต่ให้คะแนนรายคน |
 | `app_settings` | ค่าตั้ง AI ที่ผู้ดูแลแก้จากหน้าเว็บ (โมเดล LLM, ความยาวคลิปสูงสุด) ถ้าไม่มีใช้ค่าจาก config | มีผลกับงานวิเคราะห์ถัดไป |
 | `weekly_feedback` | Feedback ซ้อมสอนรายสัปดาห์จากอาจารย์ประจำกลุ่ม (ไม่มีคะแนน) | 1 ข้อความต่อ (นักศึกษา × สัปดาห์ × อาจารย์) |
+| `attendance` | เช็คชื่อรายสัปดาห์ มา / สาย / ขาด / ลา | 1 แถวต่อ (นักศึกษา × สัปดาห์) |
 
 ## หมายเหตุการลบข้อมูล
+- นำนักศึกษาออกจากห้อง → ลบการเช็คชื่อในห้องนั้น แต่บัญชี แผน และคลิปยังอยู่ (ทำไม่ได้ถ้ามีผลประเมินหรือ Feedback แล้ว)
 - ลบผู้ใช้ → ลบ session แผนการสอน การลงทะเบียน และคลิปของผู้นั้นด้วย (CASCADE)
 - ลบอาจารย์ → กลุ่มที่รับผิดชอบยังอยู่ แต่ไม่มีผู้รับผิดชอบ (SET NULL)
 - ลบแผนการสอน → คลิปที่อ้างอิงยังอยู่ แต่ไม่ผูกแผน และผลวิเคราะห์เดิมยังเก็บไว้ (SET NULL)

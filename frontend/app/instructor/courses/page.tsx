@@ -35,7 +35,7 @@ function CoursesWorkspace() {
       {courses && picking && <CourseList courses={courses} onCreated={loadCourses} />}
       {courses && courseId && !course && <p className="form-message is-error" role="alert">ไม่พบรายวิชานี้ · <Link href="/instructor/courses">กลับไปเลือกรายวิชา</Link></p>}
       {course && !room && <CourseRooms course={course} onChanged={loadCourses} />}
-      {course && room && <AttendanceSheetView courseId={course.id} room={room}
+      {course && room && <AttendanceSheetView courseId={course.id} room={room} onRemoved={loadCourses}
         tools={(cohortId, reload) => <RoomImport courseId={course.id} cohortId={cohortId} room={room} onImported={() => { reload(); loadCourses(); }} />} />}
     </div>
   );

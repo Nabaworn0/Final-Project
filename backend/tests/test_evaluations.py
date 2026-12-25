@@ -307,3 +307,37 @@ def test_only_the_current_committee_and_group_instructor_can_undo(client, setup)
     seen = client.get("/api/v1/me/weekly-feedback", headers=as_user(STUDENT)).json()
     assert any(f["comment"] == "เสียงชัดดี" for c in seen for f in c["feedback"])
     assert client.post(f"{url}/reopen", headers=as_user(other)).status_code == 404  # on the committee, but not theirs
+
+
+def test_changing_group_keeps_scores_but_not_the_committee_count_or_the_pair(client, setup):
+    admin = as_user(ADMIN)
+    client.put(f"/api/v1/groups/{setup['g1']}/committee/midterm", json={"instructor_ids": setup["judges"]}, headers=admin)
+    client.put(f"/api/v1/groups/{setup['g2']}/committee/midterm", json={"instructor_ids": setup["judges"][:1]}, headers=admin)
+    for e in (setup["e1"], setup["e2"]):
+        client.put(f"/api/v1/enrollments/{e}/final-team", json={"team": 1}, headers=admin)
+    items = [i for c in _rubric(client)["criteria"] for i in c["items"]]
+    url = f"/api/v1/evaluations/midterm/{setup['e1']}"
+    for judge in setup["judge_emails"]:
+        client.put(url, json={"scores": [{"item_id": i["id"], "score": i["max_score"]} for i in items]}, headers=as_user(judge))
+        assert client.post(f"{url}/submit", headers=as_user(judge)).status_code == 200
+
+    def student():
+        board = client.get(f"/api/v1/courses/{setup['course']}/exams/midterm", headers=admin).json()
+        return next(s for g in board["groups"] for s in g["students"] if s["enrollment_id"] == setup["e1"])
+    before = student()
+    assert (before["submitted_count"], before["former_count"], before["final_team"]) == (2, 0, 1)
+    with SessionLocal() as s:
+        cohort = s.get(Enrollment, uuid.UUID(setup["e1"])).cohort_id
+    move = f"/api/v1/cohorts/{cohort}/students/{before['student_id']}"
+    # the same group again changes nothing
+    assert client.patch(move, json={"group_id": setup["g1"]}, headers=admin).status_code == 204
+    assert student()["final_team"] == 1
+    assert client.patch(move, json={"group_id": setup["g2"]}, headers=admin).status_code == 204
+    after = student()
+    assert (after["submitted_count"], after["former_count"], after["final_team"]) == (2, 1, None)
+    progress = client.get(f"/api/v1/courses/{setup['course']}/progress", headers=admin).json()
+    midterm = next(p for p in progress["students"] if p["enrollment_id"] == setup["e1"])["midterm"]
+    assert (midterm["submitted"], midterm["former"], midterm["committee"], midterm["average_total"]) == (2, 1, 1, 100)
+    # a student with scores cannot be taken out of the room
+    r = client.delete(move, headers=admin)
+    assert r.status_code == 409 and "ผลประเมินสอบ" in r.json()["detail"]

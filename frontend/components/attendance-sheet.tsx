@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCheck } from "lucide-react";
 import { sameRoom } from "@/components/cohort-bar";
+import { DeleteButton } from "@/components/item-actions";
 import { api, type AttendanceSheet, type AttendanceStatus, type CourseDetail } from "@/lib/api";
 
 const WEEKS = 16;
@@ -18,11 +19,13 @@ const MARKS: { value: AttendanceStatus; label: string }[] = [
  * Taking attendance for one room, week by week. Each group's instructor can mark their own group at the
  * same time: the sheet reloads every few seconds, so marks made on another screen show up here too.
  */
-export function AttendanceSheetView({ courseId, room, tools }: {
+export function AttendanceSheetView({ courseId, room, tools, onRemoved }: {
   courseId: string;
   room: string;
   /** buttons at the top right, e.g. the roster import; `reload` loads the sheet again */
   tools?: (cohortId: string, reload: () => void) => ReactNode;
+  /** after a student was taken out of the room */
+  onRemoved?: () => void;
 }) {
   const [cohortId, setCohortId] = useState<string | null>(null);
   const [week, setWeek] = useState(1);
@@ -146,7 +149,7 @@ export function AttendanceSheetView({ courseId, room, tools }: {
         {sheet && rows.length > 0 && (
           <div className="course-table-wrap">
             <table className="result-table attendance-table">
-              <thead><tr><th>ลำดับ</th><th>รหัสนักศึกษา</th><th>ชื่อ–สกุล</th><th>กลุ่ม</th><th>สัปดาห์ที่ {week}</th><th>สะสม</th></tr></thead>
+              <thead><tr><th>ลำดับ</th><th>รหัสนักศึกษา</th><th>ชื่อ–สกุล</th><th>กลุ่ม</th><th>สัปดาห์ที่ {week}</th><th>สะสม</th><th>นำออก</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.student.id} className={r.status ? `is-${r.status}` : ""}>
@@ -168,6 +171,12 @@ export function AttendanceSheetView({ courseId, room, tools }: {
                     </td>
                     <td className="attendance-totals">
                       {MARKS.filter((m) => r.totals[m.value]).map((m) => `${m.label} ${r.totals[m.value]}`).join(" · ") || "–"}
+                    </td>
+                    <td>
+                      <DeleteButton verb="นำออก" what={` ${r.student.full_name} จากห้อง ${room}`}
+                        note="การเช็คชื่อของคนนี้ในห้องนี้จะถูกลบ ส่วนบัญชี แผนการสอน และคลิปยังอยู่ · ถ้ามีคะแนนสอบหรือ Feedback แล้วจะนำออกไม่ได้"
+                        run={() => api(`/cohorts/${cohortId}/students/${r.student.id}`, { method: "DELETE" })}
+                        onDone={() => { reload(); onRemoved?.(); }} />
                     </td>
                   </tr>
                 ))}

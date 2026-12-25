@@ -9,26 +9,28 @@ import { Modal } from "@/components/modal";
  * The bin on a card. It asks first; when `blocked` is set the thing cannot go (e.g. a room with students,
  * whose evaluations hang on it) and the dialog says why instead.
  */
-export function DeleteButton({ what, note, blocked, permanent = true, run, onDone }: {
+export function DeleteButton({ what, note, blocked, permanent = true, verb = "ลบ", run, onDone }: {
   /** e.g. "ห้อง TCT-1" */
   what: string;
   note?: string;
   blocked?: string;
   /** false when it can be brought back (an account that is only switched off) */
   permanent?: boolean;
+  /** what the button does, when it is not a plain delete */
+  verb?: string;
   run: () => Promise<unknown>;
   onDone: () => void;
 }) {
   async function remove() {
     const ok = await askConfirm({
-      title: blocked ? `ลบ${what} ไม่ได้` : `ลบ${what}?`,
-      note: blocked ?? note, blocked: !!blocked, permanent, run, confirmLabel: "ลบ", busyLabel: "กำลังลบ…",
+      title: blocked ? `${verb}${what} ไม่ได้` : `${verb}${what}?`,
+      note: blocked ?? note, blocked: !!blocked, permanent, run, confirmLabel: verb, busyLabel: `กำลัง${verb}…`,
     });
     if (ok) onDone();
   }
 
   return (
-    <button type="button" className="card-tool is-delete" aria-label={`ลบ${what}`} title={`ลบ${what}`} onClick={remove}>
+    <button type="button" className="card-tool is-delete" aria-label={`${verb}${what}`} title={`${verb}${what}`} onClick={remove}>
       <Trash2 size={18} aria-hidden />
     </button>
   );

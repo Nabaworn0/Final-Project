@@ -111,25 +111,28 @@ def exam_board(course_id: uuid.UUID, kind: ExamKind, user: Staff, session: DB):
         .options(selectinload(Evaluation.scores))
     )) if enrollment_ids else []
     mine = {e.enrollment_id: e for e in evaluations if e.evaluator_id == user.id}
-    submitted: dict[uuid.UUID, int] = {}
+    submitted: dict[uuid.UUID, list[uuid.UUID]] = {}
     for e in evaluations:
         if e.status == EvaluationStatus.submitted:
-            submitted[e.enrollment_id] = submitted.get(e.enrollment_id, 0) + 1
+            submitted.setdefault(e.enrollment_id, []).append(e.evaluator_id)
 
     groups = []
     for cohort in course.cohorts:
         for group in cohort.groups:
             committee = _committee(session, group.id, kind)
+            members = {u.id for u in committee}
             students = []
             for e in cohort.enrollments:
                 if e.group_id != group.id:
                     continue
                 own = mine.get(e.id)
+                sent = submitted.get(e.id, [])
                 students.append(ExamStudent(
                     enrollment_id=e.id, seq=e.seq, student_id=e.student_id, student_number=e.student.student_number,
                     full_name=e.student.full_name, final_team=e.final_team,
                     my_evaluation_id=own.id if own else None, my_status=own.status.value if own else None,
-                    my_total=_totals(own, own.rubric)[0] if own else None, submitted_count=submitted.get(e.id, 0),
+                    my_total=_totals(own, own.rubric)[0] if own else None, submitted_count=len(sent),
+                    former_count=sum(1 for evaluator in sent if evaluator not in members),
                 ))
             groups.append(ExamGroup(
                 group_id=group.id, cohort=cohort.name, number=group.number, room=group.room,
