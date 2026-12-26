@@ -1,8 +1,8 @@
-"""How a class sits its exams, decided with the user (2026-12-25).
+"""How a class sits its exams, decided with the user (2026-12-25, 2026-12-26).
 
-Midterm and final: each class splits into two exam groups, in two rooms that start together and end on
-their own. The final is taught in pairs, made either by the instructors or by the students themselves;
-which one is a setting of the course (it changes from year to year). Scoring is in evaluations.py.
+Midterm and final: each class splits into exam groups (ExamRoom), two to begin with. Each has its own
+supervisors and place, and starts and ends when one of its supervisors says so. The final is taught in pairs, made by the instructors, by the students themselves, or from
+the midterm scores (a strong student with a weak one); which one is a setting of the course (it changes from year to year). Scoring is in evaluations.py.
 """
 
 import uuid
@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
@@ -21,8 +21,9 @@ from ..models import (
     StudentGroup, User, UserRole,
 )
 from ..schemas import (
-    CommitteeIn, ExamBoard, ExamClass, ExamEntriesIn, ExamEntryIn, ExamRoomOut, ExamRoomPatch, ExamStartIn, ExamStudent,
-    MyExam, MyExamEntry, MyExamRoom, PairIn, PairModeIn, PairPerson, PairRequestIn, PersonOut, SeatIn,
+    CommitteeIn, ExamBoard, ExamCallIn, ExamClass, ExamEntriesIn, ExamEntryIn, ExamOrderIn, ExamRoomOut, ExamRoomPatch, ExamStartIn, ExamStudent,
+    MyExam, MyExamEntry, MyExamRoom, PairIn, PairModeIn, PairPerson, PairRequestIn, PersonOut, QueuePlace, ScoredPerson, ScorePairs,
+    SeatIn,
 )
 from .evaluations import _person, _term, _totals, exam_judges
 
@@ -51,14 +52,15 @@ def _lock_cohort(session: Session, cohort_id: uuid.UUID) -> Cohort:
 
 
 def _rooms(session: Session, cohort_ids: list[uuid.UUID], kind: ExamKind) -> dict[uuid.UUID, list[ExamRoom]]:
-    """The two exam rooms of each class, made the first time they are needed."""
+    """The exam groups of each class; the first two are made the first time they are needed."""
     if not cohort_ids:
         return {}
     query = select(ExamRoom).where(ExamRoom.cohort_id.in_(cohort_ids), ExamRoom.kind == kind).order_by(ExamRoom.number)
     found = list(session.scalars(query))
-    if len(found) < 2 * len(cohort_ids):
+    new = set(cohort_ids) - {r.cohort_id for r in found}
+    if new:
         session.execute(insert(ExamRoom).values([
-            {"id": uuid.uuid4(), "cohort_id": c, "kind": kind, "number": n} for c in cohort_ids for n in (1, 2)
+            {"id": uuid.uuid4(), "cohort_id": c, "kind": kind, "number": n} for c in new for n in (1, 2)
         ]).on_conflict_do_nothing())
         session.commit()
         found = list(session.scalars(query))
@@ -71,16 +73,61 @@ def _rooms(session: Session, cohort_ids: list[uuid.UUID], kind: ExamKind) -> dic
 def _status(room: ExamRoom) -> str:
     if room.ended_at:
         return "ended"
-    if room.starts_at is None:
-        return "unset"
-    return "running" if room.starts_at <= datetime.now(UTC) else "waiting"
+    return "running" if room.started_at else "waiting"
 
 
 def _room(session: Session, room_id: uuid.UUID) -> ExamRoom:
     room = session.get(ExamRoom, room_id)
     if room is None:
-        raise _missing("ห้องสอบ")
+        raise _missing("กลุ่มสอบ")
     return room
+
+
+def _my_room(session: Session, room_id: uuid.UUID, user: User) -> ExamRoom:
+    """The group, locked, for one of its supervisors: only they start and end its exam (or an admin)."""
+    room = session.scalar(select(ExamRoom).where(ExamRoom.id == room_id).with_for_update().execution_options(populate_existing=True))
+    if room is None:
+        raise _missing("กลุ่มสอบ")
+    if user.role != UserRole.admin and session.get(ExamRoomJudge, (room_id, user.id)) is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "เฉพาะผู้คุมสอบของกลุ่มนี้ที่เริ่มสอบ เรียกคิว หรือจบการสอบได้")
+    return room
+
+
+def _orders(session: Session, room_ids: list[uuid.UUID]) -> dict[tuple[uuid.UUID, uuid.UUID], int]:
+    """By (exam group, enrollment): when each student teaches: 1, 2, 3 ... without gaps, the same for a pair."""
+    rows = session.execute(
+        select(ExamSeat.room_id, ExamSeat.enrollment_id, func.dense_rank().over(partition_by=ExamSeat.room_id, order_by=ExamSeat.position))
+        .where(ExamSeat.room_id.in_(room_ids), ExamSeat.position.is_not(None)))
+    return {(room_id, enrollment_id): rank for room_id, enrollment_id, rank in rows}
+
+
+def _now(session: Session, room_ids: list[uuid.UUID]) -> dict[uuid.UUID, int]:
+    """By exam group: which place in the order (as in _orders) is teaching now. Groups that called nobody are left out."""
+    return dict(session.execute(
+        select(ExamRoom.id, func.count(func.distinct(ExamSeat.position))).join(ExamSeat, ExamSeat.room_id == ExamRoom.id)
+        .where(ExamRoom.id.in_(room_ids), ExamSeat.position <= ExamRoom.called_position).group_by(ExamRoom.id)).all())
+
+
+def _units(session: Session, room: ExamRoom) -> list[tuple[ExamSeat, uuid.UUID | int]]:
+    """The group's seats in class order, each with who teaches together: the pair in the final, else the student alone."""
+    return [(seat, team if room.kind == ExamKind.final and team is not None else seat.enrollment_id)
+            for seat, team in session.execute(
+                select(ExamSeat, Enrollment.final_team).join(Enrollment, Enrollment.id == ExamSeat.enrollment_id)
+                .where(ExamSeat.room_id == room.id).order_by(Enrollment.seq))]
+
+
+def _complete_order(session: Session, room: ExamRoom) -> None:
+    """Once the exam runs everyone has a place: those who drew none, or joined late, come last, in class order."""
+    seats = _units(session, room)
+    places = {unit: seat.position for seat, unit in seats if seat.position is not None}
+    last = max([*places.values(), room.called_position or 0], default=0)
+    for seat, unit in seats:
+        if seat.position is None:
+            if unit not in places:
+                last += 1
+                places[unit] = last
+            seat.position = places[unit]
+    session.flush()
 
 
 # --- the board --------------------------------------------------------------------------------
@@ -101,7 +148,10 @@ def exam_board(course_id: uuid.UUID, kind: ExamKind, user: Staff, session: DB):
     seats = dict(session.execute(select(ExamSeat.enrollment_id, ExamSeat.room_id).where(
         ExamSeat.kind == kind, ExamSeat.enrollment_id.in_(ids))).all())
     committees: dict[uuid.UUID, list[User]] = {}
-    room_ids = [r.id for pair in rooms.values() for r in pair]
+    room_ids = [r.id for group in rooms.values() for r in group]
+    orders, now = _orders(session, room_ids), _now(session, room_ids)
+    starters = {u.id: u for u in session.scalars(select(User).where(
+        User.id.in_({r.started_by_id for group in rooms.values() for r in group if r.started_by_id})))}
     for room_id, person in session.execute(select(ExamRoomJudge.room_id, User).join(User, User.id == ExamRoomJudge.instructor_id)
                                            .where(ExamRoomJudge.room_id.in_(room_ids)).order_by(User.full_name)):
         committees.setdefault(room_id, []).append(person)
@@ -128,6 +178,7 @@ def exam_board(course_id: uuid.UUID, kind: ExamKind, user: Staff, session: DB):
             former_count=sum(1 for evaluator in sent if evaluator not in judges[e.id]),
             committee_count=len(judges[e.id]), can_evaluate=user.id in judges[e.id],
             subject=entry.subject if entry else None, topic=entry.topic if entry else None,
+            order=orders.get((seats.get(e.id), e.id)),
         )
 
     classes = []
@@ -140,7 +191,9 @@ def exam_board(course_id: uuid.UUID, kind: ExamKind, user: Staff, session: DB):
             entries_open_at=rooms[cohort.id][0].entries_open_at,
             unseated=by_room.get(None, []),
             rooms=[ExamRoomOut(
-                id=r.id, number=r.number, place=r.place, status=_status(r), ended_at=r.ended_at,
+                id=r.id, number=r.number, place=r.place, status=_status(r), started_at=r.started_at,
+                started_by=_person(starters.get(r.started_by_id)), ended_at=r.ended_at,
+                now_order=now.get(r.id),
                 committee=[_person(u) for u in committees.get(r.id, [])],
                 i_am_committee=any(u.id == user.id for u in committees.get(r.id, [])),
                 students=by_room.get(r.id, []),
@@ -157,22 +210,10 @@ def exam_board(course_id: uuid.UUID, kind: ExamKind, user: Staff, session: DB):
 
 @router.put("/cohorts/{cohort_id}/exams/{kind}/start", status_code=NO_CONTENT)
 def set_start(cohort_id: uuid.UUID, kind: ExamKind, body: ExamStartIn, _: Staff, session: DB):
-    """Both rooms start together."""
+    """The planned time, shown to students. Each group really starts when a supervisor presses start."""
     _rooms(session, [_lock_cohort(session, cohort_id).id], kind)
-    rooms = _rooms(session, [cohort_id], kind)[cohort_id]
-    if any(r.ended_at for r in rooms):
-        raise _conflict("มีห้องที่จบการสอบแล้ว เปิดการสอบห้องนั้นต่อก่อนจึงเปลี่ยนเวลาเริ่มได้")
-    for r in rooms:
+    for r in _rooms(session, [cohort_id], kind)[cohort_id]:
         r.starts_at = body.starts_at
-    session.commit()
-
-
-@router.post("/cohorts/{cohort_id}/exams/{kind}/reset", status_code=NO_CONTENT)
-def reset_exam(cohort_id: uuid.UUID, kind: ExamKind, _: Staff, session: DB):
-    """Start over: both rooms go back to having no start time. Rooms, committees, pairs and scores stay."""
-    _lock_cohort(session, cohort_id)
-    for r in session.scalars(select(ExamRoom).where(ExamRoom.cohort_id == cohort_id, ExamRoom.kind == kind)):
-        r.starts_at = r.ended_at = None
     session.commit()
 
 
@@ -186,54 +227,111 @@ def open_entries(cohort_id: uuid.UUID, kind: ExamKind, body: ExamEntriesIn, _: S
     session.commit()
 
 
+@router.post("/cohorts/{cohort_id}/exams/{kind}/rooms", status_code=NO_CONTENT)
+def add_room(cohort_id: uuid.UUID, kind: ExamKind, _: Staff, session: DB):
+    """One more exam group, with the first free number."""
+    _rooms(session, [_lock_cohort(session, cohort_id).id], kind)
+    _lock_cohort(session, cohort_id)
+    rooms = _rooms(session, [cohort_id], kind)[cohort_id]
+    used = {r.number for r in rooms}
+    session.add(ExamRoom(cohort_id=cohort_id, kind=kind, number=next(n for n in range(1, len(used) + 2) if n not in used),
+                         starts_at=rooms[0].starts_at, entries_open_at=rooms[0].entries_open_at))
+    session.commit()
+
+
+@router.delete("/exam-rooms/{room_id}", status_code=NO_CONTENT)
+def delete_room(room_id: uuid.UUID, _: Staff, session: DB):
+    """Its students go back to having no exam group; scores already given stay."""
+    room = _room(session, room_id)
+    _lock_cohort(session, room.cohort_id)
+    session.refresh(room, with_for_update=True)
+    if room.started_at:
+        raise _conflict("กลุ่มนี้เริ่มสอบแล้ว กดรีเซ็ตก่อนจึงลบได้")
+    if session.scalar(select(func.count(ExamRoom.id)).where(
+            ExamRoom.cohort_id == room.cohort_id, ExamRoom.kind == room.kind)) == 1:
+        raise _conflict("ต้องมีกลุ่มสอบอย่างน้อย 1 กลุ่ม")
+    session.delete(room)
+    session.commit()
+
+
 @router.patch("/exam-rooms/{room_id}", status_code=NO_CONTENT)
 def set_place(room_id: uuid.UUID, body: ExamRoomPatch, _: Staff, session: DB):
     _room(session, room_id).place = (body.place or "").strip() or None
     session.commit()
 
 
+@router.post("/exam-rooms/{room_id}/start", status_code=NO_CONTENT)
+def start_room(room_id: uuid.UUID, user: Staff, session: DB):
+    """One supervisor starts the exam for the whole group; if two press, the first one counts."""
+    _lock_cohort(session, _room(session, room_id).cohort_id)
+    room = _my_room(session, room_id, user)
+    if room.started_at is None:
+        room.started_at, room.started_by_id = datetime.now(UTC), user.id
+        _complete_order(session, room)
+        session.commit()
+
+
+@router.put("/exam-rooms/{room_id}/call", status_code=NO_CONTENT)
+def call(room_id: uuid.UUID, body: ExamCallIn, user: Staff, session: DB):
+    """Whose turn it is to teach; the students of the group see it. It names the student, not "the next one", so two
+    supervisors pressing at once do not skip anybody."""
+    _lock_cohort(session, _room(session, room_id).cohort_id)
+    room = _my_room(session, room_id, user)
+    if _status(room) != "running":
+        raise _conflict("กลุ่มนี้ไม่ได้กำลังสอบอยู่")
+    _complete_order(session, room)
+    if body.enrollment_id is None:
+        room.called_position = None
+    else:
+        seat = session.scalar(select(ExamSeat).where(ExamSeat.room_id == room_id, ExamSeat.enrollment_id == body.enrollment_id))
+        if seat is None:
+            raise _conflict("นักศึกษาคนนี้ไม่ได้อยู่ในกลุ่มแล้ว")
+        room.called_position = seat.position
+    session.commit()
+
+
 @router.post("/exam-rooms/{room_id}/end", status_code=NO_CONTENT)
-def end_room(room_id: uuid.UUID, _: Staff, session: DB):
-    """This room is done; the other one goes on. Scores can still be given and sent afterwards."""
-    room = _room(session, room_id)
+def end_room(room_id: uuid.UUID, user: Staff, session: DB):
+    """This group is done; the others go on. Scores can still be given and sent afterwards."""
+    room = _my_room(session, room_id, user)
     if room.ended_at:
         return
-    if _status(room) != "running":
-        raise _conflict("ยังไม่ถึงเวลาเริ่มสอบ" if room.starts_at else "ตั้งเวลาเริ่มสอบก่อน")
+    if room.started_at is None:
+        raise _conflict("กลุ่มนี้ยังไม่เริ่มสอบ")
     room.ended_at = datetime.now(UTC)
     session.commit()
 
 
 @router.post("/exam-rooms/{room_id}/resume", status_code=NO_CONTENT)
-def resume_room(room_id: uuid.UUID, _: Staff, session: DB):
+def resume_room(room_id: uuid.UUID, user: Staff, session: DB):
     """Undo "end" pressed by mistake."""
-    _room(session, room_id).ended_at = None
+    _my_room(session, room_id, user).ended_at = None
+    session.commit()
+
+
+@router.post("/exam-rooms/{room_id}/reset", status_code=NO_CONTENT)
+def reset_room(room_id: uuid.UUID, user: Staff, session: DB):
+    """Back to not started. Place, supervisors, students and scores stay."""
+    room = _my_room(session, room_id, user)
+    room.started_at = room.started_by_id = room.ended_at = room.called_position = None
     session.commit()
 
 
 @router.put("/exam-rooms/{room_id}/committee", response_model=list[PersonOut])
 def set_committee(room_id: uuid.UUID, body: CommitteeIn, _: Staff, session: DB):
-    """The rooms run at the same time, so nobody sits in both. In the midterm a room is never supervised by
-    the advisor of a student in it; in the final any instructor may be chosen."""
+    """Any instructor may be chosen, but the groups sit at about the same time, so nobody is in two of them."""
     room = _room(session, room_id)
     _lock_cohort(session, room.cohort_id)
     wanted = list(dict.fromkeys(body.instructor_ids))
     people = {u.id: u for u in session.scalars(select(User).where(User.id.in_(wanted)))}
     if any(i not in people or people[i].role != UserRole.instructor for i in wanted):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ผู้คุมสอบต้องเป็นอาจารย์")
-    busy = session.scalar(select(User).join(ExamRoomJudge, ExamRoomJudge.instructor_id == User.id)
-                          .join(ExamRoom, ExamRoom.id == ExamRoomJudge.room_id)
-                          .where(ExamRoom.cohort_id == room.cohort_id, ExamRoom.kind == room.kind, ExamRoom.id != room.id,
-                                 User.id.in_(wanted)).limit(1))
+    busy = session.execute(select(User.full_name, ExamRoom.number).join(ExamRoomJudge, ExamRoomJudge.instructor_id == User.id)
+                           .join(ExamRoom, ExamRoom.id == ExamRoomJudge.room_id)
+                           .where(ExamRoom.cohort_id == room.cohort_id, ExamRoom.kind == room.kind, ExamRoom.id != room.id,
+                                  User.id.in_(wanted)).limit(1)).first()
     if busy:
-        raise _conflict(f"{busy.full_name} เป็นผู้คุมสอบอีกห้องซึ่งสอบเวลาเดียวกัน")
-    if room.kind == ExamKind.midterm:
-        advisor = session.scalar(select(User).join(StudentGroup, StudentGroup.instructor_id == User.id)
-                                 .join(Enrollment, Enrollment.group_id == StudentGroup.id)
-                                 .join(ExamSeat, ExamSeat.enrollment_id == Enrollment.id)
-                                 .where(ExamSeat.room_id == room_id, User.id.in_(wanted)).limit(1))
-        if advisor:
-            raise _conflict(f"{advisor.full_name} เป็นอาจารย์ที่ปรึกษาของนักศึกษาในห้องนี้ กลางภาคต้องให้อาจารย์ท่านอื่นคุมสอบ")
+        raise _conflict(f"{busy.full_name} เป็นผู้คุมสอบกลุ่ม {busy.number} อยู่แล้ว")
     session.execute(delete(ExamRoomJudge).where(ExamRoomJudge.room_id == room_id))
     session.add_all(ExamRoomJudge(room_id=room_id, instructor_id=i) for i in wanted)
     session.commit()
@@ -249,15 +347,36 @@ def _team(session: Session, cohort_id: uuid.UUID, team: int) -> list[Enrollment]
 
 
 def _seat(session: Session, ids: list[uuid.UUID], kind: ExamKind, room_id: uuid.UUID | None) -> None:
-    session.execute(delete(ExamSeat).where(ExamSeat.enrollment_id.in_(ids), ExamSeat.kind == kind))
+    """Whoever was already in the group keeps the place in its order, and a partner joining them shares it."""
+    mine = (ExamSeat.enrollment_id.in_(ids), ExamSeat.kind == kind)
+    position = session.scalar(select(func.min(ExamSeat.position)).where(*mine, ExamSeat.room_id == room_id)) if room_id else None
+    session.execute(delete(ExamSeat).where(*mine))
     if room_id:
-        session.add_all(ExamSeat(enrollment_id=i, kind=kind, room_id=room_id) for i in ids)
+        session.add_all(ExamSeat(enrollment_id=i, kind=kind, room_id=room_id, position=position) for i in ids)
     session.flush()
+
+
+@router.put("/exam-rooms/{room_id}/order", status_code=NO_CONTENT)
+def set_order(room_id: uuid.UUID, body: ExamOrderIn, _: Staff, session: DB):
+    """The order in which the group teaches. One member stands for the pair in the final; whoever is not listed has none yet."""
+    room = _room(session, room_id)
+    _lock_cohort(session, room.cohort_id)
+    session.refresh(room, with_for_update=True)
+    if room.started_at:
+        raise _conflict("กลุ่มนี้เริ่มสอบแล้ว เปลี่ยนลำดับไม่ได้")
+    seats = _units(session, room)
+    units = {seat.enrollment_id: unit for seat, unit in seats}
+    if any(i not in units for i in body.enrollment_ids):
+        raise _conflict("รายชื่อในกลุ่มเปลี่ยนไปแล้ว ปิดหน้าต่างแล้วลองใหม่")
+    places = {u: n for n, u in enumerate(dict.fromkeys(units[i] for i in body.enrollment_ids), 1)}
+    for seat, unit in seats:
+        seat.position = places.get(unit)
+    session.commit()
 
 
 @router.put("/exams/{kind}/seats/{enrollment_id}", status_code=NO_CONTENT)
 def set_seat(kind: ExamKind, enrollment_id: uuid.UUID, body: SeatIn, _: Staff, session: DB):
-    """Move a student to the other room, or out of both. In the final the whole pair moves."""
+    """Move a student to an exam group, or out of all of them. In the final the whole pair moves."""
     enrollment = session.get(Enrollment, enrollment_id)
     if enrollment is None:
         raise _missing("นักศึกษา")
@@ -265,63 +384,11 @@ def set_seat(kind: ExamKind, enrollment_id: uuid.UUID, body: SeatIn, _: Staff, s
     if body.room_id:
         room = _room(session, body.room_id)
         if room.cohort_id != enrollment.cohort_id or room.kind != kind:
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ห้องสอบนี้ไม่ใช่ของนักศึกษาห้องนี้")
-        if kind == ExamKind.midterm and enrollment.group and session.get(
-                ExamRoomJudge, (room.id, enrollment.group.instructor_id)):
-            raise _conflict("ผู้คุมสอบห้องนี้เป็นอาจารย์ที่ปรึกษาของนักศึกษาคนนี้ กลางภาคต้องสอบอีกห้อง")
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "กลุ่มสอบนี้ไม่ใช่ของนักศึกษาห้องนี้")
     paired = kind == ExamKind.final and enrollment.final_team is not None
     members = _team(session, enrollment.cohort_id, enrollment.final_team) if paired else [enrollment]
     _seat(session, [e.id for e in members], kind, body.room_id)
     session.commit()
-
-
-@router.post("/cohorts/{cohort_id}/exams/{kind}/split", status_code=NO_CONTENT)
-def split(cohort_id: uuid.UUID, kind: ExamKind, _: Staff, session: DB):
-    """Seat everyone who has no room yet, about half in each room; those already seated stay.
-    Midterm: students of the same advisor stay together, away from a room that advisor supervises, so each
-    advisor can supervise the other room. Final: in roster order, pairs together."""
-    _rooms(session, [_lock_cohort(session, cohort_id).id], kind)
-    _lock_cohort(session, cohort_id)
-    rooms = _rooms(session, [cohort_id], kind)[cohort_id]
-    everyone = list(session.scalars(select(Enrollment).where(Enrollment.cohort_id == cohort_id).order_by(Enrollment.seq)
-                                    .options(selectinload(Enrollment.group))))
-    seated = {s.enrollment_id: s.room_id for s in session.scalars(select(ExamSeat).where(
-        ExamSeat.kind == kind, ExamSeat.enrollment_id.in_([e.id for e in everyone])))}
-    waiting = [e for e in everyone if e.id not in seated]
-    size = {r.id: sum(1 for x in seated.values() if x == r.id) for r in rooms}
-    half = (len(everyone) + 1) // 2
-
-    def seat(unit: list[Enrollment], room: ExamRoom) -> None:
-        _seat(session, [e.id for e in unit], kind, room.id)
-        size[room.id] += len(unit)
-
-    if kind == ExamKind.final:
-        pairs: dict[object, list[Enrollment]] = {}
-        for e in waiting:
-            pairs.setdefault(e.final_team or e.id, []).append(e)
-        for unit in pairs.values():
-            seat(unit, rooms[0] if size[rooms[0].id] + len(unit) <= half else rooms[1])
-    else:
-        judges = set(session.execute(select(ExamRoomJudge.room_id, ExamRoomJudge.instructor_id).where(
-            ExamRoomJudge.room_id.in_(size))).tuples())
-        for unit in sorted(_midterm_units(waiting, half), key=len, reverse=True):
-            advisor = unit[0].group.instructor_id if unit[0].group else None
-            seat(unit, min((r for r in rooms if (r.id, advisor) not in judges), key=lambda r: size[r.id]))
-    session.commit()
-
-
-def _midterm_units(students: list[Enrollment], half: int) -> list[list[Enrollment]]:
-    """Students to keep in one room: those of one advisor; if that is over half the class, of one practice
-    group; if that is too, nobody."""
-    def split_by(unit: list[Enrollment], keys: list) -> list[list[Enrollment]]:
-        if not keys or (len(unit) <= half and unit is not students):
-            return [unit]
-        parts: dict[object, list[Enrollment]] = {}
-        for e in unit:
-            parts.setdefault(keys[0](e), []).append(e)
-        return [small for part in parts.values() for small in split_by(part, keys[1:])]
-    return split_by(students, [
-        lambda e: (e.group.instructor_id or e.group_id) if e.group else e.id, lambda e: e.group_id or e.id, lambda e: e.id])
 
 
 # --- pairs for the final ----------------------------------------------------------------------
@@ -329,19 +396,17 @@ def _midterm_units(students: list[Enrollment], half: int) -> list[list[Enrollmen
 
 @router.put("/courses/{course_id}/pair-mode", status_code=NO_CONTENT)
 def set_pair_mode(course_id: uuid.UUID, body: PairModeIn, _: Staff, session: DB):
-    """Who makes the pairs this year. Pairs already made stay either way."""
+    """How the pairs are made this year. Pairs already made stay, and so do the students' requests, which wait
+    until they may choose again: looking at another way loses nothing."""
     course = session.get(Course, course_id)
     if course is None:
         raise _missing("รายวิชา")
     course.pair_mode = body.mode
-    if body.mode == "instructor":
-        session.execute(delete(PairRequest).where(PairRequest.from_id.in_(
-            select(Enrollment.id).join(Cohort).where(Cohort.course_id == course_id))))
     session.commit()
 
 
 def _pair(session: Session, cohort_id: uuid.UUID, ids: list[uuid.UUID]) -> None:
-    """Make a pair and put its members in one exam room. The caller holds the class's lock."""
+    """Make a pair and put its members in one exam group. The caller holds the class's lock."""
     members = list(session.scalars(select(Enrollment).where(Enrollment.id.in_(ids), Enrollment.cohort_id == cohort_id)
                                    .order_by(Enrollment.seq).options(selectinload(Enrollment.student))
                                    .execution_options(populate_existing=True)))
@@ -377,11 +442,65 @@ def make_pair(cohort_id: uuid.UUID, body: PairIn, _: Staff, session: DB):
     session.commit()
 
 
+def _by_score(session: Session, cohort_id: uuid.UUID) -> tuple[list[list[Enrollment]], list[Enrollment], dict[uuid.UUID, float]]:
+    """Pairs for the students still without one: the best midterm score with the lowest, the next best with the
+    next lowest. Someone without a score waits, and so does the middle one of an odd number, unless the class is
+    odd and nobody else waits: then the last pair is a three."""
+    everyone = list(session.scalars(select(Enrollment).where(Enrollment.cohort_id == cohort_id).order_by(Enrollment.seq)
+                                    .options(selectinload(Enrollment.student))))
+    totals: dict[uuid.UUID, list[float]] = {}
+    for e in session.scalars(select(Evaluation).where(
+            Evaluation.kind == ExamKind.midterm, Evaluation.status == EvaluationStatus.submitted,
+            Evaluation.enrollment_id.in_([x.id for x in everyone])).options(selectinload(Evaluation.scores))):
+        totals.setdefault(e.enrollment_id, []).append(sum(x.score for x in e.scores))
+    scores = {i: round(sum(t) / len(t), 2) for i, t in totals.items()}
+    free = [e for e in everyone if e.final_team is None]
+    waiting = [e for e in free if e.id not in scores]
+    ranked = sorted((e for e in free if e.id in scores), key=lambda e: (-scores[e.id], e.seq))
+    half = len(ranked) // 2
+    pairs = [[ranked[n], ranked[-1 - n]] for n in range(half)]
+    if len(ranked) % 2:
+        if pairs and not waiting and len(everyone) % 2:
+            pairs[-1].append(ranked[half])
+        else:
+            waiting.append(ranked[half])
+    return pairs, waiting, scores
+
+
+@router.get("/cohorts/{cohort_id}/pairs/by-score", response_model=ScorePairs)
+def suggest_pairs(cohort_id: uuid.UUID, _: Staff, session: DB):
+    if session.get(Cohort, cohort_id) is None:
+        raise _missing("ห้องเรียน")
+    pairs, waiting, scores = _by_score(session, cohort_id)
+
+    def person(e: Enrollment) -> ScoredPerson:
+        return ScoredPerson(enrollment_id=e.id, full_name=e.student.full_name, student_number=e.student.student_number,
+                            score=scores.get(e.id))
+    return ScorePairs(pairs=[[person(e) for e in pair] for pair in pairs], waiting=[person(e) for e in waiting])
+
+
+@router.post("/cohorts/{cohort_id}/pairs/by-score", status_code=NO_CONTENT)
+def make_pairs_by_score(cohort_id: uuid.UUID, _: Staff, session: DB):
+    """Make the suggested pairs. Pairs already made stay."""
+    _lock_cohort(session, cohort_id)
+    pairs, _waiting, _scores = _by_score(session, cohort_id)
+    if not pairs:
+        raise _conflict("ยังไม่มีคะแนนกลางภาคพอให้จับคู่")
+    for pair in pairs:
+        _pair(session, cohort_id, [e.id for e in pair])
+        session.flush()
+    session.commit()
+
+
 @router.delete("/cohorts/{cohort_id}/pairs/{number}", status_code=NO_CONTENT)
 def undo_pair(cohort_id: uuid.UUID, number: int, _: Staff, session: DB):
     _lock_cohort(session, cohort_id)
-    for e in _team(session, cohort_id, number):
+    members = _team(session, cohort_id, number)
+    for e in members:
         e.final_team = None
+    # they teach separately now, so each needs a place of their own in the order
+    session.execute(update(ExamSeat).where(ExamSeat.kind == ExamKind.final, ExamSeat.enrollment_id.in_([e.id for e in members]))
+                    .values(position=None))
     session.commit()
 
 
@@ -390,6 +509,15 @@ def undo_pair(cohort_id: uuid.UUID, number: int, _: Staff, session: DB):
 
 def _pair_person(e: Enrollment) -> PairPerson:
     return PairPerson(enrollment_id=e.id, full_name=e.student.full_name, student_number=e.student.student_number)
+
+
+def _queues(orders: dict[tuple[uuid.UUID, uuid.UUID], int], room_id: uuid.UUID, people: list[Enrollment]) -> list[QueuePlace]:
+    """Who teaches in which place of the exam group, for the students waiting in it."""
+    names: dict[int, list[str]] = {}
+    for e in people:
+        if (order := orders.get((room_id, e.id))) is not None:
+            names.setdefault(order, []).append(e.student.full_name)
+    return [QueuePlace(order=order, names=names[order]) for order in sorted(names)]
 
 
 def _my_entry(session: Session, me: Enrollment, kind: ExamKind) -> MyExamEntry:
@@ -403,7 +531,8 @@ def _my_entry(session: Session, me: Enrollment, kind: ExamKind) -> MyExamEntry:
         select(Evaluation.id).where(Evaluation.enrollment_id == me.id, Evaluation.kind == kind,
                                     Evaluation.status == EvaluationStatus.submitted).limit(1)) is not None
     today = datetime.now(THAI_TIME).date()
-    exam_day = any(r.starts_at and r.starts_at.astimezone(THAI_TIME).date() <= today for r in rooms)
+    exam_day = any((r.starts_at and r.starts_at.astimezone(THAI_TIME).date() <= today)
+                   or (r.started_at and seat and r.id == seat.room_id) for r in rooms)
     return MyExamEntry(kind=kind.value, subject=entry.subject if entry else None, topic=entry.topic if entry else None,
                        open=is_open, can_edit=is_open and not over and not (entry and exam_day))
 
@@ -447,6 +576,8 @@ def my_exams(user: Student, session: DB):
         course = me.cohort.course
         rooms = list(session.scalars(select(ExamRoom).join(ExamSeat, ExamSeat.room_id == ExamRoom.id)
                                      .where(ExamSeat.enrollment_id == me.id).order_by(ExamRoom.kind)))
+        room_ids = [r.id for r in rooms]
+        orders, now = _orders(session, room_ids), _now(session, room_ids)
         classmates = list(session.scalars(select(Enrollment).where(
             Enrollment.cohort_id == me.cohort_id, Enrollment.id != me.id).order_by(Enrollment.seq)
             .options(selectinload(Enrollment.student))))
@@ -457,13 +588,16 @@ def my_exams(user: Student, session: DB):
         incoming = {r.from_id for r in requests if r.to_id == me.id}
         out.append(MyExam(
             enrollment_id=me.id, course=course.name, term=_term(course), cohort=me.cohort.name,
-            pair_mode=course.pair_mode, team=me.final_team,
+            pair_mode="student" if course.pair_mode == "student" else "instructor",  # not told that scores were used
+            team=me.final_team,
             partners=[_pair_person(e) for e in classmates if me.final_team is not None and e.final_team == me.final_team],
             asked=next((_pair_person(e) for e in classmates if e.id == asked), None),
             incoming=[_pair_person(e) for e in classmates if e.id in incoming],
             candidates=[_pair_person(e) for e in classmates if e.final_team is None] if choosing else [],
             rooms=[MyExamRoom(kind=r.kind.value, number=r.number, place=r.place, starts_at=r.starts_at,
-                              ended_at=r.ended_at, status=_status(r)) for r in rooms],
+                              ended_at=r.ended_at, status=_status(r),
+                              order=orders.get((r.id, me.id)), now_order=now.get(r.id),
+                              queue=_queues(orders, r.id, [me, *classmates])) for r in rooms],
             entries=[_my_entry(session, me, kind) for kind in ExamKind],
         ))
     return out

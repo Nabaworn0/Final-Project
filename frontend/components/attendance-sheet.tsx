@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckCheck } from "lucide-react";
+import { useRoom } from "@/components/chosen-room";
 import { sameRoom } from "@/components/cohort-bar";
 import { DeleteButton } from "@/components/item-actions";
 import { api, type AttendanceSheet, type AttendanceStatus, type CourseDetail } from "@/lib/api";
@@ -27,6 +28,7 @@ export function AttendanceSheetView({ courseId, room, tools, onRemoved }: {
   /** after a student was taken out of the room */
   onRemoved?: () => void;
 }) {
+  const { choose } = useRoom();
   const [cohortId, setCohortId] = useState<string | null>(null);
   const [week, setWeek] = useState(1);
   const [group, setGroup] = useState<string>("all");
@@ -46,10 +48,11 @@ export function AttendanceSheetView({ courseId, room, tools, onRemoved }: {
       const found = c.cohorts.find((x) => sameRoom(x.name, room));
       if (!found) { setError(`ไม่พบห้อง ${room} ในรายวิชานี้`); return; }
       setCohortId(found.id);
+      choose({ courseId, id: found.id, name: found.name }); // every other menu now opens this room
       const saved = Number(localStorage.getItem(`ced-attendance-week:${found.id}`));
       if (saved >= 1 && saved <= WEEKS) setWeek(saved);
     }).catch((e) => setError(e.message));
-  }, [courseId, room]);
+  }, [courseId, room, choose]);
 
   const load = useCallback(() => {
     if (!cohortId || saving.current) return;

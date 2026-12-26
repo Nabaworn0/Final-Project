@@ -1,16 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { FileText } from "lucide-react";
-import { CohortBar, sameRoom } from "@/components/cohort-bar";
+import { WithRoom, type ChosenRoom } from "@/components/chosen-room";
+import { sameRoom } from "@/components/cohort-bar";
 import { askConfirm } from "@/components/confirm-dialog";
-import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
 import { Modal } from "@/components/modal";
+import { followed, PracticeMovement, trendOf, TrendMark } from "@/components/practice-movement";
 import { useUser } from "@/components/session";
 import { Mark, StudentList, groupLabel } from "@/components/student-list";
-import { api, thaiDate, type PracticeStudent, type WeeklyStudent } from "@/lib/api";
+import { api, thaiDate, type PracticeResult, type PracticeStudent, type WeeklyStudent } from "@/lib/api";
 
 const WEEKS = 16;
 // the parts of a comment, kept as headings inside its text; "note" is whatever stands before the first heading
@@ -37,19 +37,15 @@ function toComment(parts: Parts) {
 }
 
 export default function Page() {
-  return <Suspense><Weekly /></Suspense>;
+  return <Suspense><WithRoom>{(room) => <Weekly {...room} />}</WithRoom></Suspense>;
 }
 
-/** Weekly teaching practice: pick the week, then for each student of the instructor's own group open
- * their lesson plan and write the week's feedback (no score). Attendance is taken in the รายชื่อ menu. */
-function Weekly() {
+/** How the instructor's own students move from one practice to the next, taken from the practices they check
+ * themselves, and the week's feedback to them (no score). Attendance is taken in the รายชื่อ menu. */
+function Weekly({ courseId, name: room }: ChosenRoom) {
   const user = useUser();
-  const params = useSearchParams();
-  const choice = useCourseChoice();
-  const courseId = choice.courseId;
-  const room = params.get("room");
   const [students, setStudents] = useState<WeeklyStudent[] | null>(null);
-  const [plans, setPlans] = useState<PracticeStudent[]>([]);
+  const [practice, setPractice] = useState<PracticeStudent[] | null>(null);
   const [picked, setPicked] = useState<{ room: string | null; week: number } | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -57,19 +53,19 @@ function Weekly() {
   const load = useCallback(() => api<WeeklyStudent[]>("/weekly-feedback/students").then(setStudents).catch((e) => setError(e.message)), []);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    if (courseId) api<PracticeStudent[]>(`/courses/${courseId}/practice-activity`).then(setPlans).catch(() => {});
+    api<PracticeStudent[]>(`/courses/${courseId}/practice-activity`).then(setPractice).catch((e) => setError(e.message));
   }, [courseId]);
-  const roomHref = (r: string | null) => `/instructor/weekly?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
-  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/weekly?course=${id}`} /></div>;
-  if (!courseId) return <CourseWait error={choice.error} />;
 
-  const mine = (students ?? []).filter((s) => s.course_id === courseId && room && sameRoom(s.cohort, room)).sort((a, b) => a.seq - b.seq);
+  const activity = new Map(practice?.map((p) => [p.enrollment_id, p]));
+  const mine = (students ?? []).filter((s) => s.course_id === courseId && sameRoom(s.cohort, room)).sort((a, b) => a.seq - b.seq);
+  const results = (s: WeeklyStudent) => activity.get(s.enrollment_id)?.results ?? [];
+  const moving = (...trends: string[]) => (s: WeeklyStudent) => trends.includes(trendOf(results(s)));
   // opens on the latest week with feedback, or the one after it once every student has theirs
   const latest = Math.max(0, ...mine.flatMap((s) => s.feedback.map((f) => f.week)));
   const finished = mine.every((s) => s.feedback.some((f) => f.week === latest));
   const week = picked?.room === room ? picked.week : Math.min(WEEKS, Math.max(1, finished ? latest + 1 : latest));
   const has = (s: WeeklyStudent, w = week) => s.feedback.some((f) => f.week === w);
-  // older feedback may be from a later week than the strip normally shows
+  // older feedback may be from a later week than there normally are
   const weeks = Math.max(WEEKS, latest);
   const open = mine.find((s) => s.enrollment_id === openId) ?? null;
   const openAt = open ? mine.indexOf(open) : -1;
@@ -86,33 +82,39 @@ function Weekly() {
 
   return (
     <div className="course-workspace">
-      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูและเขียน Feedback" />
       {error && <div className="login-error" role="alert">{error}</div>}
-      {room && students === null && !error && <p className="muted">กำลังโหลด…</p>}
-      {room && students && mine.length === 0 && (
+      {(students === null || practice === null) && !error && <p className="muted">กำลังโหลด…</p>}
+      {students && mine.length === 0 && (
         <section className="soft-empty">
           <h3>ยังไม่มีนักศึกษาในกลุ่มที่คุณดูแลในห้องนี้</h3>
           <p>หน้านี้แสดงเฉพาะนักศึกษาของอาจารย์ประจำกลุ่ม ตั้งอาจารย์ประจำกลุ่มได้ที่เมนูจัดกลุ่ม</p>
-          <Link className="soft-button" href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(room)}`}>ไปที่จัดกลุ่ม</Link>
+          <Link className="soft-button" href="/instructor/students">ไปที่จัดกลุ่ม</Link>
         </section>
       )}
-      {room && mine.length > 0 && (
+      {mine.length > 0 && practice && (
         <>
-          <WeekStrip week={week}>
-            {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => (
-              <button key={w} type="button" aria-pressed={w === week} className={w === week ? "is-on" : ""} onClick={() => pickWeek(w)}>
-                <small>สัปดาห์</small>{w}
-                <small>{mine.filter((s) => has(s, w)).length}/{mine.length}</small>
-              </button>
-            ))}
-          </WeekStrip>
+          <label className="feedback-week">Feedback ของ
+            <select value={week} onChange={(e) => pickWeek(Number(e.target.value))}>
+              {Array.from({ length: weeks }, (_, i) => i + 1).map((w) => <option key={w} value={w}>สัปดาห์ที่ {w} (ให้แล้ว {mine.filter((s) => has(s, w)).length}/{mine.length})</option>)}
+            </select>
+          </label>
           <StudentList students={mine} room={room} onOpen={(s) => openStudent(s.enrollment_id)}
             filters={[
-              { label: "ให้ Feedback แล้ว", test: (s) => has(s) },
+              { label: "ดีขึ้น", test: moving("up") },
+              { label: "คงที่", test: moving("same") },
+              { label: "ลดลง", test: moving("down") },
+              { label: "ยังไม่มีผลซ้อม", test: moving("none") },
               { label: "ยังไม่ให้ Feedback", test: (s) => !has(s) },
             ]}
             searchLabel="ค้นหาชื่อ รหัส หรือข้อความใน Feedback" searchIn={(s) => s.feedback.map((f) => f.comment)} emptyText="ห้องนี้ไม่มีนักศึกษาในกลุ่มที่คุณดูแล"
             columns={[
+              {
+                head: "ผลซ้อมล่าสุด เทียบครั้งก่อน",
+                cell: (s) => {
+                  const list = results(s), last = list.at(-1), times = activity.get(s.enrollment_id)?.sessions ?? 0;
+                  return <><TrendMark results={list} /><small>{[times > 0 && `ซ้อม ${times} ครั้ง`, last && followed(last)].filter(Boolean).join(" · ")}</small></>;
+                },
+              },
               {
                 head: `Feedback สัปดาห์ที่ ${week}`,
                 cell: (s) => {
@@ -125,24 +127,15 @@ function Weekly() {
       )}
       {open && (
         <PracticeDialog key={`${open.enrollment_id}-${week}`} student={open} week={week} userId={user.id} canWrite={user.role === "instructor"}
-          plans={plans.find((p) => p.enrollment_id === open.enrollment_id)?.plans ?? []}
+          plans={activity.get(open.enrollment_id)?.plans ?? []} results={results(open)}
           onWeek={pickWeek} onClose={() => setOpenId(null)} onSaved={load} onNext={next && (() => openStudent(next.enrollment_id))} />
       )}
     </div>
   );
 }
 
-/** Keeps the chosen week in sight in the scrolling strip. */
-function WeekStrip({ week, children }: { week: number; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    ref.current?.querySelector<HTMLElement>(".is-on")?.scrollIntoView({ block: "nearest", inline: "center" });
-  }, [week]);
-  return <div className="attendance-weeks" ref={ref} role="group" aria-label="สัปดาห์">{children}</div>;
-}
-
-function PracticeDialog({ student, week, userId, canWrite, plans, onWeek, onClose, onSaved, onNext }: {
-  student: WeeklyStudent; week: number; userId: string; canWrite: boolean; plans: PracticeStudent["plans"];
+function PracticeDialog({ student, week, userId, canWrite, plans, results, onWeek, onClose, onSaved, onNext }: {
+  student: WeeklyStudent; week: number; userId: string; canWrite: boolean; plans: PracticeStudent["plans"]; results: PracticeResult[];
   onWeek: (w: number) => void; onClose: () => void; onSaved: () => Promise<void>;
   /** opens the next student still without feedback this week */
   onNext?: () => void;
@@ -193,7 +186,13 @@ function PracticeDialog({ student, week, userId, canWrite, plans, onWeek, onClos
   return (
     <Modal open onClose={onClose} title={student.full_name} wide>
       <div className="plan-student practice-dialog">
-        <p className="modal-note">{student.student_number ?? "—"} · {student.cohort} · {groupLabel(student)} · <strong>สัปดาห์ที่ {week}</strong></p>
+        <p className="modal-note">{student.student_number ?? "—"} · {student.cohort} · {groupLabel(student)}</p>
+
+        <section className="practice-results">
+          <h3>ผลซ้อมแต่ละครั้ง</h3>
+          <PracticeMovement results={results} />
+          {results.length > 0 && <small>ระบบเทียบกับแผนให้โดยประมาณ ไม่ใช่คะแนน</small>}
+        </section>
 
         <div className="practice-line">
           <h3>แผนการสอน</h3>
@@ -209,7 +208,7 @@ function PracticeDialog({ student, week, userId, canWrite, plans, onWeek, onClos
 
         {canWrite && (
           <form className="modal-form weekly-form" onSubmit={save}>
-            <h3>{existing ? "แก้ไข Feedback" : "เขียน Feedback"}</h3>
+            <h3>{existing ? "แก้ไข Feedback" : "เขียน Feedback"} สัปดาห์ที่ {week}</h3>
             {PARTS.map((p) => (
               <label key={p.key}>{p.label}
                 <textarea rows={2} maxLength={MAX} value={parts[p.key]} placeholder={p.hint} onChange={(e) => setParts({ ...parts, [p.key]: e.target.value })} />

@@ -15,18 +15,20 @@ from sqlalchemy.orm import Session, selectinload
 from ..auth import require_role
 from ..db import get_session
 from ..models import (
-    AnalysisJob, Cohort, Course, Enrollment, Evaluation, EvaluationStatus, ExamKind, JobStatus, LessonPlan,
-    LessonPlanVersion, StudentGroup, TeachingSession, User, UserRole, WeeklyFeedback,
+    AlignmentResult, AnalysisJob, Cohort, Course, Enrollment, Evaluation, EvaluationStatus, ExamKind, JobStatus, LessonPlan,
+    LessonPlanVersion, StudentGroup, TeachingSession, Transcript, User, UserRole, WeeklyFeedback,
 )
 from ..schemas import (
     ComparedStudent, CourseProgress, CriterionTotal, EvaluatorComparison, EvaluatorScore, EvaluatorTendency,
-    ExamSummary, PersonOut, PracticePlan, PracticeStudent, ProgressStudent, WeeklyFeedbackOut,
+    ExamSummary, PersonOut, PracticePlan, PracticeResult, PracticeStage, PracticeStudent, ProgressStudent, WeeklyFeedbackOut,
 )
+from ..services.timing import stage_timing, with_plan_minutes
 from .evaluations import _totals, active_rubric, exam_judges
 
 router = APIRouter(tags=["dashboard"])
 DB = Annotated[Session, Depends(get_session)]
 Staff = Annotated[User, Depends(require_role(UserRole.admin, UserRole.instructor))]
+Student = Annotated[User, Depends(require_role(UserRole.student))]
 FLAG_DIFFERENCE = 10.0
 
 
@@ -160,9 +162,41 @@ def evaluator_comparison(course_id: uuid.UUID, kind: ExamKind, _: Staff, session
                                students=students, evaluators=tendencies)
 
 
+def _practice_results(session: Session, student_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[PracticeResult]]:
+    """Each student's practices that were compared with a plan, oldest first; of one analysed again, the latest analysis."""
+    out: dict[uuid.UUID, list[PracticeResult]] = {}
+    if not student_ids:
+        return out
+    latest: dict[uuid.UUID, tuple] = {}
+    for row in session.execute(
+            select(TeachingSession.id, TeachingSession.student_id, TeachingSession.created_at, AlignmentResult.stages,
+                   AlignmentResult.segment_stages, Transcript.segments, LessonPlanVersion.structured)
+            .join(AnalysisJob, AnalysisJob.session_id == TeachingSession.id)
+            .join(AlignmentResult, AlignmentResult.job_id == AnalysisJob.id)
+            .outerjoin(Transcript, Transcript.job_id == AnalysisJob.id)
+            .outerjoin(LessonPlanVersion, LessonPlanVersion.id == AlignmentResult.plan_version_id)
+            .where(TeachingSession.student_id.in_(student_ids), AnalysisJob.status == JobStatus.done)
+            .order_by(TeachingSession.created_at, AnalysisJob.created_at)):
+        latest[row.id] = row
+    for row in latest.values():
+        timing = stage_timing(with_plan_minutes(row.stages, row.structured), row.segments or [], row.segment_stages)
+        out.setdefault(row.student_id, []).append(PracticeResult(
+            practised_at=row.created_at,
+            stages=[PracticeStage(code=s["code"], alignment=s["alignment"], timing=t["status"])
+                    for s, t in zip(row.stages, timing, strict=True)]))
+    return out
+
+
+@router.get("/me/practice-results", response_model=list[PracticeResult])
+def my_practice_results(user: Student, session: DB):
+    """What the student's own instructor sees of their practices."""
+    return _practice_results(session, [user.id]).get(user.id, [])
+
+
 @router.get("/courses/{course_id}/practice-activity", response_model=list[PracticeStudent])
-def practice_activity(course_id: uuid.UUID, _: Staff, session: DB):
-    """Per student of a course: their lesson plans and how much they practised with the AI (counts, no content)."""
+def practice_activity(course_id: uuid.UUID, user: Staff, session: DB):
+    """Per student of a course: their lesson plans, how much they practised with the AI and, for the instructor of
+    their practice group (or an admin), how each practice went. Never the clip or what was said in it."""
     enrollments = _course_enrollments(session, course_id)
     ids = [e.student_id for e in enrollments]
     plans: dict[uuid.UUID, list[PracticePlan]] = {}
@@ -179,6 +213,9 @@ def practice_activity(course_id: uuid.UUID, _: Staff, session: DB):
                func.max(TeachingSession.created_at).label("last"))
         .outerjoin(AnalysisJob, AnalysisJob.session_id == TeachingSession.id)
         .where(TeachingSession.student_id.in_(ids)).group_by(TeachingSession.student_id))}
+    results = _practice_results(session, [
+        e.student_id for e in enrollments
+        if user.role == UserRole.admin or (e.group and e.group.instructor_id == user.id)])
     out = []
     for e in enrollments:
         p = practice.get(e.student_id)
@@ -186,6 +223,6 @@ def practice_activity(course_id: uuid.UUID, _: Staff, session: DB):
             enrollment_id=e.id, cohort=e.cohort.name, group_number=e.group.number if e.group else None, seq=e.seq,
             student_number=e.student.student_number, full_name=e.student.full_name,
             plans=plans.get(e.student_id, []), sessions=p.sessions if p else 0, analyzed=p.analyzed if p else 0,
-            last_practice_at=p.last if p else None,
+            last_practice_at=p.last if p else None, results=results.get(e.student_id, []),
         ))
     return out

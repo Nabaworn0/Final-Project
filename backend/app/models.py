@@ -332,6 +332,8 @@ class RubricCriterion(Base):
     form: Mapped[str] = mapped_column(String(4))
     title: Mapped[str] = mapped_column(String(300))
     max_score: Mapped[float] = mapped_column(Numeric(5, 1, asdecimal=False))
+    # comments to press instead of typing: {"good": [...], "fair": [...], "improve": [...]}; they carry no score
+    phrases: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
     rubric: Mapped[Rubric] = relationship(back_populates="criteria")
     items: Mapped[list["RubricItem"]] = relationship(
@@ -356,7 +358,8 @@ class RubricItem(Base):
 
 
 class ExamRoom(Base):
-    """One of the two rooms a class sits an exam in. Both start together; each ends on its own."""
+    """An exam group of a class with its room (place): two to begin with, more or fewer as the instructors like.
+    Each starts and ends on its own."""
 
     __tablename__ = "exam_rooms"
     __table_args__ = (UniqueConstraint("cohort_id", "kind", "number"),)
@@ -366,9 +369,15 @@ class ExamRoom(Base):
     kind: Mapped[ExamKind] = mapped_column(Enum(ExamKind, name="exam_kind"))
     number: Mapped[int] = mapped_column(Integer)
     place: Mapped[str | None] = mapped_column(String(80))
+    # the planned time, the same for all groups of the class
     starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # when one of its supervisors pressed start, and who
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_by_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    # students may fill in their subject and topic since then; both rooms together
+    # the ExamSeat.position called to teach now; null until the first is called
+    called_position: Mapped[int | None] = mapped_column(Integer)
+    # students may fill in their subject and topic since then; the whole class together
     entries_open_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
@@ -380,6 +389,8 @@ class ExamSeat(Base):
     enrollment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), primary_key=True)
     kind: Mapped[ExamKind] = mapped_column(Enum(ExamKind, name="exam_kind"), primary_key=True)
     room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("exam_rooms.id", ondelete="CASCADE"), index=True)
+    # when they teach within the group; a pair shares one, and gaps are closed when read. Null until drawn.
+    position: Mapped[int | None] = mapped_column(Integer)
 
 
 class ExamRoomJudge(Base):
@@ -450,6 +461,20 @@ class EvaluationScore(Base):
     score: Mapped[float] = mapped_column(Numeric(4, 1, asdecimal=False))
 
     evaluation: Mapped[Evaluation] = relationship(back_populates="scores")
+
+
+class CommentPhrase(Base):
+    """An instructor's own phrase for a point of the form, kept by the point's title so it follows into later versions."""
+
+    __tablename__ = "comment_phrases"
+    __table_args__ = (UniqueConstraint("instructor_id", "criterion", "text"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    instructor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    criterion: Mapped[str] = mapped_column(String(300))
+    tone: Mapped[str] = mapped_column(String(10))
+    text: Mapped[str] = mapped_column(String(120))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
 class WeeklyFeedback(Base):

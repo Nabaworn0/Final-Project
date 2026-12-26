@@ -8,7 +8,8 @@ from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.models import (
-    Cohort, Course, Enrollment, Evaluation, EvaluationScore, EvaluationStatus, ExamKind, StudentGroup, User, UserRole,
+    Cohort, Course, Enrollment, Evaluation, EvaluationScore, EvaluationStatus, ExamKind, ExamRoom, StudentGroup, User,
+    UserRole,
 )
 from tests.conftest import ADMIN, INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
 
@@ -69,86 +70,107 @@ def test_rubric_is_the_department_form(client):
     assert client.get("/api/v1/rubrics/active", headers=as_user(STUDENT)).status_code == 200
 
 
-def test_advisor_never_supervises_the_midterm_but_may_the_final(client, setup):
-    admin = as_user(ADMIN)
-    one, two = exam_rooms(client, setup["course"], "midterm")
-    committee = f"/api/v1/exam-rooms/{one['id']}/committee"
-    assert client.put(committee, json={"instructor_ids": []}, headers=as_user(STUDENT)).status_code == 403
-    sit(client, setup, "midterm", setup["judges"][:1])
-    r = client.put(committee, json={"instructor_ids": [setup["instructor"]]}, headers=admin)
-    assert r.status_code == 409 and "ที่ปรึกษา" in r.json()["detail"]
-    # the advisor takes the other room, and then their student cannot move there
-    other = f"/api/v1/exam-rooms/{two['id']}/committee"
-    assert client.put(other, json={"instructor_ids": [setup["instructor"]]}, headers=admin).status_code == 200
-    seat = f"/api/v1/exams/midterm/seats/{setup['e1']}"
-    r = client.put(seat, json={"room_id": two["id"]}, headers=admin)
-    assert r.status_code == 409 and "ที่ปรึกษา" in r.json()["detail"]
-    # an evaluator who becomes the advisor later stops scoring them
-    url = f"/api/v1/evaluations/midterm/{setup['e1']}"
-    judge = as_user(setup["judge_emails"][0])
-    assert client.get(url, headers=judge).status_code == 200
-    client.patch(f"/api/v1/groups/{setup['g1']}", json={"instructor_id": setup["judges"][0]}, headers=admin)
-    assert client.get(url, headers=judge).status_code == 403
-    client.patch(f"/api/v1/groups/{setup['g1']}", json={"instructor_id": setup["instructor"]}, headers=admin)
-
-    # final: the instructors choose, so the advisor can sit with their own students and score them
-    sit(client, setup, "final", [setup["instructor"]])
-    seen = exam_rooms(client, setup["course"], "final")[0]["students"][0]
-    assert seen["committee_count"] == 1 and seen["advisor"]["id"] == setup["instructor"]
-    assert client.get(f"/api/v1/evaluations/final/{setup['e1']}", headers=as_user(INSTRUCTOR)).status_code == 200
+def test_advisor_may_supervise_and_score_their_own_students(client, setup):
+    room = exam_rooms(client, setup["course"], "midterm")[0]["id"]
+    assert client.put(f"/api/v1/exam-rooms/{room}/committee", json={"instructor_ids": []}, headers=as_user(STUDENT)).status_code == 403
+    for kind in ("midterm", "final"):
+        sit(client, setup, kind, [setup["instructor"]])
+        seen = exam_rooms(client, setup["course"], kind)[0]["students"][0]
+        assert seen["committee_count"] == 1 and seen["advisor"]["id"] == setup["instructor"]
+        assert client.get(f"/api/v1/evaluations/{kind}/{setup['e1']}", headers=as_user(INSTRUCTOR)).status_code == 200
 
 
-def test_midterm_split_keeps_groups_together_and_away_from_their_advisor(client, setup):
+def _grow(setup, groups):
+    """More students in the class, each in the given practice group."""
     tag = uuid.uuid4().hex[:6]
-    cohort = _cohort(setup)
     with SessionLocal() as s:
         s.get(StudentGroup, uuid.UUID(setup["g2"])).instructor_id = uuid.UUID(setup["judges"][0])
-        for n in range(4):  # group 1 has e1, e2 and gets one more; group 2 gets three
-            s.add(Enrollment(cohort_id=cohort, seq=3 + n, group_id=uuid.UUID(setup["g1" if n == 0 else "g2"]), student=User(
+        for n, g in enumerate(groups):
+            s.add(Enrollment(cohort_id=_cohort(setup), seq=3 + n, group_id=uuid.UUID(setup[g]), student=User(
                 email=f"x{n}-{tag}@email.kmutnb.ac.th", full_name=f"นักศึกษา {n}", role=UserRole.student)))
         s.commit()
-    one = exam_rooms(client, setup["course"], "midterm")[0]["id"]
-    client.put(f"/api/v1/exam-rooms/{one}/committee", json={"instructor_ids": [setup["instructor"]]}, headers=as_user(ADMIN))
-    assert client.post(f"/api/v1/cohorts/{cohort}/exams/midterm/split", headers=as_user(ADMIN)).status_code == 204
-    rooms = exam_rooms(client, setup["course"], "midterm")
-    assert [[s["group_number"] for s in r["students"]] for r in rooms] == [[2, 2, 2], [1, 1, 1]]
-    # so the other advisor can supervise the other room
-    r = client.put(f"/api/v1/exam-rooms/{rooms[1]['id']}/committee", json={"instructor_ids": setup["judges"][:1]}, headers=as_user(ADMIN))
-    assert r.status_code == 200
 
 
-def test_two_rooms_start_together_and_end_apart(client, setup):
-    admin = as_user(ADMIN)
-    one, two = exam_rooms(client, setup["course"], "midterm")
+def _seat_all(client, setup, kind):
+    """Everyone into the exam groups in turn, one by one, as an instructor does."""
+    rooms = exam_rooms(client, setup["course"], kind)
     with SessionLocal() as s:
-        cohort = s.get(Enrollment, uuid.UUID(setup["e1"])).cohort_id
-    start = f"/api/v1/cohorts/{cohort}/exams/midterm/start"
-    end = f"/api/v1/exam-rooms/{one['id']}/end"
-    assert client.post(end, headers=admin).status_code == 409  # no start time yet
-    now = datetime.now(UTC)
-    client.put(start, json={"starts_at": (now + timedelta(hours=1)).isoformat()}, headers=admin)
-    assert [r["status"] for r in exam_rooms(client, setup["course"], "midterm")] == ["waiting", "waiting"]
-    assert client.post(end, headers=admin).status_code == 409
-    client.put(start, json={"starts_at": (now - timedelta(hours=1)).isoformat()}, headers=admin)
-    assert client.post(end, headers=admin).status_code == 204
-    assert [r["status"] for r in exam_rooms(client, setup["course"], "midterm")] == ["ended", "running"]
-    assert [r["status"] for r in exam_rooms(client, setup["course"], "final")] == ["unset", "unset"]
-    assert client.put(start, json={"starts_at": None}, headers=admin).status_code == 409
-    client.post(f"/api/v1/exam-rooms/{one['id']}/resume", headers=admin)
-    assert exam_rooms(client, setup["course"], "midterm")[0]["status"] == "running"
+        ids = list(s.scalars(select(Enrollment.id).where(Enrollment.cohort_id == _cohort(setup)).order_by(Enrollment.seq)))
+    for n, i in enumerate(ids):
+        assert client.put(f"/api/v1/exams/{kind}/seats/{i}", headers=as_user(ADMIN), json={"room_id": rooms[n % len(rooms)]["id"]}).status_code == 204
+
+
+def test_exam_groups_are_added_and_deleted(client, setup):
+    admin, cohort = as_user(ADMIN), _cohort(setup)
+    _grow(setup, ["g1", "g2", "g2", "g2"])
+    numbers = lambda kind="midterm": [r["number"] for r in exam_rooms(client, setup["course"], kind)]
+    add = f"/api/v1/cohorts/{cohort}/exams/midterm/rooms"
+    assert client.post(add, headers=as_user(STUDENT)).status_code == 403
+    planned = (datetime.now(UTC) + timedelta(days=3)).isoformat()
+    client.put(f"/api/v1/cohorts/{cohort}/exams/midterm/start", json={"starts_at": planned}, headers=admin)
+    assert client.post(add, headers=as_user(INSTRUCTOR)).status_code == 204
+    assert numbers() == [1, 2, 3] and numbers("final") == [1, 2]
+    with SessionLocal() as s:  # the new one has the class's planned time too
+        assert len(set(s.scalars(select(ExamRoom.starts_at).where(ExamRoom.cohort_id == cohort, ExamRoom.kind == "midterm")))) == 1
+    for kind in ("midterm", "final"):
+        _seat_all(client, setup, kind)
+    assert sorted(len(r["students"]) for r in exam_rooms(client, setup["course"], "final")) == [3, 3]
+    assert sum(len(r["students"]) for r in exam_rooms(client, setup["course"], "midterm")) == 6
+
+    # deleting one frees its students, and the next one added takes its number
+    two = exam_rooms(client, setup["course"], "midterm")[1]
+    assert client.delete(f"/api/v1/exam-rooms/{two['id']}", headers=admin).status_code == 204
+    assert numbers() == [1, 3]
+    board = client.get(f"/api/v1/courses/{setup['course']}/exams/midterm", headers=admin).json()["classes"][0]
+    assert len(board["unseated"]) == len(two["students"]) > 0
+    client.post(add, headers=admin)
+    assert numbers() == [1, 2, 3]
+    # not one whose exam has started, and never the last one
+    one, two, three = exam_rooms(client, setup["course"], "midterm")
+    client.post(f"/api/v1/exam-rooms/{one['id']}/start", headers=admin)
+    assert client.delete(f"/api/v1/exam-rooms/{one['id']}", headers=admin).status_code == 409
+    client.post(f"/api/v1/exam-rooms/{one['id']}/reset", headers=admin)
+    assert [client.delete(f"/api/v1/exam-rooms/{r['id']}", headers=admin).status_code for r in (one, two, three)] == [204, 204, 409]
+    assert numbers() == [3]
+
+
+def test_each_exam_group_is_started_and_ended_by_its_supervisors(client, setup):
+    admin = as_user(ADMIN)
+    first, second = (as_user(e) for e in setup["judge_emails"])
+    one, two = exam_rooms(client, setup["course"], "midterm")
+    url = f"/api/v1/exam-rooms/{one['id']}"
+    status = lambda: [r["status"] for r in exam_rooms(client, setup["course"], "midterm")]
+    sit(client, setup, "midterm", setup["judges"], students=("e1",))
+    sit(client, setup, "midterm", [setup["instructor"]], room=2, students=("e2",))
     client.patch(f"/api/v1/exam-rooms/{two['id']}", json={"place": " 52-205 "}, headers=admin)
+    # the planned time alone starts nothing
+    past = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
+    client.put(f"/api/v1/cohorts/{_cohort(setup)}/exams/midterm/start", json={"starts_at": past}, headers=admin)
+    assert status() == ["waiting", "waiting"]
+    assert client.post(f"{url}/end", headers=first).status_code == 409
+    for step in ("start", "end", "resume", "reset"):  # the other group's supervisor has no say here
+        assert client.post(f"{url}/{step}", headers=as_user(INSTRUCTOR)).status_code == 403
+        assert client.post(f"{url}/{step}", headers=as_user(STUDENT)).status_code == 403
+    # one of the two presses start; the other pressing it as well changes nothing, and everyone sees who did
+    assert client.post(f"{url}/start", headers=first).status_code == 204
+    began = exam_rooms(client, setup["course"], "midterm")[0]
+    assert client.post(f"{url}/start", headers=second).status_code == 204
+    board = client.get(f"/api/v1/courses/{setup['course']}/exams/midterm", headers=as_user(INSTRUCTOR)).json()
+    seen = board["classes"][0]["rooms"][0]
+    assert seen["started_by"]["id"] == setup["judges"][0] and seen["started_at"] == began["started_at"]
+    assert status() == ["running", "waiting"]
+    assert client.post(f"{url}/end", headers=second).status_code == 204
+    assert status() == ["ended", "waiting"]
+    client.post(f"{url}/resume", headers=first)
+    assert status() == ["running", "waiting"]
 
-    # the rooms are at the same time: nobody is on both committees
-    sit(client, setup, "midterm", setup["judges"][:1], students=())
+    # nobody supervises two groups
     r = client.put(f"/api/v1/exam-rooms/{two['id']}/committee", json={"instructor_ids": setup["judges"][:1]}, headers=admin)
-    assert r.status_code == 409 and "เวลาเดียวกัน" in r.json()["detail"]
-
-    assert client.post(f"/api/v1/cohorts/{cohort}/exams/midterm/split", headers=admin).status_code == 204
-    assert [len(r["students"]) for r in exam_rooms(client, setup["course"], "midterm")] == [1, 1]
+    assert r.status_code == 409 and "กลุ่ม 1" in r.json()["detail"]
     mine = next(m for m in client.get("/api/v1/me/exams", headers=as_user(OTHER_STUDENT)).json()
                 if m["enrollment_id"] == setup["e2"])
-    assert [(r["kind"], r["number"], r["place"], r["status"]) for r in mine["rooms"]] == [("midterm", 2, "52-205", "running")]
-    # a room of another exam is refused
+    assert [(r["kind"], r["number"], r["place"], r["status"]) for r in mine["rooms"]] == [("midterm", 2, "52-205", "waiting")]
+    # a group of another exam is refused
     final = exam_rooms(client, setup["course"], "final")[0]["id"]
     assert client.put(f"/api/v1/exams/midterm/seats/{setup['e1']}", json={"room_id": final}, headers=admin).status_code == 422
 
@@ -222,6 +244,21 @@ def _cohort(setup):
         return s.get(Enrollment, uuid.UUID(setup["e1"])).cohort_id
 
 
+def test_instructors_keep_their_own_phrases(client, setup):
+    url, me, other = "/api/v1/comment-phrases", as_user(INSTRUCTOR), as_user(setup["judge_emails"][0])
+    phrase = {"criterion": "ทักษะการใช้กระดาน", "tone": "improve", "text": f"ยืนบังกระดาน {uuid.uuid4().hex[:6]}"}
+    assert client.post(url, json=phrase, headers=as_user(STUDENT)).status_code == 403
+    assert client.post(url, json={**phrase, "tone": "bad"}, headers=me).status_code == 422
+    made = client.post(url, json=phrase, headers=me)
+    assert made.status_code == 201
+    again = client.post(url, json={**phrase, "tone": "fair"}, headers=me).json()
+    assert again["id"] == made.json()["id"] and again["tone"] == "fair"  # no second copy
+    assert again in client.get(url, headers=me).json() and client.get(url, headers=other).json() == []
+    assert client.delete(f"{url}/{again['id']}", headers=other).status_code == 404
+    assert client.delete(f"{url}/{again['id']}", headers=me).status_code == 204
+    assert again not in client.get(url, headers=me).json()
+
+
 def test_instructor_makes_pairs(client, setup):
     pairs = f"/api/v1/cohorts/{_cohort(setup)}/pairs"
     both = {"enrollment_ids": [setup["e1"], setup["e2"]]}
@@ -243,6 +280,151 @@ def test_instructor_makes_pairs(client, setup):
     assert r.status_code == 409
     assert client.delete(f"{pairs}/1", headers=as_user(INSTRUCTOR)).status_code == 204
     assert {s["final_team"] for s in exam_rooms(client, setup["course"], "final")[1]["students"]} == {None}
+
+
+def test_what_an_instructor_types_often(client, setup):
+    sit(client, setup, "midterm", setup["judges"])
+    url = "/api/v1/comment-phrases/frequent"
+    judge, other = (as_user(j) for j in setup["judge_emails"])
+    board = _rubric(client)["criteria"][5]["title"]
+
+    def write(student, text):
+        r = client.put(f"/api/v1/evaluations/midterm/{setup[student]}", headers=judge,
+                       json={"scores": [], "comment": None, "criterion_comments": {"6": text}})
+        assert r.status_code == 200, r.json()
+    assert client.get(url, headers=as_user(STUDENT)).status_code == 403
+    write("e1", "ยืนบังกระดาน\nยืนบังกระดาน\nลายมือดี")
+    assert client.get(url, headers=judge).json() == []  # twice for one student is still once
+    write("e2", " ยืนบัง  กระดาน \nยืนบังกระดาน\nพูดชัด")
+    assert client.get(url, headers=judge).json() == [{"criterion": board, "texts": ["ยืนบังกระดาน"]}]
+    assert client.get(url, headers=other).json() == []
+
+
+def test_order_of_an_exam_group(client, setup):
+    _grow(setup, ["g1", "g1", "g2"])
+    staff = as_user(INSTRUCTOR)
+    with SessionLocal() as s:
+        ids = [str(i) for i in s.scalars(select(Enrollment.id).where(Enrollment.cohort_id == _cohort(setup)).order_by(Enrollment.seq))]
+    rooms = {kind: exam_rooms(client, setup["course"], kind) for kind in ("midterm", "final")}
+    for kind in rooms:
+        for i in ids[:4]:
+            client.put(f"/api/v1/exams/{kind}/seats/{i}", json={"room_id": rooms[kind][0]["id"]}, headers=staff)
+
+    def orders(kind, room=0):
+        found = {s["enrollment_id"]: s["order"] for s in exam_rooms(client, setup["course"], kind)[room]["students"]}
+        return [found.get(i, "-") for i in ids]
+    url = f"/api/v1/exam-rooms/{rooms['midterm'][0]['id']}/order"
+    assert orders("midterm") == [None] * 4 + ["-"]
+    assert client.put(url, json={"enrollment_ids": ids[:1]}, headers=as_user(STUDENT)).status_code == 403
+    assert client.put(url, json={"enrollment_ids": ids}, headers=staff).status_code == 409  # one is not in the group
+    assert client.put(url, json={"enrollment_ids": [ids[2], ids[0], ids[1]]}, headers=staff).status_code == 204
+    assert orders("midterm") == [2, 3, 1, None, "-"]
+    mine = next(m for m in client.get("/api/v1/me/exams", headers=as_user(STUDENT)).json() if m["enrollment_id"] == ids[0])
+    assert {r["kind"]: r["order"] for r in mine["rooms"]} == {"midterm": 2, "final": None}
+    # leaving closes the gap; the new group has not drawn yet; pressing the same group again changes nothing
+    client.put(f"/api/v1/exams/midterm/seats/{ids[2]}", json={"room_id": rooms["midterm"][1]["id"]}, headers=staff)
+    client.put(f"/api/v1/exams/midterm/seats/{ids[1]}", json={"room_id": rooms["midterm"][0]["id"]}, headers=staff)
+    assert orders("midterm") == [1, 2, "-", None, "-"] and orders("midterm", 1)[2] is None
+
+    # the final: a pair has one place
+    pairs, order = f"/api/v1/cohorts/{_cohort(setup)}/pairs", f"/api/v1/exam-rooms/{rooms['final'][0]['id']}/order"
+    client.post(pairs, json={"enrollment_ids": [ids[0], ids[3]]}, headers=staff)
+    client.put(order, json={"enrollment_ids": [ids[1], ids[3], ids[2]]}, headers=staff)
+    assert orders("final") == [2, 1, 3, 2, "-"]
+    client.post(pairs, json={"enrollment_ids": [ids[2], ids[4]]}, headers=staff)  # the partner joins them, place and all
+    assert orders("final") == [2, 1, 3, 2, 3]
+    client.delete(f"{pairs}/1", headers=staff)
+    assert orders("final") == [None, 1, 2, None, 2]
+    assert client.put(order, json={"enrollment_ids": []}, headers=staff).status_code == 204
+    assert orders("final") == [None] * 5
+    client.post(f"/api/v1/exam-rooms/{rooms['final'][0]['id']}/start", headers=as_user(ADMIN))
+    assert client.put(order, json={"enrollment_ids": ids[:1]}, headers=staff).status_code == 409
+
+
+def test_calling_the_queue(client, setup):
+    _grow(setup, ["g1", "g1", "g2"])
+    staff, judge = as_user(INSTRUCTOR), as_user(setup["judge_emails"][0])
+    with SessionLocal() as s:
+        ids = [str(i) for i in s.scalars(select(Enrollment.id).where(Enrollment.cohort_id == _cohort(setup)).order_by(Enrollment.seq))]
+    client.post(f"/api/v1/cohorts/{_cohort(setup)}/pairs", json={"enrollment_ids": [ids[0], ids[3]]}, headers=staff)
+    room = sit(client, setup, "final", setup["judges"][:1])  # both of the pair, and the second student
+    client.put(f"/api/v1/exams/final/seats/{ids[2]}", json={"room_id": room}, headers=staff)
+    client.put(f"/api/v1/exam-rooms/{room}/order", json={"enrollment_ids": [ids[2]]}, headers=staff)
+    url = f"/api/v1/exam-rooms/{room}"
+
+    def board():
+        r = exam_rooms(client, setup["course"], "final")[0]
+        orders = {s["enrollment_id"]: s["order"] for s in r["students"]}
+        return r["now_order"], [orders.get(i) for i in ids]
+
+    def mine():
+        m = next(m for m in client.get("/api/v1/me/exams", headers=as_user(STUDENT)).json() if m["enrollment_id"] == ids[0])
+        return next(r for r in m["rooms"] if r["kind"] == "final")
+
+    def call(i, who=judge):
+        return client.put(f"{url}/call", json={"enrollment_id": i}, headers=who).status_code
+    assert call(ids[2]) == 409  # not started
+    assert client.post(f"{url}/start", headers=judge).status_code == 204
+    assert board() == (None, [2, 3, 1, 2, None])  # who drew nothing follows in class order, the pair together
+    assert (mine()["order"], mine()["now_order"], [len(q["names"]) for q in mine()["queue"]]) == (2, None, [1, 2, 1])
+    assert call(ids[2], staff) == 403 and call(ids[2], as_user(STUDENT)) == 403  # its supervisors only
+    assert call(ids[4]) == 409  # not in this group
+    assert call(ids[2]) == 204 and board()[0] == 1
+    assert call(ids[3]) == call(ids[3]) == 204  # pressed twice: still the same turn
+    assert board()[0] == mine()["now_order"] == 2
+    # someone who taught leaves: the places move up and so does the turn; a late one comes last
+    client.put(f"/api/v1/exams/final/seats/{ids[2]}", json={"room_id": None}, headers=staff)
+    assert board() == (1, [1, 2, None, 1, None])
+    client.put(f"/api/v1/exams/final/seats/{ids[4]}", json={"room_id": room}, headers=staff)
+    assert call(ids[1]) == 204 and board() == (2, [1, 2, None, 1, 3])
+    assert call(None) == 204 and board()[0] is None
+    call(ids[0])
+    client.post(f"{url}/end", headers=judge)
+    assert call(ids[1]) == 409
+    client.post(f"{url}/reset", headers=judge)
+    assert board() == (None, [1, 2, None, 1, 3])
+
+
+def test_pairs_by_midterm_score(client, setup):
+    _grow(setup, ["g1", "g1", "g2"])  # five in the class
+    url, staff = f"/api/v1/cohorts/{_cohort(setup)}/pairs/by-score", as_user(INSTRUCTOR)
+    mode = f"/api/v1/courses/{setup['course']}/pair-mode"
+    assert client.put(mode, json={"mode": "score"}, headers=staff).status_code == 204
+    me = next(m for m in client.get("/api/v1/me/exams", headers=as_user(STUDENT)).json() if m["enrollment_id"] == setup["e1"])
+    assert me["pair_mode"] == "instructor"  # a student is not told that scores decide
+    assert client.get(url, headers=as_user(STUDENT)).status_code == 403
+    assert client.post(url, headers=staff).status_code == 409  # nobody has a score yet
+
+    rubric = _rubric(client)
+    item = rubric["criteria"][0]["items"][0]["id"]
+    with SessionLocal() as s:
+        ids = list(s.scalars(select(Enrollment.id).where(Enrollment.cohort_id == _cohort(setup)).order_by(Enrollment.seq)))
+
+        def give(n, score, judge=0, status=EvaluationStatus.submitted):
+            s.add(Evaluation(kind=ExamKind.midterm, enrollment_id=ids[n], evaluator_id=uuid.UUID(setup["judges"][judge]),
+                             rubric_id=uuid.UUID(rubric["id"]), status=status, submitted_at=datetime.now(UTC),
+                             scores=[EvaluationScore(item_id=uuid.UUID(item), score=score)]))
+            s.commit()
+        give(0, 1)
+        give(0, 2, judge=1)  # 1.5 on average
+        give(1, 3)
+        give(2, 0)
+        give(3, 2)
+        give(4, 3, status=EvaluationStatus.draft)  # a draft is no score
+
+        def suggested():
+            r = client.get(url, headers=staff).json()
+            at = {str(i): n for n, i in enumerate(ids)}
+            return [[(at[p["enrollment_id"]], p["score"]) for p in pair] for pair in r["pairs"]], [at[p["enrollment_id"]] for p in r["waiting"]]
+        assert suggested() == ([[(1, 3), (2, 0)], [(3, 2), (0, 1.5)]], [4])
+        s.scalar(select(Evaluation).where(Evaluation.enrollment_id == ids[4])).status = EvaluationStatus.submitted
+        s.commit()
+    # everyone has a score and the class is odd: the ones in the middle are a three
+    assert suggested() == ([[(1, 3), (2, 0)], [(4, 3), (0, 1.5), (3, 2)]], [])
+    assert client.post(url, headers=staff).status_code == 204
+    with SessionLocal() as s:
+        assert [s.get(Enrollment, i).final_team for i in ids] == [2, 1, 1, 2, 2]
+    assert suggested() == ([], []) and client.post(url, headers=staff).status_code == 409
 
 
 def test_student_fills_in_what_they_will_teach(client, setup):
@@ -281,13 +463,13 @@ def test_student_fills_in_what_they_will_teach(client, setup):
     assert client.put(mine, json=body, headers=as_user(STUDENT)).status_code == 409
     assert client.delete(mine, headers=as_user(STUDENT)).status_code == 409
     late = f"/api/v1/me/exams/{setup['e2']}/midterm"
-    client.post(f"/api/v1/exam-rooms/{room}/end", headers=as_user(ADMIN))
+    for step in ("start", "end"):
+        assert client.post(f"/api/v1/exam-rooms/{room}/{step}", headers=as_user(ADMIN)).status_code == 204
     assert client.put(late, json=body, headers=as_user(OTHER_STUDENT)).status_code == 409
-    # starting over clears the times of both rooms and lets the student change it again; seats stay
-    assert client.post(f"/api/v1/cohorts/{_cohort(setup)}/exams/midterm/reset", headers=as_user(STUDENT)).status_code == 403
-    assert client.post(f"/api/v1/cohorts/{_cohort(setup)}/exams/midterm/reset", headers=as_user(INSTRUCTOR)).status_code == 204
+    # starting over opens it again for them; seats stay
+    assert client.post(f"/api/v1/exam-rooms/{room}/reset", headers=as_user(ADMIN)).status_code == 204
     rooms = exam_rooms(client, setup["course"], "midterm")
-    assert [r["status"] for r in rooms] == ["unset", "unset"] and len(rooms[0]["students"]) == 2
+    assert [r["status"] for r in rooms] == ["waiting", "waiting"] and len(rooms[0]["students"]) == 2
     starts(minutes=0)
     assert client.put(late, json=body, headers=as_user(OTHER_STUDENT)).status_code == 200
     entries = next(m for m in client.get("/api/v1/me/exams", headers=as_user(STUDENT)).json()
@@ -316,6 +498,10 @@ def test_students_choose_each_other(client, setup):
     assert mine(one, setup["e1"])["asked"] is None and mine(two, setup["e2"])["incoming"] == []
 
     client.put("/api/v1/me/pair-request", json=ask, headers=one)
+    # a look at another way of pairing does not lose the request
+    for m in ("score", "student"):
+        assert client.put(mode, json={"mode": m}, headers=as_user(INSTRUCTOR)).status_code == 204
+    assert mine(one, setup["e1"])["asked"]["enrollment_id"] == setup["e2"]
     back = {"enrollment_id": setup["e2"], "partner_id": setup["e1"]}
     assert client.put("/api/v1/me/pair-request", json=back, headers=two).status_code == 204
     seen = mine(one, setup["e1"])

@@ -1,8 +1,8 @@
 import uuid
 from datetime import date, datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, computed_field, model_validator
 
 Confidence = Literal["low", "medium", "high"]
 
@@ -321,6 +321,43 @@ class RubricItemOut(BaseModel):
     max_score: float
 
 
+# one line of a comment, spaces tidied
+Phrase = Annotated[str, BeforeValidator(lambda v: " ".join(v.split()) if isinstance(v, str) else v),
+                   Field(min_length=1, max_length=120)]
+
+
+class Phrases(BaseModel):
+    """Comments an evaluator can press for a point of the form."""
+
+    good: list[Phrase] = Field(default=[], max_length=20)
+    fair: list[Phrase] = Field(default=[], max_length=20)
+    improve: list[Phrase] = Field(default=[], max_length=20)
+
+    @model_validator(mode="after")
+    def once_each(self):
+        seen: set[str] = set()
+        for tone in ("good", "fair", "improve"):
+            setattr(self, tone, [p for p in getattr(self, tone) if not (p in seen or seen.add(p))])
+        return self
+
+
+class CommentPhraseIn(BaseModel):
+    criterion: str = Field(min_length=1, max_length=300)
+    tone: Literal["good", "fair", "improve"]
+    text: Phrase
+
+
+class CommentPhraseOut(CommentPhraseIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+
+
+class FrequentPhrases(BaseModel):
+    criterion: str  # the title of the point
+    texts: list[str]
+
+
 class RubricCriterionOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -330,6 +367,7 @@ class RubricCriterionOut(BaseModel):
     title: str
     max_score: float
     items: list[RubricItemOut]
+    phrases: Phrases
 
 
 class RubricOut(BaseModel):
@@ -368,8 +406,16 @@ class SeatIn(BaseModel):
     room_id: uuid.UUID | None
 
 
-PairMode = Literal["instructor", "student"]
-ExamRoomStatus = Literal["unset", "waiting", "running", "ended"]
+class ExamCallIn(BaseModel):
+    enrollment_id: uuid.UUID | None  # whose turn it is; null: nobody has been called
+
+
+class ExamOrderIn(BaseModel):
+    enrollment_ids: list[uuid.UUID] = Field(max_length=200)  # first to teach first; empty clears the order
+
+
+PairMode = Literal["instructor", "student", "score"]
+ExamRoomStatus = Literal["waiting", "running", "ended"]
 
 
 class PairModeIn(BaseModel):
@@ -406,6 +452,7 @@ class ExamStudent(BaseModel):
     can_evaluate: bool
     subject: str | None
     topic: str | None
+    order: int | None  # when they teach in their exam group
 
 
 class ExamRoomOut(BaseModel):
@@ -413,7 +460,10 @@ class ExamRoomOut(BaseModel):
     number: int
     place: str | None
     status: ExamRoomStatus
+    started_at: datetime | None
+    started_by: PersonOut | None
     ended_at: datetime | None
+    now_order: int | None  # the place in the order that is teaching now
     committee: list[PersonOut]
     i_am_committee: bool
     students: list[ExamStudent]
@@ -442,6 +492,22 @@ class PairPerson(BaseModel):
     student_number: str | None
 
 
+class ScoredPerson(PairPerson):
+    score: float | None  # the average of the midterm results sent so far
+
+
+class ScorePairs(BaseModel):
+    """The pairs the midterm scores suggest, the stronger student first, and who is left out of them."""
+
+    pairs: list[list[ScoredPerson]]
+    waiting: list[ScoredPerson]
+
+
+class QueuePlace(BaseModel):
+    order: int
+    names: list[str]  # a pair in the final
+
+
 class MyExamRoom(BaseModel):
     kind: ExamKindLit
     number: int
@@ -449,6 +515,9 @@ class MyExamRoom(BaseModel):
     starts_at: datetime | None
     ended_at: datetime | None
     status: ExamRoomStatus
+    order: int | None
+    now_order: int | None  # the place that is teaching now
+    queue: list[QueuePlace]
 
 
 class ExamEntryIn(BaseModel):
@@ -667,6 +736,7 @@ class RubricCriterionIn(BaseModel):
     form: str = Field(default="", max_length=4)
     title: str = Field(min_length=1, max_length=300)
     items: list[RubricItemIn] = Field(min_length=1, max_length=30)
+    phrases: Phrases = Phrases()
 
 
 class RubricIn(BaseModel):
@@ -708,10 +778,24 @@ class PracticePlan(BaseModel):
     updated_at: datetime
 
 
+class PracticeStage(BaseModel):
+    code: Literal["M", "I", "A", "P"]
+    alignment: Literal["high", "medium", "low", "none"]
+    timing: Literal["on_time", "over", "under", "missing", "no_plan"]
+
+
+class PracticeResult(BaseModel):
+    """How one practice went, stage by stage: levels only, no clip, title, transcript or comments."""
+
+    practised_at: datetime
+    stages: list[PracticeStage]
+
+
 class PracticeStudent(BaseModel):
     """What a student has done to practise: plans uploaded and how often they checked a clip with the AI.
 
-    Counts and dates only: the clips and AI results stay the student's own (decided 2026-12-08).
+    The clips and the AI's text stay the student's own (decided 2026-12-08). The instructor of their practice group
+    also gets the levels of each practice, to see who is improving (2026-12-26).
     """
 
     enrollment_id: uuid.UUID
@@ -724,6 +808,7 @@ class PracticeStudent(BaseModel):
     sessions: int
     analyzed: int
     last_practice_at: datetime | None
+    results: list[PracticeResult]  # oldest first; empty for another instructor's students
 
 
 AttendanceStatus = Literal["present", "late", "absent", "leave"]

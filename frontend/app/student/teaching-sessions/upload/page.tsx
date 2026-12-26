@@ -80,7 +80,7 @@ function AddPractice() {
     <div className="form-layout">
       <form className="system-card form-card clip-form" onSubmit={submit}>
         <h2>ให้ระบบช่วยดูการสอน</h2>
-        <p className="form-description">ส่งการซ้อมสอนของคุณเป็นลิงก์ YouTube หรือไฟล์เสียง ระบบจะถอดเสียงและบอกว่าการสอนตรงกับแผนแต่ละขั้นแค่ไหน ใช้ทบทวนตัวเอง ไม่ใช่การส่งงาน และมีแค่คุณที่เห็น</p>
+        <p className="form-description">ส่งการซ้อมสอนของคุณเป็นลิงก์ YouTube หรือไฟล์เสียง ระบบจะถอดเสียงและบอกว่าการสอนตรงกับแผนแต่ละขั้นแค่ไหน ใช้ทบทวนตัวเอง ไม่ใช่การส่งงาน คลิปและข้อความถอดเสียงมีแค่คุณที่เห็น ส่วนอาจารย์ประจำกลุ่มเห็นผลสรุปว่าแต่ละขั้นตรงตามแผนและตรงเวลาหรือไม่</p>
         {error && <div className="login-error" role="alert">{error}</div>}
 
         <fieldset className="kind-choice">

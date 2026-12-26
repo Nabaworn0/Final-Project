@@ -10,21 +10,23 @@ Rules decided with the user (2026-12-08/09):
 """
 
 import uuid
+from collections import Counter
 from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session, selectinload
 
 from ..auth import current_user, require_role
 from ..db import get_session
 from ..models import (
-    Cohort, Course, Enrollment, Evaluation, EvaluationScore, EvaluationStatus, ExamEntry, ExamKind, ExamRoomJudge, ExamSeat,
+    Cohort, CommentPhrase, Course, Enrollment, Evaluation, EvaluationScore, EvaluationStatus, ExamEntry, ExamKind, ExamRoomJudge, ExamSeat,
     Rubric, RubricCriterion, StudentGroup, User, UserRole, WeeklyFeedback,
 )
 from ..schemas import (
-    CriterionTotal, EvaluationIn, EvaluationOut, ExamKindLit, ExamResult, MyWeeklyFeedback, PersonOut, RubricOut,
+    CommentPhraseIn, CommentPhraseOut, CriterionTotal, EvaluationIn, EvaluationOut, ExamKindLit, ExamResult, FrequentPhrases, MyWeeklyFeedback, PersonOut, RubricOut,
     WeeklyFeedbackIn, WeeklyFeedbackOut, WeeklyStudent,
 )
 
@@ -68,6 +70,49 @@ def get_active_rubric(_: Annotated[User, Depends(current_user)], session: DB):
     return active_rubric(session)
 
 
+# --- an instructor's own phrases ----------------------------------------------------------------
+
+
+@router.get("/comment-phrases", response_model=list[CommentPhraseOut])
+def my_phrases(user: Instructor, session: DB):
+    return session.scalars(select(CommentPhrase).where(CommentPhrase.instructor_id == user.id)
+                           .order_by(CommentPhrase.created_at, CommentPhrase.id))
+
+
+@router.get("/comment-phrases/frequent", response_model=list[FrequentPhrases])
+def frequent_phrases(user: Instructor, session: DB):
+    """What this instructor keeps typing: lines written about the same point for two students or more, most used first."""
+    counts: dict[str, Counter[str]] = {}
+    for e in session.scalars(select(Evaluation).where(Evaluation.evaluator_id == user.id).order_by(Evaluation.updated_at.desc())
+                             .options(selectinload(Evaluation.rubric).selectinload(Rubric.criteria))):
+        for c in e.rubric.criteria:
+            lines = (" ".join(line.split()) for line in (e.criterion_comments or {}).get(str(c.number), "").split("\n"))
+            # once per student, in the order written
+            counts.setdefault(c.title, Counter()).update(list(dict.fromkeys(line for line in lines if 0 < len(line) <= 120)))
+    found = {title: [text for text, n in counter.most_common() if n >= 2][:8] for title, counter in counts.items()}
+    return [FrequentPhrases(criterion=title, texts=texts) for title, texts in found.items() if texts]
+
+
+@router.post("/comment-phrases", response_model=CommentPhraseOut, status_code=status.HTTP_201_CREATED)
+def add_phrase(body: CommentPhraseIn, user: Instructor, session: DB):
+    """Adding one again moves it to the given tone."""
+    return_id = session.scalar(
+        insert(CommentPhrase).values(id=uuid.uuid4(), instructor_id=user.id, **body.model_dump())
+        .on_conflict_do_update(index_elements=["instructor_id", "criterion", "text"], set_={"tone": body.tone})
+        .returning(CommentPhrase.id))
+    session.commit()
+    return session.get(CommentPhrase, return_id)
+
+
+@router.delete("/comment-phrases/{phrase_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_phrase(phrase_id: uuid.UUID, user: Instructor, session: DB):
+    phrase = session.get(CommentPhrase, phrase_id)
+    if phrase is None or phrase.instructor_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบคำนี้")
+    session.delete(phrase)
+    session.commit()
+
+
 # --- who may score whom (rooms and pairs are in exams.py) ----------------------------------------
 
 
@@ -80,8 +125,7 @@ def _person(user: User | None) -> PersonOut | None:
 
 
 def exam_judges(session: Session, enrollments: list[Enrollment], kind: ExamKind) -> dict[uuid.UUID, set[uuid.UUID]]:
-    """Who scores each student: the committee of their exam room; in the midterm never their own advisor
-    (exams.py keeps them out of the room, this also covers a practice group that changed later)."""
+    """Who scores each student: the committee of their exam group (their own advisor may be on it)."""
     ids = [e.id for e in enrollments]
     out: dict[uuid.UUID, set[uuid.UUID]] = {i: set() for i in ids}
     for enrollment_id, instructor_id in session.execute(
@@ -89,9 +133,6 @@ def exam_judges(session: Session, enrollments: list[Enrollment], kind: ExamKind)
             .join(ExamRoomJudge, ExamRoomJudge.room_id == ExamSeat.room_id)
             .where(ExamSeat.kind == kind, ExamSeat.enrollment_id.in_(ids))):
         out[enrollment_id].add(instructor_id)
-    for e in enrollments:
-        if e.group and kind == ExamKind.midterm:
-            out[e.id].discard(e.group.instructor_id)
     return out
 
 
@@ -118,9 +159,7 @@ def _enrollment(session: Session, enrollment_id: uuid.UUID) -> Enrollment:
 def _require_committee(session: Session, enrollment: Enrollment, kind: ExamKind, user: User) -> None:
     if user.id in exam_judges(session, [enrollment], kind)[enrollment.id]:
         return
-    own = kind == ExamKind.midterm and enrollment.group is not None and enrollment.group.instructor_id == user.id
-    raise HTTPException(status.HTTP_403_FORBIDDEN, "คุณเป็นอาจารย์ประจำกลุ่มของนักศึกษาคนนี้ จึงให้คะแนนสอบไม่ได้" if own
-                        else "คุณไม่ได้เป็นกรรมการสอบของนักศึกษาคนนี้")
+    raise HTTPException(status.HTTP_403_FORBIDDEN, "คุณไม่ได้เป็นกรรมการสอบของนักศึกษาคนนี้")
 
 
 def _find(session: Session, kind: ExamKind, enrollment_id: uuid.UUID, evaluator_id: uuid.UUID) -> Evaluation | None:

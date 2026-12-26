@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardCheck } from "lucide-react";
 import { askConfirm } from "@/components/confirm-dialog";
-import { api, score, thaiDate, type Rubric, type RubricDraft, type RubricSummary } from "@/lib/api";
+import { api, score, thaiDate, TONES, type Phrases, type Rubric, type RubricCriterion, type RubricDraft, type RubricSummary } from "@/lib/api";
 
 const toDraft = (r: Rubric): RubricDraft => ({
   name: r.name,
   criteria: r.criteria.map((c) => ({
     section: c.section, form: c.form, title: c.title,
     items: c.items.map((i) => ({ title: i.title, max_score: i.max_score })),
+    phrases: c.phrases,
   })),
 });
 
@@ -107,13 +108,13 @@ export default function RubricsPage() {
         </table></div>
       </section>
 
-      {shown && !draft && <RubricView rubric={shown} />}
+      {shown && !draft && <RubricView key={shown.id} rubric={shown} onChanged={setShown} />}
       {draft && <RubricEditor initial={draft} pending={pending} onCancel={() => setDraft(null)} onSave={save} />}
     </div>
   );
 }
 
-function RubricView({ rubric }: { rubric: Rubric }) {
+function RubricView({ rubric, onChanged }: { rubric: Rubric; onChanged: (r: Rubric) => void }) {
   return (
     <section className="system-card">
       <p className="card-label">รุ่นที่ {rubric.version}</p>
@@ -123,9 +124,55 @@ function RubricView({ rubric }: { rubric: Rubric }) {
           {(n === 0 || c.section !== rubric.criteria[n - 1].section) && <h4 className="eval-section">{c.section}</h4>}
           <h5><span>{c.number}. {c.title}{c.form && <small className="muted"> · แบบ {c.form}</small>}</span><b>{score(c.max_score)} คะแนน</b></h5>
           <ul>{c.items.map((i) => <li key={i.id}><span>{i.code} {i.title}</span><b>{score(i.max_score)}</b></li>)}</ul>
+          <CriterionPhrases rubricId={rubric.id} criterion={c} onChanged={onChanged} />
         </div>
       ))}
     </section>
+  );
+}
+
+/** The comments evaluators can press for a point. They carry no score, so they may change on a version in use. */
+function CriterionPhrases({ rubricId, criterion, onChanged }: { rubricId: string; criterion: RubricCriterion; onChanged: (r: Rubric) => void }) {
+  const [text, setText] = useState<Record<keyof Phrases, string> | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+  const { phrases } = criterion;
+
+  async function save() {
+    if (!text) return;
+    setPending(true);
+    setError("");
+    const json = Object.fromEntries(TONES.map(({ tone }) => [tone, text[tone].split("\n").map((l) => l.trim()).filter(Boolean)]));
+    try {
+      onChanged(await api<Rubric>(`/rubrics/${rubricId}/criteria/${criterion.number}/phrases`, { method: "PUT", json }));
+      setText(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!text) return (
+    <div className="phrase-view">
+      {TONES.map(({ tone, label }) => <div key={tone}><b>{label}:</b> {phrases[tone].join(" · ") || "–"}</div>)}
+      <button type="button" className="secondary" aria-label={`แก้คำที่ใช้บ่อย ข้อ ${criterion.number}`}
+        onClick={() => setText({ good: phrases.good.join("\n"), fair: phrases.fair.join("\n"), improve: phrases.improve.join("\n") })}>แก้คำที่ใช้บ่อย</button>
+    </div>
+  );
+  return (
+    <div className="phrase-edit">
+      {TONES.map(({ tone, label }) => (
+        <label key={tone}>{label} (บรรทัดละ 1 คำ)
+          <textarea rows={5} value={text[tone]} onChange={(e) => setText({ ...text, [tone]: e.target.value })} />
+        </label>
+      ))}
+      {error && <p className="login-error" role="alert">{error}</p>}
+      <div>
+        <button type="button" disabled={pending} onClick={save}>{pending ? "กำลังบันทึก…" : "บันทึกคำ"}</button>
+        <button type="button" className="secondary" disabled={pending} onClick={() => { setText(null); setError(""); }}>ยกเลิก</button>
+      </div>
+    </div>
   );
 }
 
@@ -171,7 +218,7 @@ function RubricEditor({ initial, pending, onCancel, onSave }: {
         );
       })}
       <button type="button" className="secondary add-item"
-        onClick={() => set((x) => { x.criteria.push({ section: x.criteria.at(-1)?.section ?? "", form: "", title: "", items: [{ title: "", max_score: 1 }] }); })}>+ เพิ่มข้อประเมิน</button>
+        onClick={() => set((x) => { x.criteria.push({ section: x.criteria.at(-1)?.section ?? "", form: "", title: "", items: [{ title: "", max_score: 1 }], phrases: { good: [], fair: [], improve: [] } }); })}>+ เพิ่มข้อประเมิน</button>
 
       <div className="eval-bar">
         <div><strong className={ok ? "" : "is-off"}>{score(total)}</strong><span>/ 100</span><small>{ok ? "คะแนนรวมครบ 100" : "คะแนนรวมต้องเป็น 100"}</small></div>

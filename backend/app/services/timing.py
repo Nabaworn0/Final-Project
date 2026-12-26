@@ -39,6 +39,12 @@ def status(planned_min: float | None, actual_min: float) -> Status:
     return "over" if diff > 0 else "under"
 
 
+def with_plan_minutes(stages: list[dict], structured: dict | None) -> list[dict]:
+    """The analysed stages with the minutes the plan version says now: a student may add them after the analysis."""
+    minutes = {s.get("code"): s.get("minutes") for s in (structured or {}).get("stages", [])}
+    return [{**s, "planned_min": minutes.get(s["code"], s.get("planned_min"))} for s in stages]
+
+
 def stage_timing(stages: list[dict], segments: list[dict], labels: list[str]) -> list[dict]:
     """One row per planned stage, in the plan's order."""
     seconds, first = stage_seconds(segments, labels)

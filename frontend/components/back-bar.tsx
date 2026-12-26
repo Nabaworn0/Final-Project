@@ -4,9 +4,9 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const TRAIL_KEY = "ced-trail";
-// query keys that only pick what to show on a menu page (course, exam kind, a fresh-upload note):
+// query keys that only pick what to show on a menu page (course, exam kind, exam group, a fresh-upload note):
 // changing them is not "going into" something, so they never need a way back
-const PICKER_KEYS = new Set(["course", "kind", "new", "plan"]);
+const PICKER_KEYS = new Set(["course", "kind", "new", "plan", "group"]);
 
 function readTrail(): string[] {
   try { return JSON.parse(sessionStorage.getItem(TRAIL_KEY) ?? "[]"); } catch { return []; }
@@ -56,7 +56,8 @@ export function BackBar({ roots }: { roots: string[] }) {
   const parent = parentOf(pathname, search, roots);
   if (!parent) return null; // a menu's own page: arriving from another menu is not "going back"
   const section = sectionOf(url, roots);
-  const sameMenu = previous && section && sectionOf(previous, roots) === section ? previous : null;
+  // out of a classroom is always to the list of rooms, however it was opened
+  const sameMenu = !search.has("room") && previous && section && sectionOf(previous, roots) === section ? previous : null;
   const target = sameMenu ?? parent;
 
   return (

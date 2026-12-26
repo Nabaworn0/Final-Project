@@ -23,7 +23,7 @@ from ..models import (
     AnalysisJob, Evaluation, JobStatus, Rubric, RubricCriterion, RubricItem, User, UserRole,
 )
 from ..schemas import (
-    AiSettings, AiStatus, JobFailure, OllamaModel, RubricIn, RubricOut, RubricSummary,
+    AiSettings, AiStatus, JobFailure, OllamaModel, Phrases, RubricIn, RubricOut, RubricSummary,
 )
 from ..services import runtime_settings
 
@@ -77,13 +77,24 @@ def create_rubric(body: RubricIn, _: Admin, session: DB):
     rubric = Rubric(name=body.name.strip(), version=version, is_active=False)
     for n, c in enumerate(body.criteria, 1):
         criterion = RubricCriterion(number=n, section=c.section.strip(), form=c.form.strip(), title=c.title.strip(),
-                                    max_score=sum(i.max_score for i in c.items))
+                                    max_score=sum(i.max_score for i in c.items), phrases=c.phrases.model_dump())
         criterion.items = [RubricItem(position=k, code=f"{n}.{k}", title=i.title.strip(), max_score=i.max_score)
                            for k, i in enumerate(c.items, 1)]
         rubric.criteria.append(criterion)
     session.add(rubric)
     session.commit()
     return _load(session, rubric.id)
+
+
+@router.put("/rubrics/{rubric_id}/criteria/{number}/phrases", response_model=RubricOut)
+def set_phrases(rubric_id: uuid.UUID, number: int, body: Phrases, _: Admin, session: DB):
+    """Phrases carry no score, so they may change on a version that is already in use."""
+    criterion = next((c for c in _load(session, rubric_id).criteria if c.number == number), None)
+    if criterion is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบข้อประเมิน")
+    criterion.phrases = body.model_dump()
+    session.commit()
+    return _load(session, rubric_id)
 
 
 @router.post("/rubrics/{rubric_id}/activate", response_model=RubricOut)

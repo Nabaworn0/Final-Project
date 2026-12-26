@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { CriteriaChart } from "@/components/criteria-chart";
 import {
-  api, courseLabel, EXAM_LABEL, loadRubrics, score, thaiDate, type Evaluation, type ExamResult, type MyWeeklyFeedback, type Rubric,
+  api, courseLabel, EXAM_COLOR, EXAM_LABEL, loadRubrics, score, thaiDate, type Evaluation, type ExamResult, type MyWeeklyFeedback, type Rubric,
 } from "@/lib/api";
 
 export default function Page() {
@@ -25,6 +26,7 @@ export default function Page() {
     <div className="course-workspace results-page">
 
       {results.length === 0 && <section className="system-card"><p className="muted">ยังไม่มีผลสอบ ผลจะขึ้นเมื่อกรรมการส่งผลการประเมิน</p></section>}
+      {[...new Set(results.map((r) => r.enrollment_id))].map((id) => <ExamChart key={id} exams={results.filter((r) => r.enrollment_id === id)} rubrics={rubrics} />)}
       {results.map((r) => <ExamCard key={`${r.enrollment_id}-${r.kind}`} result={r} rubrics={rubrics} />)}
 
       <section className="system-card weekly-mine">
@@ -40,6 +42,28 @@ export default function Page() {
         </div>
       </section>
     </div>
+  );
+}
+
+/** Midterm beside final for one course, point by point. */
+function ExamChart({ exams, rubrics }: { exams: ExamResult[]; rubrics: Record<string, Rubric> }) {
+  const mid = exams.find((r) => r.kind === "midterm");
+  const fin = exams.find((r) => r.kind === "final");
+  // the chart follows the latest exam's form; an exam scored on another version is left out
+  const rubric = rubrics[(fin ?? mid)!.evaluations[0].rubric_id];
+  const values = (r?: ExamResult) => rubric.criteria.map((_, i) => (r?.evaluations[0].rubric_id === rubric.id ? r.average_criteria[i]?.score ?? null : null));
+  return (
+    <section className="system-card exam-chart">
+      <p className="card-label">{courseLabel(exams[0])}</p>
+      <CriteriaChart
+        caption="คะแนนรายจุดประเมิน (ร้อยละของคะแนนเต็มแต่ละข้อ)"
+        criteria={rubric.criteria}
+        series={[
+          { key: "midterm", label: EXAM_LABEL.midterm, color: EXAM_COLOR.midterm, values: values(mid) },
+          { key: "final", label: EXAM_LABEL.final, color: EXAM_COLOR.final, values: values(fin) },
+        ]}
+      />
+    </section>
   );
 }
 

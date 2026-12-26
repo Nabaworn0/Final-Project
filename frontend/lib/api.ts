@@ -188,7 +188,17 @@ export type ExamKind = "midterm" | "final";
 export const EXAM_LABEL: Record<ExamKind, string> = { midterm: "สอบกลางภาค", final: "สอบปลายภาค" };
 export type Person = { id: string; full_name: string };
 export type RubricItem = { id: string; code: string; title: string; max_score: number };
-export type RubricCriterion = { number: number; section: string; form: string; title: string; max_score: number; items: RubricItem[] };
+export type RubricCriterion = { number: number; section: string; form: string; title: string; max_score: number; items: RubricItem[]; phrases: Phrases };
+export type Tone = "good" | "fair" | "improve";
+export const TONES: { tone: Tone; label: string }[] = [
+  { tone: "good", label: "ทำได้ดี" }, { tone: "fair", label: "พอใช้" }, { tone: "improve", label: "ควรปรับปรุง" },
+];
+/** Comments to press for a point of the form. */
+export type Phrases = Record<Tone, string[]>;
+/** An instructor's own phrase; criterion is the title of the point. */
+export type CommentPhrase = { id: string; criterion: string; tone: Tone; text: string };
+/** What the instructor has typed about a point for two students or more. */
+export type FrequentPhrases = { criterion: string; texts: string[] };
 export type Rubric = { id: string; name: string; version: number; criteria: RubricCriterion[] };
 export type EvaluationStatus = "draft" | "submitted";
 export const EVAL_STATUS_LABEL: Record<EvaluationStatus, string> = { draft: "ร่าง", submitted: "ส่งผลแล้ว" };
@@ -200,19 +210,25 @@ export type ExamStudent = {
   former_count: number; // of those, by someone not on the student's committee now
   committee_count: number; // the room's committee without the student's own practice instructor
   can_evaluate: boolean;
+  order: number | null; // when they teach in their exam group; a pair shares one
   advisor: Person | null; // the instructor of their practice group
   subject: string | null; topic: string | null; // filled in by the student
 };
-export type PairMode = "instructor" | "student";
-export type ExamRoomStatus = "unset" | "waiting" | "running" | "ended";
+export type PairMode = "instructor" | "student" | "score";
+export type ScoredPerson = { enrollment_id: string; full_name: string; student_number: string | null; score: number | null };
+/** Pairs suggested by the midterm scores, the stronger student first; waiting: nobody to pair with, or no score yet. */
+export type ScorePairs = { pairs: ScoredPerson[][]; waiting: ScoredPerson[] };
+export type ExamRoomStatus = "waiting" | "running" | "ended";
 export const ROOM_STATUS_LABEL: Record<ExamRoomStatus, string> = {
-  unset: "ยังไม่ตั้งเวลา", waiting: "รอเริ่มสอบ", running: "กำลังสอบ", ended: "จบการสอบแล้ว",
+  waiting: "ยังไม่เริ่มสอบ", running: "กำลังสอบ", ended: "จบการสอบแล้ว",
 };
 export type ExamRoom = {
-  id: string; number: number; place: string | null; status: ExamRoomStatus; ended_at: string | null;
+  id: string; number: number; place: string | null; status: ExamRoomStatus;
+  started_at: string | null; started_by: Person | null; ended_at: string | null;
+  now_order: number | null; // the place in the order that is teaching now
   committee: Person[]; i_am_committee: boolean; students: ExamStudent[];
 };
-/** One class in one exam: two rooms that start together and end apart. */
+/** One class in one exam: its exam groups (two to begin with), each with a room, started and ended on its own. starts_at is the planned time. */
 export type ExamClass = { cohort_id: string; cohort: string; starts_at: string | null; entries_open_at: string | null; rooms: ExamRoom[]; unseated: ExamStudent[] };
 export type ExamBoard = { course_id: string; kind: ExamKind; pair_mode: PairMode; classes: ExamClass[]; instructors: Person[] };
 export type PairPerson = { enrollment_id: string; full_name: string; student_number: string | null };
@@ -221,7 +237,11 @@ export type MyExam = {
   entries: MyExamEntry[];
   enrollment_id: string; course: string; term: string; cohort: string; pair_mode: PairMode; team: number | null;
   partners: PairPerson[]; asked: PairPerson | null; incoming: PairPerson[]; candidates: PairPerson[];
-  rooms: { kind: ExamKind; number: number; place: string | null; starts_at: string | null; ended_at: string | null; status: ExamRoomStatus }[];
+  rooms: MyExamRoom[];
+};
+export type MyExamRoom = {
+  kind: ExamKind; number: number; place: string | null; starts_at: string | null; ended_at: string | null; status: ExamRoomStatus;
+  order: number | null; now_order: number | null; queue: { order: number; names: string[] }[];
 };
 export type CriterionTotal = { number: number; score: number | null; max_score: number };
 export type Evaluation = {
@@ -254,10 +274,13 @@ export type ProgressStudent = {
   student_number: string | null; full_name: string; final_team: number | null; feedback_weeks: number[];
   latest_feedback: WeeklyFeedback | null; midterm: ExamSummary; final: ExamSummary;
 };
+/** How one practice went, levels only: the clip and the words in it stay the student's own. */
+export type PracticeResult = { practised_at: string; stages: { code: StageCode; alignment: Alignment; timing: TimingStatus }[] };
 export type PracticeStudent = {
   enrollment_id: string; cohort: string; group_number: number | null; seq: number; student_number: string | null; full_name: string;
   plans: { id: string; title: string; latest_version: number; updated_at: string }[];
   sessions: number; analyzed: number; last_practice_at: string | null;
+  results: PracticeResult[]; // oldest first; only for the instructor of their practice group
 };
 export type CourseProgress = { course_id: string; rubric_id: string; students: ProgressStudent[] };
 export type EvaluatorScore = { evaluator: Person; total: number; criteria: CriterionTotal[] };
@@ -286,7 +309,7 @@ export type RubricSummary = {
 };
 export type RubricDraft = {
   name: string;
-  criteria: { section: string; form: string; title: string; items: { title: string; max_score: number }[] }[];
+  criteria: { section: string; form: string; title: string; items: { title: string; max_score: number }[]; phrases: Phrases }[];
 };
 export type AiSettings = { llm_model: string; max_video_minutes: number };
 export type AiStatus = {

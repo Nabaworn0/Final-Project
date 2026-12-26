@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { Disc3, GripVertical, Plus, UserCog } from "lucide-react";
-import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
+import { WithRoom, type ChosenRoom } from "@/components/chosen-room";
+import { ExamOfRoom } from "@/components/exam-class";
 import { GroupWheel } from "@/components/group-wheel";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { Modal } from "@/components/modal";
@@ -12,36 +13,49 @@ import { useUser } from "@/components/session";
 import { api, type Cohort, type CourseDetail, type Group, type User } from "@/lib/api";
 
 export default function Page() {
-  return <Suspense><ResponsibleWorkspace /></Suspense>;
+  return <Suspense><WithRoom>{(room) => <Grouping room={room} />}</WithRoom></Suspense>;
 }
 
-function ResponsibleWorkspace() {
-  const params = useSearchParams();
-  const choice = useCourseChoice();
-  const courseId = choice.courseId;
+const PARTS = [
+  { kind: null, label: "ซ้อมสอน" },
+  { kind: "midterm", label: "สอบกลางภาค" },
+  { kind: "final", label: "สอบปลายภาค" },
+] as const;
+
+/** Every grouping of the room in one menu: the practice groups, and the exam groups of the midterm and the final. */
+function Grouping({ room }: { room: ChosenRoom }) {
+  const asked = useSearchParams().get("kind");
+  const kind = asked === "midterm" || asked === "final" ? asked : null;
+  return (
+    <div className="course-workspace">
+      <nav className="group-parts" aria-label="จัดกลุ่มสำหรับ">
+        {PARTS.map((p) => (
+          <Link key={p.label} href={p.kind ? `/instructor/students?kind=${p.kind}` : "/instructor/students"} replace scroll={false} aria-current={kind === p.kind ? "page" : undefined}>{p.label}</Link>
+        ))}
+      </nav>
+      {kind ? <ExamOfRoom key={kind} room={room} kind={kind} arrange /> : <ResponsibleWorkspace {...room} />}
+    </div>
+  );
+}
+
+function ResponsibleWorkspace({ courseId, id }: ChosenRoom) {
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [instructors, setInstructors] = useState<User[]>([]);
   const [error, setError] = useState("");
-  const cohortId = params.get("cohort");
-  const room = params.get("room");
 
   const load = useCallback(() => {
-    if (courseId) api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
+    api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
   }, [courseId]);
   const loadInstructors = useCallback(() => {
     api<User[]>("/users?role=instructor").then(setInstructors).catch(() => {});
   }, []);
   useEffect(() => { load(); loadInstructors(); }, [load, loadInstructors]);
 
-  const cohort = course?.cohorts.find((c) => c.id === cohortId || sameRoom(c.name, room)) ?? null;
-  const roomHref = (r: string | null) => `/instructor/students?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
+  const cohort = course?.cohorts.find((c) => c.id === id) ?? null;
 
-  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/students?course=${id}`} /></div>;
-  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace responsible-workspace">
-      <CohortBar courseId={courseId} room={cohort?.name ?? room} hrefFor={roomHref} pick="จัดกลุ่ม" onAdded={load} />
 
       {error && <p className="form-message is-error" role="alert">{error}</p>}
 

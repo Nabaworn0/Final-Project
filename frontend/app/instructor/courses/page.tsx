@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { FileSpreadsheet, Plus, Download } from "lucide-react";
 import { AttendanceSheetView } from "@/components/attendance-sheet";
+import { useRoom } from "@/components/chosen-room";
 import { CohortBar } from "@/components/cohort-bar";
 import { CourseCards, CourseFields } from "@/components/course-cards";
 import { Modal } from "@/components/modal";
@@ -14,7 +15,8 @@ export default function Page() {
   return <Suspense><CoursesWorkspace /></Suspense>;
 }
 
-/** First the courses, newest term first; open one to see its rooms. */
+/** The rooms of the newest term (or of ?course); opening one makes it the room of every menu.
+ *  The bare address goes straight to the room in use; "ย้อนกลับ" leaves that room and leads to the list. */
 function CoursesWorkspace() {
   const params = useSearchParams();
   const [courses, setCourses] = useState<CourseSummary[] | null>(null);
@@ -24,17 +26,28 @@ function CoursesWorkspace() {
   const picking = params.has("courses") || courses?.length === 0;
   const courseId = picking ? null : params.get("course") ?? courses?.[0]?.id ?? null;
 
+  const router = useRouter();
+  const { room: inUse, choose } = useRoom();
+  const resume = !room && !params.has("course") && !params.has("courses") ? inUse : null;
+  useEffect(() => {
+    if (resume) router.replace(`/instructor/courses?course=${resume.courseId}&room=${encodeURIComponent(resume.name)}`);
+  }, [resume, router]);
+  // looking at the list means no room is chosen, so the other menus ask for one again
+  const listing = !room && !resume;
+  useEffect(() => { if (listing) choose(null); }, [listing, choose]);
+
   const loadCourses = useCallback(() => api<CourseSummary[]>("/courses").then(setCourses).catch((e) => setError(e.message)), []);
   useEffect(() => { loadCourses(); }, [loadCourses]);
 
   const course = courses?.find((c) => c.id === courseId);
+  if (resume) return <p className="muted">กำลังโหลด…</p>;
   return (
     <div className="course-workspace">
       {error && <p className="form-message is-error" role="alert">{error}</p>}
       {courses === null && !error && <p className="muted">กำลังโหลด…</p>}
       {courses && picking && <CourseList courses={courses} onCreated={loadCourses} />}
       {courses && courseId && !course && <p className="form-message is-error" role="alert">ไม่พบรายวิชานี้ · <Link href="/instructor/courses">กลับไปเลือกรายวิชา</Link></p>}
-      {course && !room && <CourseRooms course={course} onChanged={loadCourses} />}
+      {course && !room && <CohortBar courseId={course.id} onChanged={loadCourses} />}
       {course && room && <AttendanceSheetView courseId={course.id} room={room} onRemoved={loadCourses}
         tools={(cohortId, reload) => <RoomImport courseId={course.id} cohortId={cohortId} room={room} onImported={() => { reload(); loadCourses(); }} />} />}
     </div>
@@ -84,18 +97,6 @@ function CourseList({ courses, onCreated }: { courses: CourseSummary[]; onCreate
           </div>
         </form>
       </Modal>
-    </>
-  );
-}
-
-function CourseRooms({ course, onChanged }: { course: CourseSummary; onChanged: () => void }) {
-  const here = `/instructor/courses?course=${course.id}`;
-
-  return (
-    <>
-      <CohortBar courseId={course.id} room={null} pick="เช็คชื่อ"
-        hrefFor={(r) => (r ? `${here}&room=${encodeURIComponent(r)}` : here)}
-        onAdded={onChanged} onDeleted={onChanged} />
     </>
   );
 }

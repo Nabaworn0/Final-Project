@@ -57,6 +57,27 @@ def test_new_rubric_version(client, original):
     assert client.delete(f"/api/v1/rubrics/{new['id']}", headers=as_user(ADMIN)).status_code == 204
 
 
+def test_phrases_of_the_form(client, original):
+    board = original["criteria"][5]
+    assert "เขียนตัวเล็กไป" in board["phrases"]["improve"]
+    assert all(c["phrases"][tone] for c in original["criteria"] for tone in ("good", "fair", "improve"))
+
+    # a copy takes them along, and they can change on a version in use
+    body = _copy(original)
+    body["criteria"][5]["phrases"] = board["phrases"]
+    copy = client.post("/api/v1/rubrics", json=body, headers=as_user(ADMIN)).json()
+    assert copy["criteria"][5]["phrases"] == board["phrases"] and copy["criteria"][0]["phrases"]["good"] == []
+    url = f"/api/v1/rubrics/{original['id']}/criteria/6/phrases"
+    new = {"good": ["  เขียน   สวย "], "fair": ["เขียน สวย", "พอใช้"], "improve": []}
+    assert client.put(url, json=new, headers=as_user(INSTRUCTOR)).status_code == 403
+    assert client.put(url, json={"good": [" "]}, headers=as_user(ADMIN)).status_code == 422
+    saved = client.put(url, json=new, headers=as_user(ADMIN)).json()["criteria"][5]["phrases"]
+    assert saved == {"good": ["เขียน สวย"], "fair": ["พอใช้"], "improve": []}
+    assert client.put(url.replace("/6/", "/99/"), json=new, headers=as_user(ADMIN)).status_code == 404
+    client.put(url, json=board["phrases"], headers=as_user(ADMIN))
+    client.delete(f"/api/v1/rubrics/{copy['id']}", headers=as_user(ADMIN))
+
+
 def test_ai_settings(client, monkeypatch):
     monkeypatch.setattr(admin, "ollama_models", lambda: [OllamaModel(name=f"{TYPHOON}:latest", size_gb=2.5),
                                                         OllamaModel(name="qwen3:4b", size_gb=2.5)])

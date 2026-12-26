@@ -1,9 +1,8 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
+import { WithRoom, type ChosenRoom } from "@/components/chosen-room";
+import { sameRoom } from "@/components/cohort-bar";
 import { CriteriaChart } from "@/components/criteria-chart";
 import {
   api, EXAM_COLOR, EXAM_LABEL, score, thaiDate, type CourseProgress, type ExamSummary,
@@ -11,7 +10,7 @@ import {
 } from "@/lib/api";
 
 export default function Page() {
-  return <Suspense><Progress /></Suspense>;
+  return <Suspense><WithRoom>{(room) => <Progress {...room} />}</WithRoom></Suspense>;
 }
 
 const avg = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : null);
@@ -20,36 +19,29 @@ function criteriaAverage(rubric: Rubric, rows: ExamSummary[]) {
   return rubric.criteria.map((_, i) => avg(rows.map((r) => r.criteria[i]?.score).filter((v): v is number => v != null)));
 }
 
-function Progress() {
-  const params = useSearchParams();
+function Progress({ courseId, name: room }: ChosenRoom) {
   const [progress, setProgress] = useState<CourseProgress | null>(null);
   const [rubric, setRubric] = useState<Rubric | null>(null);
   const [group, setGroup] = useState("all");
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const choice = useCourseChoice();
-  const courseId = choice.courseId;
-  const room = params.get("room");
 
   useEffect(() => {
-    if (courseId) api<CourseProgress>(`/courses/${courseId}/progress`)
+    api<CourseProgress>(`/courses/${courseId}/progress`)
       .then(async (p) => { setRubric(await api<Rubric>(`/rubrics/${p.rubric_id}`)); setProgress(p); })
       .catch((e) => setError(e.message));
   }, [courseId]);
 
-  const groupOf = (s: ProgressStudent) => (room ? "" : `${s.cohort} · `) + `กลุ่ม ${s.group_number ?? "–"}`;
-  const inRoom = useMemo(() => (progress?.students ?? []).filter((s) => !room || sameRoom(s.cohort, room)), [progress, room]);
+  const groupOf = (s: ProgressStudent) => `กลุ่ม ${s.group_number ?? "–"}`;
+  const inRoom = useMemo(() => (progress?.students ?? []).filter((s) => sameRoom(s.cohort, room)), [progress, room]);
   const groups = [...new Set(inRoom.map(groupOf))];
   const picked = groups.includes(group) ? group : "all";
   const students = inRoom.filter((s) => picked === "all" || groupOf(s) === picked);
-  const roomHref = (r: string | null) => `/instructor/progress?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
   const mids = students.filter((s) => s.midterm.submitted).map((s) => s.midterm);
   const fins = students.filter((s) => s.final.submitted).map((s) => s.final);
   const evaluated = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].submitted - s[k].former, 0);
   const expected = (k: "midterm" | "final") => students.reduce((n, s) => n + s[k].committee, 0);
 
-  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/progress?course=${id}`} /></div>;
-  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace dashboard-page">
@@ -64,11 +56,10 @@ function Progress() {
           )}
         </div>
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูพัฒนาการ" />
       {error && <div className="login-error" role="alert">{error}</div>}
-      {!progress && courseId && !error && <p className="muted">กำลังโหลด…</p>}
+      {!progress && !error && <p className="muted">กำลังโหลด…</p>}
 
-      {progress && rubric && room && (
+      {progress && rubric && (
         <>
           <section className="stat-tiles">
             <div><span>นักศึกษา</span><strong>{students.length}</strong><small>ได้ Feedback แล้ว {students.filter((s) => s.feedback_weeks.length).length} คน</small></div>
@@ -79,7 +70,7 @@ function Progress() {
 
           <section className="system-card">
             <CriteriaChart
-              caption={`คะแนนเฉลี่ยรายจุดประเมินของ${picked !== "all" ? `${room ? `ห้อง ${room} · ` : ""}${picked}` : room ? `ห้อง ${room}` : "ทั้งรายวิชา"} (ร้อยละของคะแนนเต็ม)`}
+              caption={`คะแนนเฉลี่ยรายจุดประเมินของห้อง ${room}${picked !== "all" ? ` · ${picked}` : ""} (ร้อยละของคะแนนเต็ม)`}
               criteria={rubric.criteria}
               series={[
                 { key: "midterm", label: EXAM_LABEL.midterm, color: EXAM_COLOR.midterm, values: criteriaAverage(rubric, mids) },

@@ -1,6 +1,7 @@
 """A student's practice recordings: AI checks the teaching against their lesson plan.
 
-Not a submission: only the owning student can see a recording and its results (decided 2026-12-08).
+Not a submission: only the owning student can see a recording and its results (decided 2026-12-08). The
+instructor of their practice group sees how each stage went, level only (2026-12-26, routers/dashboard.py).
 """
 
 import logging
@@ -20,7 +21,7 @@ from ..db import get_session
 from ..models import AnalysisJob, ClipSource, JobStatus, LessonPlan, LessonPlanVersion, TeachingSession, User, UserRole
 from ..schemas import AnalysisOut, JobOut, StageTiming, TeachingSessionIn, TeachingSessionOut, TranscriptOut
 from ..services.storage import delete_upload, sync_to_disk
-from ..services.timing import stage_timing
+from ..services.timing import stage_timing, with_plan_minutes
 from ..services.youtube import youtube_id
 
 logger = logging.getLogger(__name__)
@@ -216,8 +217,8 @@ def analysis(session_id: uuid.UUID, user: Student, session: DB):
     version = session.get(LessonPlanVersion, job.alignment.plan_version_id) if job.alignment.plan_version_id else None
     if version is not None:
         out.plan_version_no = version.version_no
-        minutes = {s.get("code"): s.get("minutes") for s in (version.structured or {}).get("stages", [])}
-        stages = [{**s, "planned_min": minutes.get(s["code"], s.get("planned_min"))} for s in stages]
+        stages = with_plan_minutes(stages, version.structured)
+        minutes = {s["code"]: s["planned_min"] for s in stages}
         # the stage details show the same minutes as the timing summary
         out.stages = [st.model_copy(update={"planned_min": minutes.get(st.code, st.planned_min)}) for st in out.stages]
     out.timing = [StageTiming(**t) for t in stage_timing(stages, segments, job.alignment.segment_stages)]

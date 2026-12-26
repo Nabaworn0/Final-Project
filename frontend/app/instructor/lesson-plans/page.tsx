@@ -1,16 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
+import { WithRoom, type ChosenRoom } from "@/components/chosen-room";
+import { sameRoom } from "@/components/cohort-bar";
 import { Modal } from "@/components/modal";
 import { Mark, StudentList, groupLabel } from "@/components/student-list";
 import { api, thaiDate, type PracticeStudent } from "@/lib/api";
 
 export default function Page() {
-  return <Suspense><PlansByRoom /></Suspense>;
+  return <Suspense><WithRoom>{(room) => <PlansByRoom {...room} />}</WithRoom></Suspense>;
 }
 
 const FILTERS = [
@@ -19,15 +18,10 @@ const FILTERS = [
 ];
 
 /** The students of a room, one per line, with whether they sent a lesson plan. A line opens their plans. */
-function PlansByRoom() {
-  const params = useSearchParams();
+function PlansByRoom({ courseId, name: room }: ChosenRoom) {
   const [rows, setRows] = useState<{ courseId: string; list: PracticeStudent[] } | null>(null);
   const [open, setOpen] = useState<PracticeStudent | null>(null);
   const [error, setError] = useState("");
-  const choice = useCourseChoice();
-  const courseId = choice.courseId;
-  const room = params.get("room");
-  const roomHref = (r: string | null) => `/instructor/lesson-plans?course=${courseId}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
 
   useEffect(() => {
     if (courseId) api<PracticeStudent[]>(`/courses/${courseId}/practice-activity`)
@@ -37,19 +31,16 @@ function PlansByRoom() {
   const loaded = rows && rows.courseId === courseId ? rows.list : null;
   const inRoom = (loaded ?? []).filter((s) => sameRoom(s.cohort, room));
 
-  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/lesson-plans?course=${id}`} /></div>;
-  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
         
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูแผนการสอน" />
       {error && <div className="login-error" role="alert">{error}</div>}
-      {room && !loaded && courseId && !error && <p className="muted">กำลังโหลด…</p>}
+      {!loaded && !error && <p className="muted">กำลังโหลด…</p>}
 
-      {room && loaded && (
+      {loaded && (
         <StudentList students={inRoom} room={room} filters={FILTERS} onOpen={setOpen}
           searchLabel="ค้นหาชื่อ รหัส หรือชื่อแผน" searchIn={(s) => s.plans.map((p) => p.title)} emptyText="ห้องนี้ยังไม่มีนักศึกษา"
           columns={[

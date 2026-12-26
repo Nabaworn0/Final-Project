@@ -30,11 +30,11 @@ export default function Page() {
                 <article key={kind} className="system-card">
                   <header>
                     <h3>{EXAM_LABEL[kind]}</h3>
-                    {r && r.status !== "unset" && <b className={`exam-badge is-${r.status}`}>{ROOM_STATUS_LABEL[r.status]}</b>}
+                    {r && <b className={`exam-badge is-${r.status}`}>{ROOM_STATUS_LABEL[r.status]}</b>}
                   </header>
                   <p className="muted">
-                    {r ? <>ห้องสอบ {r.number}{r.place && ` (${r.place})`} · {r.starts_at ? `เริ่ม ${thaiDate(r.starts_at)}` : "ยังไม่ระบุเวลา"}</>
-                      : "อาจารย์ยังไม่ได้จัดห้องสอบ"}
+                    {r ? <>กลุ่มสอบ {r.number}{r.order !== null && <> · <strong>สอบลำดับที่ {r.order}</strong></>} · {r.place ? `ห้อง ${r.place}` : "ยังไม่ระบุห้อง"} · {r.starts_at ? `นัดสอบ ${thaiDate(r.starts_at)}` : "ยังไม่ระบุเวลา"}</>
+                      : "อาจารย์ยังไม่ได้จัดกลุ่มสอบ"}
                   </p>
                   {entry && <EntryForm enrollmentId={m.enrollment_id} entry={entry} />}
                   {kind === "final" && <Pair exam={m} onChanged={load} />}

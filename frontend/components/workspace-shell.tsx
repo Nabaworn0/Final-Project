@@ -7,6 +7,7 @@ import { CircleHelp, Menu, X, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { BackBar } from "@/components/back-bar";
+import { forgetRoom, RoomLabel, RoomProvider } from "@/components/chosen-room";
 import { GuideTour } from "@/components/guide-tour";
 import { homeFor, SessionContext } from "@/components/session";
 import { guides, type GuideStep, type Portal } from "@/lib/guide";
@@ -58,6 +59,7 @@ export function WorkspaceShell({ portal, roles, nav, home, titles, children }: {
   }, [user]);
 
   async function logout() {
+    if (user) forgetRoom(user.id);
     await api("/auth/logout", { method: "POST" }).catch(() => {});
     router.replace("/login");
   }
@@ -101,7 +103,7 @@ export function WorkspaceShell({ portal, roles, nav, home, titles, children }: {
   const shownName = user.sso ? user.full_name : roleText;
 
   return (
-    <SessionContext.Provider value={user}>
+    <SessionContext.Provider value={user}><RoomProvider>
       <main className={`system-shell side-shell ${menuOpen ? "menu-open" : ""}`}>
         <aside id="side-nav" className="side-nav">
           <Link className="side-brand" href={home} onClick={() => setMenuOpen(false)}>
@@ -128,6 +130,7 @@ export function WorkspaceShell({ portal, roles, nav, home, titles, children }: {
           <header className="side-topbar">
             <button className="side-menu-button" type="button" aria-expanded={menuOpen} aria-controls="side-nav" aria-label="เปิดเมนู" onClick={() => setMenuOpen(true)}><Menu aria-hidden="true" /></button>
             <h1 className="sr-only">พื้นที่{area} · {title}</h1>
+            {portal === "INSTRUCTOR" && <RoomLabel />}
             <button className="page-help" type="button" aria-label="วิธีใช้หน้านี้" onClick={() => setGuide(pageGuide(pathname))}><CircleHelp size={20} aria-hidden="true" /><span>วิธีใช้หน้านี้</span></button>
             <AccountMenu name={shownName} role={user.sso ? roleText : undefined} onGuide={() => setGuide(guides[portal])} onLogout={logout} />
           </header>
@@ -139,6 +142,6 @@ export function WorkspaceShell({ portal, roles, nav, home, titles, children }: {
         {guide && <GuideTour steps={guide} icons={Object.fromEntries(nav.map((n) => [n.href, n.icon]))} onClose={() => setGuide(null)} />}
         {menuOpen && <button className="system-scrim" aria-label="ปิดเมนู" onClick={() => setMenuOpen(false)} />}
       </main>
-    </SessionContext.Provider>
+    </RoomProvider></SessionContext.Provider>
   );
 }

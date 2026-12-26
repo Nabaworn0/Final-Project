@@ -1,30 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Plus } from "lucide-react";
+import { useRoom } from "@/components/chosen-room";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
-/**
- * The classroom part of every instructor menu: with no room chosen, the rooms as cards and "+ เพิ่มห้อง";
- * with one chosen, only problems with it (the page itself shows the room).
- * The chosen room travels in the address as ?room=<name>; "+ เพิ่มห้อง" adds an empty room that a roster file
- * with a sheet of the same name fills later. With `pick`, "ทุกห้อง" shows the rooms as cards to choose from.
- */
-export function CohortBar({ courseId, room, hrefFor, pick, actions, reload, onAdded, onDeleted }: {
-  courseId: string | undefined;
-  room: string | null;
-  hrefFor: (room: string | null) => string;
-  /** the action word on each room card when no room is chosen, e.g. "ดูรายชื่อ" */
-  pick?: string;
-  onAdded?: (cohort: Cohort) => void;
-  onDeleted?: (cohort: Cohort) => void;
-  /** more buttons beside "+ เพิ่มห้อง" in the room frame, e.g. the roster import */
-  actions?: ReactNode;
-  /** change it to load the rooms again (after an import) */
-  reload?: number;
-}) {
+/** The rooms of a course as cards, with "+ เพิ่มห้อง": the one place where the instructor picks a room (รายชื่อ menu).
+ *  A new room is empty; a roster file fills it later. */
+export function CohortBar({ courseId, onChanged }: { courseId: string; onChanged: () => void }) {
+  const { choose } = useRoom();
   const [course, setCourse] = useState<CourseDetail | null>(null);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
@@ -32,11 +18,8 @@ export function CohortBar({ courseId, room, hrefFor, pick, actions, reload, onAd
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (courseId) api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
-  }, [courseId, reload]);
-
-  if (!courseId) return null;
-  const chosen = course?.cohorts.find((c) => sameRoom(c.name, room));
+    api<CourseDetail>(`/courses/${courseId}`).then(setCourse).catch((e) => setError(e.message));
+  }, [courseId]);
 
   async function add(e: FormEvent) {
     e.preventDefault();
@@ -47,7 +30,7 @@ export function CohortBar({ courseId, room, hrefFor, pick, actions, reload, onAd
       setCourse((c) => (c ? { ...c, cohorts: [...c.cohorts, made] } : c));
       setAdding(false);
       setName("");
-      onAdded?.(made);
+      onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "เพิ่มห้องไม่สำเร็จ");
     } finally {
@@ -55,7 +38,6 @@ export function CohortBar({ courseId, room, hrefFor, pick, actions, reload, onAd
     }
   }
 
-  const inPicker = !!pick && !room && !!course;
   const addButton = !adding && (
     <button type="button" className="cohort-add" onClick={() => { setAdding(true); setError(""); }}>
       <Plus size={16} aria-hidden /> เพิ่มห้อง
@@ -74,36 +56,28 @@ export function CohortBar({ courseId, room, hrefFor, pick, actions, reload, onAd
   );
   const errorLine = error && <p className="login-error" role="alert">{error}</p>;
 
-  // no room chosen on a menu that picks one: the room cards, with "+ เพิ่มห้อง" in their heading
-  if (inPicker) return (
+  if (!course) return errorLine || <p className="muted">กำลังโหลด…</p>;
+  return (
     <section className="classroom-picker" aria-label="ห้องเรียน">
       <div className="classroom-picker-heading is-row is-tools">
-        <div className="classroom-picker-actions">{actions}{addButton}</div>
+        <div className="classroom-picker-actions">{addButton}</div>
       </div>
       {addForm}
       {errorLine}
       <div className="classroom-picker-grid">
         {course.cohorts.map((c) => (
           <div className="room-card" key={c.id}>
-            <Link className="classroom-choice-link" href={hrefFor(c.name)}>
-              <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>{pick} →</b>
+            <Link className="classroom-choice-link" href={`/instructor/courses?course=${courseId}&room=${encodeURIComponent(c.name)}`}
+              onClick={() => choose({ courseId, id: c.id, name: c.name })}>
+              <span>{c.name}</span><small>นักศึกษา {c.students.length} คน</small><b>เข้าห้อง →</b>
             </Link>
             <RoomTools cohort={c}
-              onRenamed={(made) => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.map((y) => (y.id === made.id ? made : y)) } : x)); onAdded?.(made); }}
-              onDeleted={() => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.filter((y) => y.id !== c.id) } : x)); onDeleted?.(c); }} />
+              onRenamed={(made) => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.map((y) => (y.id === made.id ? made : y)) } : x)); onChanged(); }}
+              onDeleted={() => { setCourse((x) => (x ? { ...x, cohorts: x.cohorts.filter((y) => y.id !== c.id) } : x)); onChanged(); }} />
           </div>
         ))}
       </div>
       {course.cohorts.length === 0 && <p className="course-hint">ยังไม่มีห้อง — กด “เพิ่มห้อง” หรือนำเข้าไฟล์ Excel ที่เมนู “รายชื่อ”</p>}
-    </section>
-  );
-
-  return (
-    <section className="cohort-bar" aria-label="ห้องเรียน">
-      {!room && <div className="cohort-bar-row">{addButton}</div>}
-      {addForm}
-      {room && course && !chosen && <p className="login-error" role="alert">ไม่พบห้อง {room} ในรายวิชานี้</p>}
-      {errorLine}
     </section>
   );
 }

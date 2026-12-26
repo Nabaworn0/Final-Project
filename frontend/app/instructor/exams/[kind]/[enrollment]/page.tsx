@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { MessageSquarePlus, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import { askConfirm } from "@/components/confirm-dialog";
-import { api, EVAL_STATUS_LABEL, score, thaiDate, type Evaluation, type ExamKind, type Rubric } from "@/lib/api";
+import { QuickWords } from "@/components/quick-words";
+import { api, EVAL_STATUS_LABEL, score, thaiDate, type CommentPhrase, type Evaluation, type ExamKind, type FrequentPhrases, type Rubric, type Tone } from "@/lib/api";
 
 const steps = (max: number) => Array.from({ length: max * 2 + 1 }, (_, i) => i / 2);
 
@@ -24,8 +25,8 @@ export default function Page() {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
   const [comment, setComment] = useState("");
-  // points whose comment box was opened
-  const [noting, setNoting] = useState<string[]>([]);
+  const [often, setOften] = useState<FrequentPhrases[]>([]); // found in what they typed before
+  const [phrases, setPhrases] = useState<CommentPhrase[]>([]); // the instructor's own
   const [dirty, setDirty] = useState(false);
   // counts edits, so a save that returns after the evaluator changed more does not overwrite them
   const edits = useRef(0);
@@ -48,6 +49,11 @@ export default function Page() {
       .then(async (e) => { setRubric(await api<Rubric>(`/rubrics/${e.rubric_id}`)); apply(e); })
       .catch((e) => setError(e.message));
   }, [kind, enrollment]);
+
+  useEffect(() => {
+    api<CommentPhrase[]>("/comment-phrases").then(setPhrases).catch(() => {}); // scoring works without them
+    api<FrequentPhrases[]>("/comment-phrases/frequent").then(setOften).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!dirty) return;
@@ -117,6 +123,29 @@ export default function Page() {
       else next[itemId] = value;
       return next;
     });
+  }
+
+  function setNote(key: string, text: string) {
+    setComments((current) => ({ ...current, [key]: text }));
+    edited();
+  }
+  async function addPhrase(criterion: string, tone: Tone, text: string) {
+    try {
+      const made = await api<CommentPhrase>("/comment-phrases", { method: "POST", json: { criterion, tone, text } });
+      setPhrases((l) => [...l.filter((p) => p.id !== made.id), made]);
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    }
+  }
+  async function removePhrase(phrase: CommentPhrase) {
+    try {
+      await api(`/comment-phrases/${phrase.id}`, { method: "DELETE" });
+      setPhrases((l) => l.filter((p) => p.id !== phrase.id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   // a radio group: Tab moves between items, the arrow keys change the score within one
@@ -194,13 +223,14 @@ export default function Page() {
                     <ScoreInput label={`พิมพ์คะแนนข้อ ${i.code}`} value={scores[i.id]} max={i.max_score} disabled={locked} onScore={(v) => setScore(i.id, v)} />
                   </div>
                 ))}
-                {noting.includes(key) || comments[key] ? (
-                  <textarea className="crit-comment" rows={2} maxLength={2000} disabled={locked} placeholder={`ความคิดเห็นข้อ ${c.number}`} aria-label={`ความคิดเห็นข้อ ${c.number}`}
-                    autoFocus={noting.includes(key)} value={comments[key] ?? ""}
-                    onFocus={() => setNoting((l) => (l.includes(key) ? l : [...l, key]))}
-                    onChange={(e) => { setComments({ ...comments, [key]: e.target.value }); edited(); }} />
-                ) : !locked && (
-                  <button type="button" className="scoring-note" onClick={() => setNoting((l) => [...l, key])}><MessageSquarePlus size={16} aria-hidden /> เพิ่มความคิดเห็น</button>
+                {(!locked || comments[key]) && (
+                  <textarea className="crit-comment" rows={Math.max(2, (comments[key] ?? "").split("\n").length)} maxLength={2000} disabled={locked}
+                    placeholder="พิมพ์ Feedback ได้ระหว่างสอบ บรรทัดละ 1 เรื่อง" aria-label={`ความคิดเห็นข้อ ${c.number}`}
+                    value={comments[key] ?? ""} onChange={(e) => setNote(key, e.target.value)} />
+                )}
+                {!locked && (
+                  <QuickWords criterion={c} often={often.find((o) => o.criterion === c.title)?.texts ?? []} own={phrases.filter((p) => p.criterion === c.title)} comment={comments[key] ?? ""}
+                    onComment={(text) => setNote(key, text)} onAdd={(tone, text) => addPhrase(c.title, tone, text)} onRemove={removePhrase} />
                 )}
               </section>
             </div>

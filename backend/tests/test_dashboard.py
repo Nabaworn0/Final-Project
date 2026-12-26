@@ -85,3 +85,53 @@ def test_practice_activity_counts_plans_and_practice_without_showing_them(client
     assert after[setup["e1"]]["last_practice_at"] is not None
     assert after[setup["e2"]]["sessions"] == before[setup["e2"]]["sessions"]
     assert title not in r.text  # counts only: clip titles stay the student's own
+
+
+def test_practice_results_for_the_group_instructor(client, setup):  # noqa: F811
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import AlignmentResult, AnalysisJob, JobStatus, TeachingSession, Transcript, User
+
+    def stages(*levels):
+        return [{"code": c, "planned_min": m, "actual_min": 0, "alignment": a, "taught": ["ลับ"], "missing": [], "comment": "ลับ"}
+                for c, m, a in zip("MIAP", (1, 5, None, 5), levels, strict=True)]
+    with SessionLocal() as s:
+        student = s.scalar(select(User.id).where(User.email == STUDENT))
+        now = datetime.now(UTC) + timedelta(days=1)  # after whatever the student has already
+        first = TeachingSession(student_id=student, title="ลับ", youtube_url="u", youtube_id="x", created_at=now)
+        second = TeachingSession(student_id=student, title="ลับ", youtube_url="u", youtube_id="y", created_at=now + timedelta(days=1))
+        s.add_all([first, second])
+        s.flush()
+        # the second was analysed twice: the later analysis counts
+        for ts, levels, at in ((first, ("low", "none", "none", "none"), 0), (second, ("none",) * 4, 1), (second, ("high", "medium", "low", "none"), 2)):
+            job = AnalysisJob(session_id=ts.id, status=JobStatus.done, engine="t", created_at=now + timedelta(minutes=at))
+            s.add(job)
+            s.flush()
+            s.add_all([
+                Transcript(job_id=job.id, engine="t", duration_s=180, processing_s=1, segments=[
+                    {"start": 0, "end": 60, "text": "ลับ"}, {"start": 60, "end": 180, "text": "ลับ"}]),
+                AlignmentResult(job_id=job.id, model="t", processing_s=1, segment_stages=["M", "I"], stages=stages(*levels))])
+        ids = [first.id, second.id]
+        s.commit()
+
+    url = f"/api/v1/courses/{setup['course']}/practice-activity"
+    try:
+        r = client.get(url, headers=as_user(INSTRUCTOR))
+        rows = {x["enrollment_id"]: x for x in r.json()}
+        results = rows[setup["e1"]]["results"][-2:]
+        assert [[p["alignment"] for p in x["stages"]] for x in results] == [["low", "none", "none", "none"], ["high", "medium", "low", "none"]]
+        assert [p["timing"] for p in results[1]["stages"]] == ["on_time", "under", "no_plan", "missing"]
+        assert "ลับ" not in r.text  # no title, transcript or comments
+        # another instructor sees counts only; the student sees the same as their instructor
+        other = {x["enrollment_id"]: x for x in client.get(url, headers=as_user(setup["judge_emails"][0])).json()}
+        assert other[setup["e1"]]["results"] == [] and other[setup["e1"]]["analyzed"] >= 2
+        assert client.get("/api/v1/me/practice-results", headers=as_user(STUDENT)).json()[-2:] == results
+        assert client.get("/api/v1/me/practice-results", headers=as_user(INSTRUCTOR)).status_code == 403
+    finally:
+        with SessionLocal() as s:
+            for i in ids:
+                s.delete(s.get(TeachingSession, i))
+            s.commit()

@@ -2,20 +2,20 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { CohortBar, sameRoom } from "@/components/cohort-bar";
-import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
+import { WithRoom, type ChosenRoom } from "@/components/chosen-room";
+import { sameRoom } from "@/components/cohort-bar";
 import {
   api, EXAM_LABEL, score, type ComparedStudent, type EvaluatorComparison, type ExamKind,
   type Rubric,
 } from "@/lib/api";
 
 export default function Page() {
-  return <Suspense><Comparison /></Suspense>;
+  return <Suspense><WithRoom>{(room) => <Comparison {...room} />}</WithRoom></Suspense>;
 }
 
 const BAR = "#257de0";
 
-function Comparison() {
+function Comparison({ courseId, name: room }: ChosenRoom) {
   const params = useSearchParams();
   const router = useRouter();
   const [rubric, setRubric] = useState<Rubric | null>(null);
@@ -23,46 +23,38 @@ function Comparison() {
   const [onlyFlagged, setOnlyFlagged] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const choice = useCourseChoice();
-  const courseId = choice.courseId;
   const kind: ExamKind = params.get("kind") === "final" ? "final" : "midterm";
-  const room = params.get("room");
 
   useEffect(() => {
-    if (courseId) api<EvaluatorComparison>(`/courses/${courseId}/evaluator-comparison/${kind}`)
+    api<EvaluatorComparison>(`/courses/${courseId}/evaluator-comparison/${kind}`)
       .then(async (d) => { setRubric(await api<Rubric>(`/rubrics/${d.rubric_id}`)); setData(d); })
       .catch((e) => setError(e.message));
   }, [courseId, kind]);
 
-  const roomHref = (r: string | null, k: ExamKind = kind) =>
-    `/instructor/evaluator-comparison?course=${courseId}&kind=${k}${r ? `&room=${encodeURIComponent(r)}` : ""}`;
-  const go = (next: { course?: string; kind?: ExamKind }) => {
+  const go = (next: ExamKind) => {
     setData(null);
-    router.push(next.course ? `/instructor/evaluator-comparison?course=${next.course}&kind=${kind}` : roomHref(room, next.kind));
+    router.push(`/instructor/evaluator-comparison?kind=${next}`);
   };
-  const students = data?.students.filter((s) => !room || sameRoom(s.cohort, room)) ?? [];
+  const students = data?.students.filter((s) => sameRoom(s.cohort, room)) ?? [];
   const flagged = students.filter((s) => s.flagged);
   const rows = onlyFlagged ? flagged : students;
   const maxDiff = Math.max(5, ...(data?.evaluators.map((e) => Math.abs(e.mean_difference ?? 0)) ?? []));
 
-  if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/evaluator-comparison?course=${id}&kind=${kind}`} /></div>;
-  if (!courseId) return <CourseWait error={choice.error} />;
 
   return (
     <div className="course-workspace dashboard-page">
       <section className="course-sheet-heading">
         <div className="course-sheet-actions">
           <div className="segmented" role="group" aria-label="ครั้งสอบ">
-            {(["midterm", "final"] as const).map((k) => <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? "is-on" : ""} onClick={() => go({ kind: k })}>{EXAM_LABEL[k]}</button>)}
+            {(["midterm", "final"] as const).map((k) => <button key={k} type="button" aria-pressed={kind === k} className={kind === k ? "is-on" : ""} onClick={() => go(k)}>{EXAM_LABEL[k]}</button>)}
           </div>
           
         </div>
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={(r) => roomHref(r)} pick="เทียบคะแนนกรรมการ" />
       {error && <div className="login-error" role="alert">{error}</div>}
-      {!data && courseId && !error && <p className="muted">กำลังโหลด…</p>}
+      {!data && !error && <p className="muted">กำลังโหลด…</p>}
 
-      {data && rubric && room && (
+      {data && rubric && (
         <>
           <section className="stat-tiles">
             <div><span>นักศึกษาที่มีผล</span><strong>{students.length}</strong><small>มีกรรมการ ≥ 2 คน {students.filter((s) => s.scores.length > 1).length} คน</small></div>
@@ -72,7 +64,7 @@ function Comparison() {
           </section>
 
           <section className="system-card">
-            <h3>แนวโน้มการให้คะแนนของกรรมการ{room && <small className="muted"> · ทั้งรายวิชา</small>}</h3>
+            <h3>แนวโน้มการให้คะแนนของกรรมการ<small className="muted"> · ทั้งรายวิชา</small></h3>
             <p className="muted">ค่าเฉลี่ยที่กรรมการให้สูงหรือต่ำกว่าค่าเฉลี่ยของนักศึกษาคนเดียวกัน (นับเฉพาะนักศึกษาที่มีกรรมการ 2 คนขึ้นไป) · 0 = ให้คะแนนใกล้เคียงกรรมการคนอื่น</p>
             {data.evaluators.length === 0 && <p className="muted">ยังไม่มีผลที่ส่งแล้ว</p>}
             <div className="tendency-list">
