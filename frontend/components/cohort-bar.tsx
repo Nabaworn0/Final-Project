@@ -2,21 +2,20 @@
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Plus, Users } from "lucide-react";
+import { Plus } from "lucide-react";
 import { DeleteButton, EditButton } from "@/components/item-actions";
 import { api, type Cohort, type CourseDetail } from "@/lib/api";
 
 /**
  * The classroom part of every instructor menu: with no room chosen, the rooms as cards and "+ เพิ่มห้อง";
- * with one chosen, a way back to all rooms and to its roster.
+ * with one chosen, only problems with it (the page itself shows the room).
  * The chosen room travels in the address as ?room=<name>; "+ เพิ่มห้อง" adds an empty room that a roster file
  * with a sheet of the same name fills later. With `pick`, "ทุกห้อง" shows the rooms as cards to choose from.
  */
-export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, actions, reload, onAdded, onDeleted }: {
+export function CohortBar({ courseId, room, hrefFor, pick, actions, reload, onAdded, onDeleted }: {
   courseId: string | undefined;
   room: string | null;
   hrefFor: (room: string | null) => string;
-  rosterLink?: boolean;
   /** the action word on each room card when no room is chosen, e.g. "ดูรายชื่อ" */
   pick?: string;
   onAdded?: (cohort: Cohort) => void;
@@ -101,17 +100,7 @@ export function CohortBar({ courseId, room, hrefFor, rosterLink = true, pick, ac
 
   return (
     <section className="cohort-bar" aria-label="ห้องเรียน">
-      <div className="cohort-bar-row">
-        {room ? (
-          <>
-            {rosterLink && chosen && (
-              <Link className="cohort-roster-link" href={`/instructor/students?course=${courseId}&room=${encodeURIComponent(chosen.name)}`}>
-                <Users size={16} aria-hidden /> ดูรายชื่อ {chosen.name}
-              </Link>
-            )}
-          </>
-        ) : addButton}
-      </div>
+      {!room && <div className="cohort-bar-row">{addButton}</div>}
       {addForm}
       {room && course && !chosen && <p className="login-error" role="alert">ไม่พบห้อง {room} ในรายวิชานี้</p>}
       {errorLine}

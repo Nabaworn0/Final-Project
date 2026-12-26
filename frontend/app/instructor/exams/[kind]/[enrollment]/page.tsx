@@ -2,12 +2,20 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Send } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { MessageSquarePlus, Send } from "lucide-react";
 import { askConfirm } from "@/components/confirm-dialog";
-import { api, EVAL_STATUS_LABEL, EXAM_LABEL, score, thaiDate, type Evaluation, type ExamKind, type Rubric } from "@/lib/api";
+import { api, EVAL_STATUS_LABEL, score, thaiDate, type Evaluation, type ExamKind, type Rubric } from "@/lib/api";
 
 const steps = (max: number) => Array.from({ length: max * 2 + 1 }, (_, i) => i / 2);
+
+/** What was typed as a score: null when empty, undefined when it is not 0–max in steps of 0.5. */
+function parseScore(text: string, max: number): number | null | undefined {
+  const plain = text.trim().replace(",", ".").replace(/[๐-๙]/g, (d) => String(d.charCodeAt(0) - 0x0e50));
+  if (!plain) return null;
+  const n = /^\d*\.?\d*$/.test(plain) ? Number(plain) : NaN;
+  return n >= 0 && n <= max && Number.isInteger(n * 2) ? n : undefined;
+}
 
 export default function Page() {
   const { kind, enrollment } = useParams<{ kind: ExamKind; enrollment: string }>();
@@ -15,9 +23,9 @@ export default function Page() {
   const [evaluation, setEvaluation] = useState<Evaluation | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
-  const [topic, setTopic] = useState("");
-  const [taughtOn, setTaughtOn] = useState("");
   const [comment, setComment] = useState("");
+  // points whose comment box was opened
+  const [noting, setNoting] = useState<string[]>([]);
   const [dirty, setDirty] = useState(false);
   // counts edits, so a save that returns after the evaluator changed more does not overwrite them
   const edits = useRef(0);
@@ -31,8 +39,6 @@ export default function Page() {
     setEvaluation(e);
     setScores(e.scores);
     setComments(e.criterion_comments);
-    setTopic(e.topic ?? "");
-    setTaughtOn(e.taught_on ?? "");
     setComment(e.comment ?? "");
     setDirty(false);
   }
@@ -57,7 +63,7 @@ export default function Page() {
 
   function body() {
     return {
-      topic, taught_on: taughtOn || null, comment, criterion_comments: comments,
+      comment, criterion_comments: comments,
       scores: Object.entries(scores).map(([item_id, value]) => ({ item_id, score: value })),
     };
   }
@@ -128,11 +134,13 @@ export default function Page() {
   if (error && !evaluation) return <div className="course-workspace"><div className="login-error" role="alert">{error}</div><Link href={`/instructor/exams/${kind}`}>← กลับ</Link></div>;
   if (!rubric || !evaluation) return <p className="muted">กำลังโหลด…</p>;
 
+  // the same columns for every point, so a score is always in the same place
+  const columns = Math.max(...rubric.criteria.flatMap((c) => c.items.map((i) => i.max_score))) * 2 + 1;
+
   return (
     <div className="course-workspace eval-page">
       <section className="course-sheet-heading">
         <div>
-          <p className="card-label">{EXAM_LABEL[kind]} · {rubric.name}</p>
           <h2>{evaluation.student.full_name}</h2>
           <p>
             {evaluation.student_number} · {evaluation.cohort} กลุ่ม {evaluation.group_number}
@@ -146,38 +154,55 @@ export default function Page() {
       </section>
 
       <section className="eval-context">
-        <label>เรื่องที่สอน<input value={topic} maxLength={300} disabled={locked} onChange={(e) => { setTopic(e.target.value); edited(); }} placeholder="เช่น ตัวแปรและชนิดข้อมูลใน Python" /></label>
-        <label>วันที่สอน<input type="date" value={taughtOn} disabled={locked} onChange={(e) => { setTaughtOn(e.target.value); edited(); }} /></label>
-        <p className="muted">ผู้ประเมิน: {evaluation.evaluator.full_name}</p>
+        <div><small>วิชา</small><strong>{evaluation.subject ?? "–"}</strong></div>
+        <div><small>เรื่องที่สอน</small><strong>{evaluation.topic ?? "นักศึกษายังไม่ได้กรอก"}</strong></div>
+        <div><small>ผู้ประเมิน</small><strong>{evaluation.evaluator.full_name}</strong></div>
       </section>
 
-      <section className="phase-rubric eval-rubric">
+      <nav className="scoring-nav" aria-label="ไปยังหัวข้อ">
+        {rubric.criteria.map((c) => {
+          const left = c.items.filter((i) => !(i.id in scores)).length;
+          return <a key={c.number} href={`#crit-${c.number}`} className={left === 0 ? "is-done" : ""} title={`${c.title}${left ? ` · เหลือ ${left} ข้อ` : " · ครบแล้ว"}`}>{c.number}</a>;
+        })}
+        <span>กดคะแนนในตาราง หรือพิมพ์ในช่องท้ายแถว (ทีละ 0.5) แล้วกด Enter ไปข้อถัดไป</span>
+      </nav>
+
+      <section className="scoring">
         {rubric.criteria.map((c, n) => {
           const got = c.items.filter((i) => i.id in scores).reduce((n, i) => n + scores[i.id], 0);
           const done = c.items.every((i) => i.id in scores);
           const heading = n === 0 || c.section !== rubric.criteria[n - 1].section ? c.section : null;
+          const key = String(c.number);
           return (
-            <div key={c.number}>
+            <div key={c.number} id={`crit-${c.number}`} className="scoring-part">
               {heading && <h3 className="eval-section">{heading}</h3>}
-              <fieldset>
-                <legend><span>{c.number}</span>{c.title}<em className={done ? "crit-total is-done" : "crit-total"}>{score(got)} / {c.max_score}</em></legend>
+              <section className="scoring-card" aria-label={`${c.number}. ${c.title}`} style={{ "--cols": columns } as CSSProperties}>
+                <header>
+                  <span>{c.number}</span><h4>{c.title}</h4>
+                  <em className={done ? "is-done" : ""}>{score(got)} / {c.max_score}</em>
+                </header>
                 {c.items.map((i) => (
-                  <div className="eval-item" key={i.id}>
-                    <label id={`l-${i.id}`}><b>{i.code}</b> {i.title}</label>
-                    <div className="score-pills" role="radiogroup" aria-labelledby={`l-${i.id}`} onKeyDown={(e) => scoreKeys(e, i.id, i.max_score)}>
+                  <div className={i.id in scores ? "scoring-row is-scored" : "scoring-row"} key={i.id}>
+                    <span className="scoring-name" id={`l-${i.id}`}><b>{i.code}</b>{i.title}</span>
+                    <div className="scoring-scores" role="radiogroup" aria-labelledby={`l-${i.id}`} onKeyDown={(e) => scoreKeys(e, i.id, i.max_score)}>
                       {steps(i.max_score).map((v) => (
                         <button key={v} type="button" role="radio" aria-checked={scores[i.id] === v} disabled={locked}
                           tabIndex={scores[i.id] === v || (!(i.id in scores) && v === 0) ? 0 : -1}
-                          className={scores[i.id] === v ? "is-on" : v % 1 ? "is-half" : ""}
                           onClick={() => setScore(i.id, scores[i.id] === v ? null : v)}>{score(v)}</button>
                       ))}
                     </div>
-                    <span className="muted">เต็ม {i.max_score}</span>
+                    <ScoreInput label={`พิมพ์คะแนนข้อ ${i.code}`} value={scores[i.id]} max={i.max_score} disabled={locked} onScore={(v) => setScore(i.id, v)} />
                   </div>
                 ))}
-                <textarea className="crit-comment" rows={2} maxLength={2000} disabled={locked} placeholder={`ความคิดเห็นข้อ ${c.number} (ถ้ามี)`}
-                  value={comments[String(c.number)] ?? ""} onChange={(e) => { setComments({ ...comments, [String(c.number)]: e.target.value }); edited(); }} />
-              </fieldset>
+                {noting.includes(key) || comments[key] ? (
+                  <textarea className="crit-comment" rows={2} maxLength={2000} disabled={locked} placeholder={`ความคิดเห็นข้อ ${c.number}`} aria-label={`ความคิดเห็นข้อ ${c.number}`}
+                    autoFocus={noting.includes(key)} value={comments[key] ?? ""}
+                    onFocus={() => setNoting((l) => (l.includes(key) ? l : [...l, key]))}
+                    onChange={(e) => { setComments({ ...comments, [key]: e.target.value }); edited(); }} />
+                ) : !locked && (
+                  <button type="button" className="scoring-note" onClick={() => setNoting((l) => [...l, key])}><MessageSquarePlus size={16} aria-hidden /> เพิ่มความคิดเห็น</button>
+                )}
+              </section>
             </div>
           );
         })}
@@ -203,5 +228,36 @@ export default function Page() {
         </div>
       </div>
     </div>
+  );
+}
+
+/** Typing a score; Enter or the down arrow goes on to the next item, the up arrow back. */
+function ScoreInput({ label, value, max, disabled, onScore }: {
+  label: string; value: number | undefined; max: number; disabled: boolean; onScore: (v: number | null) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  // what is being typed stays on screen until the score is changed some other way
+  const typed = draft === null ? undefined : parseScore(draft, max);
+  const showing = draft !== null && (typed ?? undefined) === value;
+  const invalid = showing && typed === undefined && draft.trim() !== "";
+
+  function keys(e: React.KeyboardEvent<HTMLInputElement>) {
+    const step = e.key === "Enter" || e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    e.preventDefault();
+    const all = [...document.querySelectorAll<HTMLInputElement>(".scoring-input input")];
+    all[all.indexOf(e.currentTarget) + step]?.focus();
+  }
+
+  return (
+    <label className={invalid ? "scoring-input is-wrong" : "scoring-input"}>
+      <input type="text" inputMode="decimal" autoComplete="off" maxLength={4} aria-label={label} aria-invalid={invalid} disabled={disabled}
+        title={invalid ? `ใส่ได้ 0–${max} ทีละ 0.5` : undefined}
+        value={showing ? draft : value === undefined ? "" : String(value)}
+        onFocus={(e) => e.target.select()} onKeyDown={keys} onBlur={() => { if (!invalid) setDraft(null); }}
+        onChange={(e) => { setDraft(e.target.value); onScore(parseScore(e.target.value, max) ?? null); }} />
+      <span>/ {max}</span>
+      {invalid && <small role="alert">ใส่ได้ 0–{max} ทีละ 0.5</small>}
+    </label>
   );
 }

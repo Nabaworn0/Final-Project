@@ -6,7 +6,7 @@ const STATUS: Record<TimingStatus, { label: string; icon: string }> = {
   over: { label: "เกินเวลา", icon: "▲" },
   under: { label: "สั้นกว่าแผน", icon: "▼" },
   // AI only did not find it: the student may have taught it in words the model missed
-  missing: { label: "AI ไม่พบช่วงนี้", icon: "✕" },
+  missing: { label: "ระบบไม่พบช่วงนี้", icon: "✕" },
   no_plan: { label: "แผนไม่ได้ระบุเวลา", icon: "–" },
 };
 
@@ -68,7 +68,7 @@ export function StageTimingView({ timing, onSeek, planHref }: { timing: StageTim
           </article>
         ))}
       </div>
-      <p className="muted small">คลาดจากแผนไม่เกิน 20% (ขั้นสั้นยอมคลาดได้ 1 นาที) ถือว่าตรงเวลา · เวลาจริงนับรวมช่วงเงียบ คำนวณจากการแบ่งขั้นของ AI ใช้ประกอบการฝึก</p>
+      <p className="muted small">คลาดจากแผนไม่เกิน 20% (ขั้นสั้นยอมคลาดได้ 1 นาที) ถือว่าตรงเวลา · เวลาจริงนับรวมช่วงเงียบ คำนวณจากการแบ่งขั้นของระบบ ใช้ประกอบการฝึก</p>
     </div>
   );
 }

@@ -142,6 +142,33 @@ def test_four_groups_and_moving_students(client):
     assert client.post(f"/api/v1/cohorts/{cohort['id']}/groups", json={}, headers=as_user(STUDENT)).status_code == 403
 
 
+def test_random_groups_places_everyone_at_once(client):
+    h = as_user(INSTRUCTOR)
+    course = client.post("/api/v1/courses", headers=h, json={
+        "code": "RND", "name": "x", "academic_year": 2568, "semester": 2}).json()
+    client.post(f"/api/v1/courses/{course['id']}/import", files={"file": ("r.xlsx", make_workbook())}, headers=h)
+
+    def room():
+        detail = client.get(f"/api/v1/courses/{course['id']}", headers=h).json()
+        return next(c for c in detail["cohorts"] if c["name"] == "CED-9TEST")
+    before = room()
+    url = f"/api/v1/cohorts/{before['id']}/random-groups"
+    kept, *others = before["students"]
+    first = before["groups"][0]
+    client.patch(f"/api/v1/cohorts/{before['id']}/students/{kept['student']['id']}", json={"group_id": first["id"]}, headers=h)
+    for s in others:
+        client.patch(f"/api/v1/cohorts/{before['id']}/students/{s['student']['id']}", json={"group_id": None}, headers=h)
+    assert client.post(url, headers=as_user(STUDENT)).status_code == 403
+    assert client.post(url, headers=h).status_code == 204
+    after = room()
+    assert all(s["group_number"] is not None for s in after["students"])
+    assert next(s for s in after["students"] if s["student"]["id"] == kept["student"]["id"])["group_number"] == first["number"]
+    sizes = [g["student_count"] for g in after["groups"]]
+    assert max(sizes) - min(sizes) <= 1
+    empty = client.post(f"/api/v1/courses/{course['id']}/cohorts", json={"name": "RND-EMPTY"}, headers=h).json()
+    assert client.post(f"/api/v1/cohorts/{empty['id']}/random-groups", headers=h).status_code == 409
+
+
 def test_admin_resets_password_and_disables_account(client):
     inst = {"email": "reset.me@kmutnb.ac.th", "full_name": "อาจารย์ ลืมรหัส", "initial_password": "first-pass-1"}
     user = client.post("/api/v1/users/instructors", json=inst, headers=as_user(ADMIN)).json()

@@ -32,7 +32,7 @@ export function CourseCards({ hrefFor, courses: given, onChanged, children }: {
     <div className="course-card-grid">
       {courses.map((c, n) => (
         <div className="course-card-wrap" key={c.id}>
-          <Link className={`course-card tone-${n % 4}`} href={hrefFor(c.id)}>
+          <Link className={`course-card tone-${n % 3}`} href={hrefFor(c.id)}>
             <small>ภาคเรียน {c.semester}/{c.academic_year}</small>
             <strong>{c.code}</strong>
             <span className="course-card-name">{c.name}</span>

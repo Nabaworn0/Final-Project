@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from dataclasses import replace
 from typing import Annotated
@@ -10,7 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from ..auth import current_user, require_role
 from ..config import settings
 from ..db import get_session
-from ..models import Cohort, Course, Enrollment, Evaluation, ExamCommittee, StudentGroup, User, UserRole, WeeklyFeedback
+from ..models import Cohort, Course, Enrollment, Evaluation, StudentGroup, User, UserRole, WeeklyFeedback
 from ..schemas import (
     CohortIn, CohortOut, CourseDetail, CourseIn, CoursePatch, CourseSummary, EnrollmentOut, EnrollmentPatch, GroupIn, GroupOut, GroupPatch,
     ImportCohortReport, ImportReport, UserOut,
@@ -25,13 +26,6 @@ DB = Annotated[Session, Depends(get_session)]
 
 def student_email(number: str) -> str:
     return f"s{number}@email.kmutnb.ac.th"
-
-
-def _set_group(enrollment: Enrollment, group_id: uuid.UUID | None) -> None:
-    """Final-exam pairs are numbered within a group, so a student who changes group leaves the pair."""
-    if enrollment.group_id != group_id:
-        enrollment.final_team = None
-    enrollment.group_id = group_id
 
 
 def _student_counts(session: Session) -> dict[uuid.UUID, int]:
@@ -247,7 +241,7 @@ async def import_roster(course_id: uuid.UUID, file: UploadFile, _: Staff, sessio
             else:
                 enrollment.seq = s.seq
                 if group:
-                    _set_group(enrollment, group.id)
+                    enrollment.group_id = group.id
     session.commit()
     return report
 
@@ -308,10 +302,6 @@ def update_group(group_id: uuid.UUID, body: GroupPatch, _: Staff, session: DB):
         instructor = session.get(User, fields["instructor_id"])
         if instructor is None or instructor.role not in (UserRole.instructor, UserRole.admin):
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "ผู้ใช้นี้ไม่ใช่อาจารย์")
-        if session.scalar(select(ExamCommittee.id).where(
-                ExamCommittee.group_id == group.id, ExamCommittee.instructor_id == instructor.id).limit(1)):
-            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
-                                "อาจารย์ท่านนี้เป็นกรรมการสอบของกลุ่มนี้ ถอดออกจากกรรมการก่อนจึงเป็นอาจารย์ประจำกลุ่มได้")
     for key, value in fields.items():
         setattr(group, key, value.strip() if isinstance(value, str) else value)
     session.commit()
@@ -360,7 +350,29 @@ def move_student(cohort_id: uuid.UUID, student_id: uuid.UUID, body: EnrollmentPa
         group = session.get(StudentGroup, body.group_id)
         if group is None or group.cohort_id != cohort_id:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "กลุ่มนี้ไม่ได้อยู่ในชั้นเรียนเดียวกัน")
-    _set_group(enrollment, body.group_id)
+    enrollment.group_id = body.group_id
+    session.commit()
+
+
+@router.post("/cohorts/{cohort_id}/random-groups", status_code=status.HTTP_204_NO_CONTENT)
+def random_groups(cohort_id: uuid.UUID, _: Staff, session: DB):
+    """Put every student who has no group into one at random, all at once, filling the smallest groups first.
+    Students already in a group stay where they are."""
+    if session.get(Cohort, cohort_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "ไม่พบชั้นเรียน")
+    groups = list(session.scalars(select(StudentGroup.id).where(StudentGroup.cohort_id == cohort_id)))
+    if not groups:
+        raise HTTPException(status.HTTP_409_CONFLICT, "ห้องนี้ยังไม่มีกลุ่ม เพิ่มกลุ่มก่อนสุ่ม")
+    enrollments = list(session.scalars(select(Enrollment).where(Enrollment.cohort_id == cohort_id).with_for_update()))
+    sizes = {g: sum(e.group_id == g for e in enrollments) for g in groups}
+    waiting = [e for e in enrollments if e.group_id is None]
+    rng = secrets.SystemRandom()
+    rng.shuffle(waiting)
+    for enrollment in waiting:
+        smallest = min(sizes.values())
+        group_id = rng.choice([g for g, n in sizes.items() if n == smallest])
+        enrollment.group_id = group_id
+        sizes[group_id] += 1
     session.commit()
 
 

@@ -5,17 +5,24 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CohortBar, sameRoom } from "@/components/cohort-bar";
 import { CourseCards, CourseWait, useCourseChoice } from "@/components/course-cards";
+import { Modal } from "@/components/modal";
+import { Mark, StudentList, groupLabel } from "@/components/student-list";
 import { api, thaiDate, type PracticeStudent } from "@/lib/api";
 
 export default function Page() {
   return <Suspense><PlansByRoom /></Suspense>;
 }
 
-/** How each student of a room is getting on with practice: their plans, and how often they checked a clip with the AI. */
+const FILTERS = [
+  { label: "ส่งแผนแล้ว", test: (s: PracticeStudent) => s.plans.length > 0 },
+  { label: "ยังไม่ส่งแผน", test: (s: PracticeStudent) => !s.plans.length },
+];
+
+/** The students of a room, one per line, with whether they sent a lesson plan. A line opens their plans. */
 function PlansByRoom() {
   const params = useSearchParams();
   const [rows, setRows] = useState<{ courseId: string; list: PracticeStudent[] } | null>(null);
-  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<PracticeStudent | null>(null);
   const [error, setError] = useState("");
   const choice = useCourseChoice();
   const courseId = choice.courseId;
@@ -29,11 +36,6 @@ function PlansByRoom() {
 
   const loaded = rows && rows.courseId === courseId ? rows.list : null;
   const inRoom = (loaded ?? []).filter((s) => sameRoom(s.cohort, room));
-  const q = query.trim().toLowerCase();
-  const shown = inRoom.filter((s) =>
-    !q || [s.full_name, s.student_number ?? "", ...s.plans.map((p) => p.title)].some((x) => x.toLowerCase().includes(q)));
-  const withPlan = inRoom.filter((s) => s.plans.length).length;
-  const practised = inRoom.filter((s) => s.sessions).length;
 
   if (choice.picking) return <div className="course-workspace"><CourseCards hrefFor={(id) => `/instructor/lesson-plans?course=${id}`} /></div>;
   if (!courseId) return <CourseWait error={choice.error} />;
@@ -43,51 +45,42 @@ function PlansByRoom() {
       <section className="course-sheet-heading">
         
       </section>
-      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูความเคลื่อนไหว" />
+      <CohortBar courseId={courseId} room={room} hrefFor={roomHref} pick="ดูแผนการสอน" />
       {error && <div className="login-error" role="alert">{error}</div>}
       {room && !loaded && courseId && !error && <p className="muted">กำลังโหลด…</p>}
 
       {room && loaded && (
-        <>
-          <section className="stat-tiles">
-            <div><span>นักศึกษา</span><strong>{inRoom.length}</strong><small>ในห้อง {room}</small></div>
-            <div><span>อัปโหลดแผนแล้ว</span><strong>{withPlan}/{inRoom.length}</strong><small>คน · แผนรวม {inRoom.reduce((n, s) => n + s.plans.length, 0)} แผน</small></div>
-            <div><span>ซ้อมสอนกับ AI แล้ว</span><strong>{practised}/{inRoom.length}</strong><small>คน</small></div>
-            <div><span>ซ้อมรวม</span><strong>{inRoom.reduce((n, s) => n + s.sessions, 0)}</strong><small>ครั้ง · วิเคราะห์เสร็จ {inRoom.reduce((n, s) => n + s.analyzed, 0)} ครั้ง</small></div>
-          </section>
-
-          <section className="system-card">
-            <div className="list-heading-row">
-              <div><h3>รายนักศึกษา · {room}</h3></div>
-              <input className="plan-search" type="search" placeholder="ค้นหาชื่อ รหัส หรือชื่อแผน" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="ค้นหานักศึกษา" />
-            </div>
-            <div className="course-table-wrap"><table className="result-table practice-table">
-              <thead><tr><th>กลุ่ม</th><th>ชื่อ–นามสกุล</th><th>แผนการสอน</th><th>ซ้อมกับ AI</th><th>ซ้อมล่าสุด</th></tr></thead>
-              <tbody>
-                {shown.length === 0 && <tr><td colSpan={5} className="muted">{inRoom.length ? "ไม่พบนักศึกษาที่ค้นหา" : "ห้องนี้ยังไม่มีนักศึกษา"}</td></tr>}
-                {shown.map((s) => (
-                  <tr key={s.enrollment_id}>
-                    <td>{s.group_number ?? "–"}</td>
-                    <td><strong>{s.full_name}</strong><small className="practice-sub">{s.student_number ?? "—"}</small></td>
-                    <td>
-                      {s.plans.length === 0 && <span className="feedback-status">ยังไม่มีแผน</span>}
-                      {s.plans.map((p) => (
-                        <Link key={p.id} className="practice-plan" href={`/instructor/lesson-plans/${p.id}`}>
-                          {p.title}<small>v{p.latest_version} · {thaiDate(p.updated_at)}</small>
-                        </Link>
-                      ))}
-                    </td>
-                    <td>{s.sessions
-                      ? <span className="feedback-status has-feedback">{s.sessions} ครั้ง · วิเคราะห์เสร็จ {s.analyzed}</span>
-                      : <span className="feedback-status">ยังไม่ได้ซ้อม</span>}</td>
-                    <td>{s.last_practice_at ? thaiDate(s.last_practice_at) : "–"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          </section>
-        </>
+        <StudentList students={inRoom} room={room} filters={FILTERS} onOpen={setOpen}
+          searchLabel="ค้นหาชื่อ รหัส หรือชื่อแผน" searchIn={(s) => s.plans.map((p) => p.title)} emptyText="ห้องนี้ยังไม่มีนักศึกษา"
+          columns={[
+            {
+              head: "แผนการสอน",
+              cell: (s) => s.plans.length
+                ? <><Mark kind="ok">ส่งแผนแล้ว</Mark><small className="plan-list-title">{s.plans[0].title}</small>{s.plans.length > 1 && <small>และอีก {s.plans.length - 1} แผน</small>}</>
+                : <Mark kind="none">ยังไม่ส่งแผน</Mark>,
+            },
+            { head: "แก้ไขล่าสุด", cell: (s) => (s.plans.length ? thaiDate(s.plans[0].updated_at) : "–") },
+          ]} />
       )}
+      <Modal open={open !== null} onClose={() => setOpen(null)} title={open?.full_name ?? ""}>
+        {open && <StudentDetail student={open} />}
+      </Modal>
+    </div>
+  );
+}
+
+function StudentDetail({ student: s }: { student: PracticeStudent }) {
+  return (
+    <div className="plan-student">
+      <p className="modal-note">{s.student_number ?? "—"} · {groupLabel(s)}</p>
+      <h3>แผนการสอน{s.plans.length > 1 && ` (${s.plans.length})`}</h3>
+      {s.plans.length === 0 && <p>ยังไม่ส่งแผน</p>}
+      {s.plans.length > 0 && <ul>{s.plans.map((p) => (
+        <li key={p.id}>
+          <span><strong>{p.title}</strong><small>ฉบับที่ {p.latest_version} · {thaiDate(p.updated_at)}</small></span>
+          <Link href={`/instructor/lesson-plans/${p.id}`} aria-label={`ดูแผน ${p.title}`}>ดูแผน</Link>
+        </li>
+      ))}</ul>}
     </div>
   );
 }

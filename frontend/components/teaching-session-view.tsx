@@ -184,7 +184,7 @@ export function TeachingSessionView({ id }: { id: string }) {
       {(ts.lesson_plan_id || analysis) && (
         <section className="system-card analysis-panel">
           <h2>เทียบการสอนจริงกับแผน (ขั้น M-I-A-P)</h2>
-          <p className="ai-note">ผลนี้เป็นข้อเสนอแนะจาก AI ไม่ใช่คะแนน อาจารย์ผู้ประเมินเป็นผู้ตัดสิน</p>
+          <p className="ai-note">ผลนี้เป็นข้อเสนอแนะจากระบบอัตโนมัติ ไม่ใช่คะแนน อาจารย์ผู้ประเมินเป็นผู้ตัดสิน</p>
           {analysis && (
             <p className="analysis-meta">
               {previous && <span className="result-old">ผลครั้งก่อน · ครั้งล่าสุด{job?.status === "failed" ? "ไม่สำเร็จ" : "ยังวิเคราะห์ไม่เสร็จ"}</span>}

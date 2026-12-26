@@ -79,7 +79,7 @@ function AddPractice() {
   return (
     <div className="form-layout">
       <form className="system-card form-card clip-form" onSubmit={submit}>
-        <h2>ให้ AI ช่วยดูการสอน</h2>
+        <h2>ให้ระบบช่วยดูการสอน</h2>
         <p className="form-description">ส่งการซ้อมสอนของคุณเป็นลิงก์ YouTube หรือไฟล์เสียง ระบบจะถอดเสียงและบอกว่าการสอนตรงกับแผนแต่ละขั้นแค่ไหน ใช้ทบทวนตัวเอง ไม่ใช่การส่งงาน และมีแค่คุณที่เห็น</p>
         {error && <div className="login-error" role="alert">{error}</div>}
 
@@ -108,7 +108,7 @@ function AddPractice() {
             {plans?.map((p) => <option key={p.id} value={p.id}>{p.title}{p.edited_by_owner ? "" : " (ยังไม่ได้ตรวจขั้น)"}</option>)}
           </select>
         </label>
-        {plans?.length === 0 && <p className="session-note">ยังไม่มีแผนการสอน <Link href="/student/lesson-plans/upload">อัปโหลดแผนก่อน →</Link> เพื่อให้ AI เทียบการสอนกับแผนได้</p>}
+        {plans?.length === 0 && <p className="session-note">ยังไม่มีแผนการสอน <Link href="/student/lesson-plans/upload">อัปโหลดแผนก่อน →</Link> เพื่อให้ระบบเทียบการสอนกับแผนได้</p>}
         {busy && source === "audio" && (
           <div className="upload-progress" role="status"><i style={{ width: `${Math.round(progress * 100)}%` }} /><span>กำลังอัปโหลด {Math.round(progress * 100)}%</span></div>
         )}

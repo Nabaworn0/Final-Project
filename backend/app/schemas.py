@@ -2,7 +2,7 @@ import uuid
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, computed_field
 
 Confidence = Literal["low", "medium", "high"]
 
@@ -352,8 +352,37 @@ class CommitteeIn(BaseModel):
     instructor_ids: list[uuid.UUID] = Field(max_length=10)
 
 
-class FinalTeamIn(BaseModel):
-    team: int | None = Field(None, ge=1, le=99)
+class ExamStartIn(BaseModel):
+    starts_at: AwareDatetime | None
+
+
+class ExamEntriesIn(BaseModel):
+    open: bool
+
+
+class ExamRoomPatch(BaseModel):
+    place: str | None = Field(None, max_length=80)
+
+
+class SeatIn(BaseModel):
+    room_id: uuid.UUID | None
+
+
+PairMode = Literal["instructor", "student"]
+ExamRoomStatus = Literal["unset", "waiting", "running", "ended"]
+
+
+class PairModeIn(BaseModel):
+    mode: PairMode
+
+
+class PairIn(BaseModel):
+    enrollment_ids: list[uuid.UUID] = Field(min_length=2, max_length=3)
+
+
+class PairRequestIn(BaseModel):
+    enrollment_id: uuid.UUID  # the student's own
+    partner_id: uuid.UUID
 
 
 class ExamStudent(BaseModel):
@@ -362,33 +391,92 @@ class ExamStudent(BaseModel):
     student_id: uuid.UUID
     student_number: str | None
     full_name: str
+    group_number: int | None
     final_team: int | None
     # this instructor's own evaluation of the student, if started
     my_evaluation_id: uuid.UUID | None = None
     my_status: Literal["draft", "submitted"] | None = None
     my_total: float | None = None
     submitted_count: int = 0
-    # of those, by someone no longer on the group's committee (the student changed group, or it was edited)
+    # of those, by someone no longer on the student's committee (the student changed room, or it was edited)
     former_count: int = 0
+    advisor: PersonOut | None  # the instructor of their practice group
+    # who scores this student: the room's committee (in the midterm, without the advisor)
+    committee_count: int
+    can_evaluate: bool
+    subject: str | None
+    topic: str | None
 
 
-class ExamGroup(BaseModel):
-    group_id: uuid.UUID
-    cohort: str
+class ExamRoomOut(BaseModel):
+    id: uuid.UUID
     number: int
-    room: str | None
-    schedule: str | None
-    instructor: PersonOut | None
+    place: str | None
+    status: ExamRoomStatus
+    ended_at: datetime | None
     committee: list[PersonOut]
     i_am_committee: bool
     students: list[ExamStudent]
 
 
+class ExamClass(BaseModel):
+    cohort_id: uuid.UUID
+    cohort: str
+    starts_at: datetime | None
+    entries_open_at: datetime | None
+    rooms: list[ExamRoomOut]
+    unseated: list[ExamStudent]
+
+
 class ExamBoard(BaseModel):
     course_id: uuid.UUID
     kind: ExamKindLit
-    groups: list[ExamGroup]
+    pair_mode: PairMode
+    classes: list[ExamClass]
     instructors: list[PersonOut]
+
+
+class PairPerson(BaseModel):
+    enrollment_id: uuid.UUID
+    full_name: str
+    student_number: str | None
+
+
+class MyExamRoom(BaseModel):
+    kind: ExamKindLit
+    number: int
+    place: str | None
+    starts_at: datetime | None
+    ended_at: datetime | None
+    status: ExamRoomStatus
+
+
+class ExamEntryIn(BaseModel):
+    subject: str = Field(min_length=1, max_length=200)
+    topic: str = Field(min_length=1, max_length=300)
+
+
+class MyExamEntry(BaseModel):
+    kind: ExamKindLit
+    subject: str | None
+    topic: str | None
+    open: bool  # the instructor lets students fill it in
+    can_edit: bool
+
+
+class MyExam(BaseModel):
+    enrollment_id: uuid.UUID
+    course: str
+    term: str
+    cohort: str
+    pair_mode: PairMode
+    team: int | None
+    partners: list[PairPerson]
+    asked: PairPerson | None  # waiting for this classmate to accept
+    incoming: list[PairPerson]
+    candidates: list[PairPerson]
+    rooms: list[MyExamRoom]
+    entries: list[MyExamEntry]
 
 
 class ScoreIn(BaseModel):
@@ -397,8 +485,6 @@ class ScoreIn(BaseModel):
 
 
 class EvaluationIn(BaseModel):
-    topic: str | None = Field(None, max_length=300)
-    taught_on: date | None = None
     scores: list[ScoreIn] = Field(default_factory=list, max_length=200)
     criterion_comments: dict[str, str] = Field(default_factory=dict)
     comment: str | None = Field(None, max_length=4000)
@@ -423,8 +509,9 @@ class EvaluationOut(BaseModel):
     teammates: list[PersonOut]
     evaluator: PersonOut
     status: Literal["draft", "submitted"] | None
+    subject: str | None  # filled in by the student
     topic: str | None
-    taught_on: date | None
+    taught_on: date | None  # older evaluations only
     scores: dict[str, float]  # item_id -> score
     criterion_comments: dict[str, str]
     comment: str | None

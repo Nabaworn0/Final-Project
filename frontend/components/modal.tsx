@@ -21,7 +21,7 @@ export function Modal({ open, onClose, title, wide, children }: {
 
   return (
     <dialog ref={ref} className={`app-modal${wide ? " is-wide" : ""}`} aria-label={title}
-      onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
+      onClose={(e) => { if (e.target === ref.current) onClose(); /* not a dialog opened from inside this one */ }} onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       {open && (
         <div className="app-modal-body">
           <div className="app-modal-head">

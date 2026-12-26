@@ -15,14 +15,14 @@ from sqlalchemy.orm import Session, selectinload
 from ..auth import require_role
 from ..db import get_session
 from ..models import (
-    AnalysisJob, Cohort, Course, Enrollment, Evaluation, EvaluationStatus, ExamCommittee, ExamKind, JobStatus, LessonPlan,
+    AnalysisJob, Cohort, Course, Enrollment, Evaluation, EvaluationStatus, ExamKind, JobStatus, LessonPlan,
     LessonPlanVersion, StudentGroup, TeachingSession, User, UserRole, WeeklyFeedback,
 )
 from ..schemas import (
     ComparedStudent, CourseProgress, CriterionTotal, EvaluatorComparison, EvaluatorScore, EvaluatorTendency,
     ExamSummary, PersonOut, PracticePlan, PracticeStudent, ProgressStudent, WeeklyFeedbackOut,
 )
-from .evaluations import _totals, active_rubric
+from .evaluations import _totals, active_rubric, exam_judges
 
 router = APIRouter(tags=["dashboard"])
 DB = Annotated[Session, Depends(get_session)]
@@ -91,10 +91,7 @@ def course_progress(course_id: uuid.UUID, _: Staff, session: DB):
     by_student: dict[tuple[uuid.UUID, ExamKind], list[Evaluation]] = {}
     for e in submitted:
         by_student.setdefault((e.enrollment_id, e.kind), []).append(e)
-    committee: dict[tuple[uuid.UUID, ExamKind], set[uuid.UUID]] = {}
-    group_ids = {e.group_id for e in enrollments if e.group_id}
-    for row in session.scalars(select(ExamCommittee).where(ExamCommittee.group_id.in_(group_ids))) if group_ids else []:
-        committee.setdefault((row.group_id, row.kind), set()).add(row.instructor_id)
+    judges = {kind: exam_judges(session, enrollments, kind) for kind in ExamKind}
     feedback: dict[uuid.UUID, list[WeeklyFeedback]] = {}
     for f in session.scalars(select(WeeklyFeedback).where(WeeklyFeedback.enrollment_id.in_(ids))
                              .options(selectinload(WeeklyFeedback.instructor))
@@ -113,8 +110,8 @@ def course_progress(course_id: uuid.UUID, _: Staff, session: DB):
             latest_feedback=WeeklyFeedbackOut(id=latest.id, week=latest.week, comment=latest.comment,
                                               instructor=PersonOut.model_validate(latest.instructor),
                                               updated_at=latest.updated_at) if latest else None,
-            midterm=_summary(by_student.get((e.id, ExamKind.midterm), []), committee.get((e.group_id, ExamKind.midterm), set()), rubric_id),
-            final=_summary(by_student.get((e.id, ExamKind.final), []), committee.get((e.group_id, ExamKind.final), set()), rubric_id),
+            midterm=_summary(by_student.get((e.id, ExamKind.midterm), []), judges[ExamKind.midterm][e.id], rubric_id),
+            final=_summary(by_student.get((e.id, ExamKind.final), []), judges[ExamKind.final][e.id], rubric_id),
         ))
     return CourseProgress(course_id=course_id, rubric_id=rubric_id, students=students)
 

@@ -26,5 +26,5 @@ const titles = {
 };
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  return <WorkspaceShell portal="ADMIN" roles={roles} nav={nav} home="/admin/overview" homeLabel="เปลี่ยนรหัสผ่าน ↗" titles={titles}>{children}</WorkspaceShell>;
+  return <WorkspaceShell portal="ADMIN" roles={roles} nav={nav} home="/admin/overview" titles={titles}>{children}</WorkspaceShell>;
 }

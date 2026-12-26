@@ -3,21 +3,24 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { KeyRound, LogOut, Menu, X, type LucideIcon } from "lucide-react";
+import { CircleHelp, Menu, X, type LucideIcon } from "lucide-react";
 import { Suspense, useEffect, useState, type ReactNode } from "react";
+import { AccountMenu } from "@/components/account-menu";
 import { BackBar } from "@/components/back-bar";
+import { GuideTour } from "@/components/guide-tour";
 import { homeFor, SessionContext } from "@/components/session";
+import { guides, type GuideStep, type Portal } from "@/lib/guide";
+import { pageGuide } from "@/lib/page-guide";
 import { api, type Role, type User } from "@/lib/api";
 
 export type NavItem = { href: string; label: string; icon: LucideIcon; soon?: boolean; roles?: Role[] };
 
 /** Menu down the left side (a drawer on phones); checks the session and the role before showing anything. */
-export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, children }: {
-  portal: "ADMIN" | "INSTRUCTOR" | "STUDENT";
+export function WorkspaceShell({ portal, roles, nav, home, titles, children }: {
+  portal: Portal;
   roles: Role[];
   nav: NavItem[];
   home: string;
-  homeLabel: string;
   titles: Record<string, string>;
   children: ReactNode;
 }) {
@@ -25,6 +28,7 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [guide, setGuide] = useState<GuideStep[] | null>(null);
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
 
@@ -119,25 +123,20 @@ export function WorkspaceShell({ portal, roles, nav, home, homeLabel, titles, ch
               );
             })}
           </nav>
-          <div className="side-foot">
-            <Link href="/change-password" onClick={() => setMenuOpen(false)}><span className="side-icon"><KeyRound aria-hidden="true" /></span><span>{homeLabel.replace(" ↗", "")}</span></Link>
-            <button type="button" onClick={logout}><span className="side-icon"><LogOut aria-hidden="true" /></span><span>ออกจากระบบ</span></button>
-          </div>
         </aside>
         <section className="system-main">
           <header className="side-topbar">
             <button className="side-menu-button" type="button" aria-expanded={menuOpen} aria-controls="side-nav" aria-label="เปิดเมนู" onClick={() => setMenuOpen(true)}><Menu aria-hidden="true" /></button>
             <h1 className="sr-only">พื้นที่{area} · {title}</h1>
-            <div className="top-account">
-              <span className="top-avatar" aria-hidden="true">{shownName.trim().charAt(0).toUpperCase() || "?"}</span>
-              <div className="top-user"><strong>{shownName}</strong>{user.sso && <small>({roleText})</small>}</div>
-            </div>
+            <button className="page-help" type="button" aria-label="วิธีใช้หน้านี้" onClick={() => setGuide(pageGuide(pathname))}><CircleHelp size={20} aria-hidden="true" /><span>วิธีใช้หน้านี้</span></button>
+            <AccountMenu name={shownName} role={user.sso ? roleText : undefined} onGuide={() => setGuide(guides[portal])} onLogout={logout} />
           </header>
           <div className="system-content">
             <Suspense><BackBar roots={items.map((i) => i.href)} /></Suspense>
             {children}
           </div>
         </section>
+        {guide && <GuideTour steps={guide} icons={Object.fromEntries(nav.map((n) => [n.href, n.icon]))} onClose={() => setGuide(null)} />}
         {menuOpen && <button className="system-scrim" aria-label="ปิดเมนู" onClick={() => setMenuOpen(false)} />}
       </main>
     </SessionContext.Provider>

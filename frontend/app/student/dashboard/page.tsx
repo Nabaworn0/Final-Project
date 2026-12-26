@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CriteriaChart } from "@/components/criteria-chart";
+import { HeroScene } from "@/components/hero-scene";
 import { useUser } from "@/components/session";
 import {
-  api, courseLabel, EXAM_COLOR, EXAM_LABEL, loadRubrics, score, thaiDate, type ExamResult, type MyWeeklyFeedback, type Rubric,
+  api, courseLabel, EXAM_COLOR, EXAM_LABEL, loadRubrics, score, thaiDate, type ExamResult, type MyExam, type MyWeeklyFeedback, type Rubric,
 } from "@/lib/api";
 
 export default function StudentDashboard() {
@@ -14,12 +15,18 @@ export default function StudentDashboard() {
   const [weekly, setWeekly] = useState<MyWeeklyFeedback[] | null>(null);
   const [rubrics, setRubrics] = useState<Record<string, Rubric> | null>(null);
   const [active, setActive] = useState<Rubric | null>(null);
+  const [asking, setAsking] = useState<string[]>([]);
+  const [toFill, setToFill] = useState<string[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
     Promise.all([api<ExamResult[]>("/me/exam-results"), api<MyWeeklyFeedback[]>("/me/weekly-feedback"), api<Rubric>("/rubrics/active")])
       .then(async ([r, w, rb]) => { setRubrics(await loadRubrics(r.map((x) => x.evaluations[0].rubric_id))); setResults(r); setWeekly(w); setActive(rb); })
       .catch((e) => setError(e.message));
+    api<MyExam[]>("/me/exams").then((l) => {
+      setAsking(l.flatMap((x) => x.incoming.map((p) => p.full_name)));
+      setToFill([...new Set(l.flatMap((x) => x.entries.filter((e) => e.can_edit && !e.topic).map((e) => EXAM_LABEL[e.kind])))]);
+    }).catch(() => {});
   }, []);
 
   if (error) return <div className="login-error" role="alert">{error}</div>;
@@ -27,14 +34,17 @@ export default function StudentDashboard() {
 
   return (
     <div className="course-workspace dashboard-page">
-      <section className="course-sheet-heading">
+      <section className="hero">
         <div>
           <h2>สวัสดี {user.full_name}</h2>
           <p>พัฒนาการจากคะแนนสอบกลางภาค–ปลายภาค และ Feedback รายสัปดาห์จากอาจารย์ประจำกลุ่ม</p>
+          <Link className="eval-link" href="/student/results">ดูผลประเมินละเอียด →</Link>
         </div>
-        <div className="course-sheet-actions"><Link className="eval-link" href="/student/results">ดูผลประเมินละเอียด →</Link></div>
+        <HeroScene />
       </section>
 
+      {toFill.length > 0 && <p className="exam-hint">{toFill.join(" และ ")}เปิดให้กรอกวิชาและเรื่องที่จะสอนแล้ว · <Link href="/student/exams">ไปกรอก</Link></p>}
+      {asking.length > 0 && <p className="exam-hint">{asking.join(", ")} ขอจับคู่สอบปลายภาคกับคุณ · <Link href="/student/exams">ตอบคำขอ</Link></p>}
       {weekly.length === 0 && <section className="system-card"><p className="muted">ยังไม่ได้อยู่ในรายวิชาใด</p></section>}
       {weekly.map((course) => {
         const exams = results.filter((r) => r.enrollment_id === course.enrollment_id);

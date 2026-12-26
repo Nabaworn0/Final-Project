@@ -34,7 +34,7 @@ export default function Page() {
       {sessions?.length === 0 && (
         <div className="empty-plans">
           <strong>ยังไม่มีการซ้อมสอน</strong>
-          <p>อัดเสียงหรือวิดีโอตอนซ้อมสอน แล้วส่งเป็นไฟล์เสียงหรือลิงก์ YouTube ให้ AI ช่วยดู</p>
+          <p>อัดเสียงหรือวิดีโอตอนซ้อมสอน แล้วส่งเป็นไฟล์เสียงหรือลิงก์ YouTube ให้ระบบช่วยดู</p>
           <Link href="/student/teaching-sessions/upload">เริ่มซ้อมครั้งแรก →</Link>
         </div>
       )}

@@ -135,7 +135,7 @@ export type Analysis = {
 export const SOURCE_LABEL: Record<ClipSource, string> = { youtube: "คลิป YouTube", audio: "ไฟล์เสียง" };
 export const JOB_LABEL: Record<JobStatus, string> = {
   queued: "รอคิว", downloading: "กำลังดาวน์โหลดเสียง", transcribing: "กำลังถอดเสียง",
-  analyzing: "กำลังเทียบกับแผน (AI)", done: "เสร็จแล้ว", failed: "ไม่สำเร็จ",
+  analyzing: "กำลังเทียบกับแผน", done: "เสร็จแล้ว", failed: "ไม่สำเร็จ",
 };
 export const ALIGNMENT_LABEL: Record<Alignment, string> = { high: "ตรงตามแผน", medium: "ตรงบางส่วน", low: "ตรงน้อย", none: "ไม่พบ" };
 export const isActive = (job: Job | null) => !!job && !["done", "failed"].includes(job.status);
@@ -194,20 +194,40 @@ export type EvaluationStatus = "draft" | "submitted";
 export const EVAL_STATUS_LABEL: Record<EvaluationStatus, string> = { draft: "ร่าง", submitted: "ส่งผลแล้ว" };
 export type ExamStudent = {
   enrollment_id: string; seq: number; student_id: string; student_number: string | null; full_name: string;
-  final_team: number | null; my_evaluation_id: string | null; my_status: EvaluationStatus | null; my_total: number | null;
+  group_number: number | null; final_team: number | null;
+  my_evaluation_id: string | null; my_status: EvaluationStatus | null; my_total: number | null;
   submitted_count: number;
-  former_count: number; // of those, by someone not on the group's committee now
+  former_count: number; // of those, by someone not on the student's committee now
+  committee_count: number; // the room's committee without the student's own practice instructor
+  can_evaluate: boolean;
+  advisor: Person | null; // the instructor of their practice group
+  subject: string | null; topic: string | null; // filled in by the student
 };
-export type ExamGroup = {
-  group_id: string; cohort: string; number: number; room: string | null; schedule: string | null;
-  instructor: Person | null; committee: Person[]; i_am_committee: boolean; students: ExamStudent[];
+export type PairMode = "instructor" | "student";
+export type ExamRoomStatus = "unset" | "waiting" | "running" | "ended";
+export const ROOM_STATUS_LABEL: Record<ExamRoomStatus, string> = {
+  unset: "ยังไม่ตั้งเวลา", waiting: "รอเริ่มสอบ", running: "กำลังสอบ", ended: "จบการสอบแล้ว",
 };
-export type ExamBoard = { course_id: string; kind: ExamKind; groups: ExamGroup[]; instructors: Person[] };
+export type ExamRoom = {
+  id: string; number: number; place: string | null; status: ExamRoomStatus; ended_at: string | null;
+  committee: Person[]; i_am_committee: boolean; students: ExamStudent[];
+};
+/** One class in one exam: two rooms that start together and end apart. */
+export type ExamClass = { cohort_id: string; cohort: string; starts_at: string | null; entries_open_at: string | null; rooms: ExamRoom[]; unseated: ExamStudent[] };
+export type ExamBoard = { course_id: string; kind: ExamKind; pair_mode: PairMode; classes: ExamClass[]; instructors: Person[] };
+export type PairPerson = { enrollment_id: string; full_name: string; student_number: string | null };
+export type MyExamEntry = { kind: ExamKind; subject: string | null; topic: string | null; open: boolean; can_edit: boolean };
+export type MyExam = {
+  entries: MyExamEntry[];
+  enrollment_id: string; course: string; term: string; cohort: string; pair_mode: PairMode; team: number | null;
+  partners: PairPerson[]; asked: PairPerson | null; incoming: PairPerson[]; candidates: PairPerson[];
+  rooms: { kind: ExamKind; number: number; place: string | null; starts_at: string | null; ended_at: string | null; status: ExamRoomStatus }[];
+};
 export type CriterionTotal = { number: number; score: number | null; max_score: number };
 export type Evaluation = {
   id: string | null; rubric_id: string; kind: ExamKind; enrollment_id: string; student: Person; student_number: string | null;
   group_number: number | null; cohort: string; final_team: number | null; teammates: Person[]; evaluator: Person;
-  status: EvaluationStatus | null; topic: string | null; taught_on: string | null; scores: Record<string, number>;
+  status: EvaluationStatus | null; subject: string | null; topic: string | null; taught_on: string | null; scores: Record<string, number>;
   criterion_comments: Record<string, string>; comment: string | null; total: number | null; criteria: CriterionTotal[];
   scored_items: number; item_count: number; updated_at: string | null; submitted_at: string | null;
 };

@@ -97,6 +97,7 @@ function EvaluationDetail({ evaluation, rubric }: { evaluation: Evaluation; rubr
   return (
     <div className="eval-detail">
       <p className="muted">
+        {evaluation.subject && <>วิชา {evaluation.subject} · </>}
         {evaluation.topic && <>เรื่อง {evaluation.topic} · </>}
         {evaluation.taught_on && <>สอนวันที่ {new Date(evaluation.taught_on).toLocaleDateString("th-TH", { dateStyle: "medium" })} · </>}
         ส่งผลเมื่อ {evaluation.submitted_at ? thaiDate(evaluation.submitted_at) : "–"}

@@ -104,6 +104,8 @@ class Course(Base):
     semester: Mapped[int] = mapped_column(Integer)
     created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # who makes the pairs of the final this year: "instructor" or "student"
+    pair_mode: Mapped[str] = mapped_column(String(10), default="instructor", server_default="instructor")
 
     cohorts: Mapped[list["Cohort"]] = relationship(
         back_populates="course", order_by="Cohort.name", cascade="all, delete-orphan"
@@ -158,7 +160,7 @@ class Enrollment(Base):
     student_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
     group_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("student_groups.id", ondelete="SET NULL"))
     seq: Mapped[int] = mapped_column(Integer)
-    # final exam: students who teach together share a team number within their group (entered by staff)
+    # final exam: students who teach together share a team number within their class
     final_team: Mapped[int | None] = mapped_column(Integer)
 
     cohort: Mapped[Cohort] = relationship(back_populates="enrollments")
@@ -353,18 +355,61 @@ class RubricItem(Base):
     criterion: Mapped[RubricCriterion] = relationship(back_populates="items")
 
 
-class ExamCommittee(Base):
-    """An instructor on the exam committee of a group (room). Never the group's own instructor."""
+class ExamRoom(Base):
+    """One of the two rooms a class sits an exam in. Both start together; each ends on its own."""
 
-    __tablename__ = "exam_committees"
-    __table_args__ = (UniqueConstraint("group_id", "kind", "instructor_id"),)
+    __tablename__ = "exam_rooms"
+    __table_args__ = (UniqueConstraint("cohort_id", "kind", "number"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    group_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("student_groups.id", ondelete="CASCADE"), index=True)
+    cohort_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("cohorts.id", ondelete="CASCADE"))
     kind: Mapped[ExamKind] = mapped_column(Enum(ExamKind, name="exam_kind"))
-    instructor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    number: Mapped[int] = mapped_column(Integer)
+    place: Mapped[str | None] = mapped_column(String(80))
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # students may fill in their subject and topic since then; both rooms together
+    entries_open_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
-    instructor: Mapped[User] = relationship()
+
+class ExamSeat(Base):
+    """The exam room a student is in; unrelated to their practice group."""
+
+    __tablename__ = "exam_seats"
+
+    enrollment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[ExamKind] = mapped_column(Enum(ExamKind, name="exam_kind"), primary_key=True)
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("exam_rooms.id", ondelete="CASCADE"), index=True)
+
+
+class ExamRoomJudge(Base):
+    """An instructor on the committee of an exam room."""
+
+    __tablename__ = "exam_room_judges"
+
+    room_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("exam_rooms.id", ondelete="CASCADE"), primary_key=True)
+    instructor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
+class ExamEntry(Base):
+    """What a student will teach in an exam, filled in by the student before it."""
+
+    __tablename__ = "exam_entries"
+
+    enrollment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[ExamKind] = mapped_column(Enum(ExamKind, name="exam_kind"), primary_key=True)
+    subject: Mapped[str] = mapped_column(String(200))
+    topic: Mapped[str] = mapped_column(String(300))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+
+class PairRequest(Base):
+    """A student asking a classmate to teach the final with them; gone once either has a pair."""
+
+    __tablename__ = "pair_requests"
+
+    from_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), primary_key=True)
+    to_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("enrollments.id", ondelete="CASCADE"), index=True)
 
 
 class Evaluation(Base):
@@ -381,7 +426,7 @@ class Evaluation(Base):
     status: Mapped[EvaluationStatus] = mapped_column(
         Enum(EvaluationStatus, name="evaluation_status"), default=EvaluationStatus.draft
     )
-    # header of the paper form: เรื่อง, วันที่สอน
+    # typed by the evaluator before students filled in ExamEntry; only read now
     topic: Mapped[str | None] = mapped_column(String(300))
     taught_on: Mapped[date | None] = mapped_column(Date)
     # ความคิดเห็น per assessment point: {"3": "..."}

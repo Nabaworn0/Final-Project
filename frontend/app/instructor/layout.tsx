@@ -29,5 +29,5 @@ const titles = {
 };
 
 export default function InstructorLayout({ children }: { children: React.ReactNode }) {
-  return <WorkspaceShell portal="INSTRUCTOR" roles={roles} nav={nav} home="/instructor/courses" homeLabel="เปลี่ยนรหัสผ่าน ↗" titles={titles}>{children}</WorkspaceShell>;
+  return <WorkspaceShell portal="INSTRUCTOR" roles={roles} nav={nav} home="/instructor/courses" titles={titles}>{children}</WorkspaceShell>;
 }

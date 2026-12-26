@@ -1,7 +1,7 @@
 """Part 5: course progress and the evaluator comparison."""
 
 from tests.conftest import INSTRUCTOR, OTHER_STUDENT, STUDENT, as_user
-from tests.test_evaluations import _rubric, setup  # noqa: F401  (fixture)
+from tests.test_evaluations import _rubric, setup, sit  # noqa: F401  (fixture)
 
 
 def _submit(client, kind, enrollment, judge, items, minus):
@@ -13,16 +13,14 @@ def _submit(client, kind, enrollment, judge, items, minus):
 
 def test_progress_and_evaluator_comparison(client, setup):  # noqa: F811
     judges = setup["judge_emails"]
-    client.put(f"/api/v1/groups/{setup['g1']}/committee/midterm", json={"instructor_ids": setup["judges"]},
-               headers=as_user(INSTRUCTOR))
+    sit(client, setup, "midterm", setup["judges"])
     items = [i for c in _rubric(client)["criteria"] for i in c["items"]]
     _submit(client, "midterm", setup["e1"], judges[0], items, 0)    # 100
     _submit(client, "midterm", setup["e1"], judges[1], items, 0.5)  # 100 - 0.5 x 65 = 67.5
     _submit(client, "midterm", setup["e2"], judges[0], items, 0)    # 100
     _submit(client, "midterm", setup["e2"], judges[1], items, 0)    # 100
     # a draft does not count anywhere
-    client.put(f"/api/v1/groups/{setup['g1']}/committee/final", json={"instructor_ids": setup["judges"][:1]},
-               headers=as_user(INSTRUCTOR))
+    sit(client, setup, "final", setup["judges"][:1])
     client.put(f"/api/v1/evaluations/final/{setup['e1']}", json={"scores": []}, headers=as_user(judges[0]))
     client.put(f"/api/v1/weekly-feedback/{setup['e1']}/2", json={"comment": "สัปดาห์สอง"}, headers=as_user(INSTRUCTOR))
     client.put(f"/api/v1/weekly-feedback/{setup['e1']}/1", json={"comment": "สัปดาห์หนึ่ง"}, headers=as_user(INSTRUCTOR))

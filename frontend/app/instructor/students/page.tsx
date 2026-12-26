@@ -15,11 +15,6 @@ export default function Page() {
   return <Suspense><ResponsibleWorkspace /></Suspense>;
 }
 
-function splitName(fullName: string) {
-  const [first = "", ...rest] = fullName.trim().split(/\s+/);
-  return { first, last: rest.join(" ") };
-}
-
 function ResponsibleWorkspace() {
   const params = useSearchParams();
   const choice = useCourseChoice();
@@ -46,7 +41,7 @@ function ResponsibleWorkspace() {
 
   return (
     <div className="course-workspace responsible-workspace">
-      <CohortBar courseId={courseId} room={cohort?.name ?? room} hrefFor={roomHref} rosterLink={false} pick="จัดกลุ่ม" onAdded={load} />
+      <CohortBar courseId={courseId} room={cohort?.name ?? room} hrefFor={roomHref} pick="จัดกลุ่ม" onAdded={load} />
 
       {error && <p className="form-message is-error" role="alert">{error}</p>}
 
@@ -121,7 +116,7 @@ function ClassroomGroups({ cohort, instructors, onChange, onInstructors, onError
       </section>
 
       <div className="group-toolbar">
-        <button type="button" className="group-tool is-wheel" onClick={() => setWheel(true)}><Disc3 size={18} aria-hidden /> สุ่มด้วยวงล้อ</button>
+        <button type="button" className="group-tool is-wheel" onClick={() => setWheel(true)}><Disc3 size={18} aria-hidden /> สุ่มจัดกลุ่ม</button>
         <button type="button" className="group-tool" onClick={() => setPeople(true)}><UserCog size={18} aria-hidden /> รายชื่ออาจารย์</button>
         <button type="button" className="group-tool" onClick={addGroup}><Plus size={18} aria-hidden /> เพิ่มกลุ่มที่ {cohort.groups.length + 1}</button>
         <p className="course-hint">ลากชื่อนักศึกษาไปวางในกลุ่มที่ต้องการ หรือเลือกกลุ่มจากช่องท้ายแถว</p>
@@ -139,19 +134,17 @@ function ClassroomGroups({ cohort, instructors, onChange, onInstructors, onError
               </header>
               <div className="course-table-wrap">
                 <table>
-                  <thead><tr><th aria-label="ลาก" /><th>ลำดับที่</th><th>รหัสนักศึกษา</th><th>ชื่อ</th><th>สกุล</th><th>จัดกลุ่ม</th></tr></thead>
+                  <thead><tr><th aria-label="ลาก" /><th>ที่</th><th>นักศึกษา</th><th>จัดกลุ่ม</th></tr></thead>
                   <tbody>
-                    {!members.length && <tr><td className="sheet-empty-cell" colSpan={6}>ลากชื่อนักศึกษามาวางที่นี่</td></tr>}
-                    {members.map((e, i) => {
-                      const name = splitName(e.student.full_name);
-                      return (
-                        <tr key={e.student.id} {...dragRow(e.student.id)}>
-                          <td className="drag-grip" aria-hidden><GripVertical size={16} /></td>
-                          <td>{i + 1}</td><td>{e.student.student_number ?? "—"}</td><td>{name.first}</td><td>{name.last || "—"}</td>
-                          <td>{groupSelect(e.student.id, e.group_number, e.student.full_name)}</td>
-                        </tr>
-                      );
-                    })}
+                    {!members.length && <tr><td className="sheet-empty-cell" colSpan={4}>ลากชื่อนักศึกษามาวางที่นี่</td></tr>}
+                    {members.map((e, i) => (
+                      <tr key={e.student.id} {...dragRow(e.student.id)}>
+                        <td className="drag-grip" aria-hidden><GripVertical size={16} /></td>
+                        <td>{i + 1}</td>
+                        <td className="group-student"><strong>{e.student.full_name}</strong><small>{e.student.student_number ?? "—"}</small></td>
+                        <td>{groupSelect(e.student.id, e.group_number, e.student.full_name)}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -180,7 +173,7 @@ function ClassroomGroups({ cohort, instructors, onChange, onInstructors, onError
         </section>
       )}
 
-      <Modal open={wheel} onClose={() => setWheel(false)} title="สุ่มด้วยวงล้อ" wide>
+      <Modal open={wheel} onClose={() => setWheel(false)} title="สุ่มจัดกลุ่ม" wide>
         <GroupWheel cohort={cohort} instructors={active} onChange={onChange} onError={onError} />
       </Modal>
       <Modal open={people} onClose={() => setPeople(false)} title="รายชื่ออาจารย์" wide>
